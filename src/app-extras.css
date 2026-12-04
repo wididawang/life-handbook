@@ -19,7 +19,7 @@ body {
   justify-content: center;
   padding: 22px;
   background: var(--paper);
-  animation: intro-in 0.5s ease both;
+  animation: intro-in 0.14s ease both;
 }
 
 .intro::before {
@@ -52,16 +52,16 @@ body {
   border: 1px solid rgba(228, 215, 194, 0.9);
   background: linear-gradient(165deg, #fffdf8, #f7f0e2 70%);
   box-shadow: 0 22px 46px rgba(83, 65, 44, 0.16);
-  animation: intro-rise 0.55s cubic-bezier(0.2, 0.7, 0.3, 1) both;
+  animation: intro-rise 0.22s cubic-bezier(0.2, 0.7, 0.3, 1) both;
 }
 
 @keyframes intro-rise {
   from {
-    transform: translateY(18px) scale(0.97);
-    opacity: 0;
+    transform: translateY(6px);
+    opacity: 0.9;
   }
   to {
-    transform: translateY(0) scale(1);
+    transform: translateY(0);
     opacity: 1;
   }
 }
@@ -74,12 +74,12 @@ body {
 }
 
 .intro-cat {
-  width: 172px;
-  height: 172px;
+  width: 184px;
+  height: 184px;
   margin: 0 auto 4px;
   display: block;
-  border-radius: 50%;
-  mix-blend-mode: multiply;
+  border-radius: 24px;
+  background: #feefd8;
   animation: cat-float 4s ease-in-out infinite;
 }
 

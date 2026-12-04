@@ -7,7 +7,6 @@ import ReviewPage from './pages/ReviewPage';
 import TodayPage from './pages/TodayPage';
 import InstallPrompt from './components/InstallPrompt';
 import IntroScreen from './components/IntroScreen';
-import { markIntroSeen, shouldShowIntro } from './lib/intro';
 import { lockViewportZoom } from './lib/mobile';
 import { useLifeState } from './lib/useLifeState';
 
@@ -25,15 +24,12 @@ const TABS: { id: Tab; label: string }[] = [
 export default function App() {
   const store = useLifeState();
   const [tab, setTab] = useState<Tab>('today');
-  const [introOpen, setIntroOpen] = useState(shouldShowIntro);
+  const [introOpen, setIntroOpen] = useState(true);
   const { warnings, saveFailed, loaded } = store;
 
   useEffect(() => lockViewportZoom(), []);
 
-  const closeIntro = () => {
-    markIntroSeen();
-    setIntroOpen(false);
-  };
+  const closeIntro = () => setIntroOpen(false);
 
   return (
     <main className="app">

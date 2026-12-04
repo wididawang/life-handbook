@@ -23,7 +23,7 @@
 - **首页玻璃水环**：水位 = 必做完成度，渐变水流 + 水面起伏；每日一句按日期稳定轮换。
 - **首访安装引导**：第一次打开询问是否装到主屏，安卓走系统安装事件，iOS 给「分享 → 添加到主屏幕」图文步骤。
 - **移动端锁定缩放**：viewport + gesture/touch 事件双保险，iOS 也不会再被双指放大。
-- **每日开场封面**：橘猫封面 + 日期 + 当日一句 + 「翻开今天」，每天第一次打开显示一次（lc_intro_v1），当天不再打扰。
+- **开场封面**：橘猫封面 + 日期 + 当日一句 + 「翻开今天」，每次打开都出现；`index.html` 里有一份纯 CSS 开机封面，先于 JS 显示，避免白屏；猫图换成 9 KB 的 WebP 并预加载。
 - **卡片式时间表**：今天的时间块改成一叠纸卡，只亮当前一张；定了完成 / 最低 / 跳过才翻开下一张，转场是 3D 纸张翻页，可回看已定的卡。
 
 ## 运行
@@ -64,7 +64,6 @@ src/
     planner.ts     AI 规划师内核：近 7 天统计 + 建议生成 + 一键应用（纯函数）
     planner.test.ts 统计口径、建议触发、应用结果的测试
     knowledge.ts   知识包缓存（lc_kn_v2）与联网刷新
-    intro.ts       开场封面显示规则（每天一次）
     mobile.ts      移动端禁用双指 / 双击缩放
     diet.ts        纯函数：餐食营养粗估、饮食建议、一键微调
     review.ts      纯函数：周复盘聚合、模块统计、30 天热力数据
@@ -80,7 +79,7 @@ src/
     TaskCard.tsx  时间块卡片（纸张翻页）
     QuoteCard.tsx 每日一句卡片
     AiPlanner.tsx AI 规划师面板（统计 + 建议 + 应用）
-    IntroScreen.tsx   每日开场封面
+    IntroScreen.tsx   每次打开的开场封面
     InstallPrompt.tsx 首次打开安装引导
   pages/
     TodayPage.tsx  「今天」页面
@@ -96,7 +95,7 @@ public/
   manifest.webmanifest  PWA 清单
   sw.js                 离线缓存脚本
   plan-kb.json          在线知识包（每次打开尝试拉取，失败走离线版）
-  icon-*.png / favicon-32.png  橘猫应用图标（192 / 512 / 180 / maskable / favicon）
+  icon-*.png / favicon-32.png  橘猫应用图标（统一奶纸底：#FEEFD8）
 .github/workflows/
   deploy.yml            自动测试、构建、发布到 GitHub Pages
 ```
@@ -151,11 +150,12 @@ npm run preview
 
 - 数据只存在浏览器的 `localStorage`，不上传服务器。换手机或清浏览器数据前，先在「更多 → 数据」里下载备份。
 - 离线缓存只在生产构建里启用，开发和本地预览默认不受缓存影响。
-- 想换应用图标，替换 `public/icon-192.png`、`public/icon-512.png`、`public/icon-180.png` 和 `public/favicon.svg` 即可。
+- 想换应用图标，替换 `public/icon-192.png`、`public/icon-512.png`、`public/icon-180.png`、`public/icon-maskable-512.png` 和 `public/favicon-32.png` 即可；底色统一用 `#FEEFD8`。
 
 ## 学习建议
 
 按这个顺序读代码：`types.ts` → `builtin.ts` → `plan.ts` → `storage.ts` → `schema.ts` → `App.tsx`。
 先弄清「数据长什么样」，再看「怎么算」，最后看「怎么显示」。
+
 
 
