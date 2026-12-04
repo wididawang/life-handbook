@@ -25,9 +25,9 @@ export function WaterRing({ pct, done, total }: Props) {
             <circle cx={center} cy={center} r={inner} />
           </clipPath>
           <linearGradient id={`water-${uid}`} x1="0" y1="1" x2="0" y2="0">
-            <stop offset="0%" stopColor="#1f5138" />
-            <stop offset="50%" stopColor="#4f9d76" />
-            <stop offset="100%" stopColor="#b7e3c8" />
+            <stop offset="0%" stopColor="#16452f" />
+            <stop offset="50%" stopColor="#3c8a62" />
+            <stop offset="100%" stopColor="#9ad6b4" />
           </linearGradient>
           <radialGradient id={`glass-${uid}`} cx="35%" cy="22%" r="75%">
             <stop offset="0%" stopColor="rgba(255,255,255,0.9)" />
