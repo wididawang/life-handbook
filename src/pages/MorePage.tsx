@@ -1,0 +1,305 @@
+import { useRef, useState } from 'react';
+import { QG } from '../data/builtin';
+import type { Anniversary, QuitGroup } from '../data/types';
+import { anniInfo } from '../lib/anni';
+import { downloadText } from '../lib/download';
+import { buildMonthDetailCsv, buildMonthSummaryCsv } from '../lib/exportCsv';
+import {
+  addAnniversary,
+  addQuit,
+  pickQuitBest,
+  removeAnniversary,
+  removeQuit,
+  setQuitMethod,
+  toggleQuitLog,
+} from '../lib/mutations';
+import { quitStats } from '../lib/quit';
+import { exportBackup, importBackup } from '../lib/storage';
+import { todayKey } from '../lib/time';
+import type { LifeStore } from '../lib/useLifeState';
+
+const thisMonth = (): string => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+};
+
+const newId = (prefix: string): string =>
+  `${prefix}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
+
+export default function MorePage({ store }: { store: LifeStore }) {
+  const { state, update, replaceState } = store;
+  const [title, setTitle] = useState('');
+  const [date, setDate] = useState(todayKey());
+  const [repeat, setRepeat] = useState(true);
+  const [quitName, setQuitName] = useState('');
+  const [month, setMonth] = useState(thisMonth);
+  const [message, setMessage] = useState('');
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const say = (text: string): void => {
+    setMessage(text);
+    window.setTimeout(() => setMessage(''), 4000);
+  };
+
+  const addAnni = (): void => {
+    const name = title.trim();
+    if (!name || !date) {
+      say('名字和日期都填一下');
+      return;
+    }
+    const anni: Anniversary = { id: newId('a'), title: name, date, repeat, note: '' };
+    update((s) => addAnniversary(s, anni));
+    setTitle('');
+    say('纪念日已保存');
+  };
+
+  const addHabit = (): void => {
+    const name = quitName.trim();
+    if (!name) {
+      say('先写下来要停的习惯');
+      return;
+    }
+    update((s) => addQuit(s, name));
+    setQuitName('');
+    say('已加入，今天开始算');
+  };
+
+  const backup = (): void => {
+    downloadText(`生活手帐备份-${todayKey()}.json`, exportBackup(state), 'application/json');
+    say('备份已下载');
+  };
+
+  const restore = async (file: File | undefined): Promise<void> => {
+    if (!file) return;
+    const text = await file.text();
+    const result = importBackup(text);
+    if (!result.ok) {
+      say(`导入失败：${result.error}`);
+      if (fileRef.current) fileRef.current.value = '';
+      return;
+    }
+    if (!window.confirm('导入会用备份覆盖当前数据，确定继续？')) {
+      if (fileRef.current) fileRef.current.value = '';
+      return;
+    }
+    replaceState(result.state);
+    say(result.warnings.length ? `已恢复，修正了 ${result.warnings.length} 处` : '备份已恢复');
+    if (fileRef.current) fileRef.current.value = '';
+  };
+
+  const exportCsv = (kind: 'summary' | 'detail'): void => {
+    const [y, m] = month.split('-').map(Number);
+    if (!y || !m) {
+      say('先选一个月份');
+      return;
+    }
+    const day = new Date(y, m - 1, 1);
+    const data = kind === 'summary' ? buildMonthSummaryCsv(state, day) : buildMonthDetailCsv(state, day);
+    downloadText(data.fileName, data.csv, 'text/csv', true);
+    say(`${data.label}已导出`);
+  };
+
+  return (
+    <>
+      <div className="section-head">
+        <div>
+          <h2>纪念日与习惯</h2>
+          <p className="hint">把重要的日子，和想慢慢停下的习惯放在这里。</p>
+        </div>
+      </div>
+
+      <section className="card">
+        <div className="section-head">
+          <h3>纪念日</h3>
+        </div>
+
+        {state.anni.length === 0 && <p className="hint">还没有纪念日。</p>}
+
+        <div className="anni-list">
+          {state.anni.map((a) => {
+            const info = anniInfo(a);
+            return (
+              <div key={a.id} className="anni-item">
+                <span className="anni-days">{info.value}</span>
+                <div className="anni-body">
+                  <b>{a.title}</b>
+                  <span className="hint">
+                    {a.date} · {info.note}
+                    {a.note ? ` · ${a.note}` : ''}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  onClick={() => update((s) => removeAnniversary(s, a.id))}
+                >
+                  删
+                </button>
+              </div>
+            );
+          })}
+        </div>
+
+        <div className="form-row">
+          <input
+            type="text"
+            placeholder="比如：结婚纪念日"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+          />
+          <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+          <label className="check">
+            <input type="checkbox" checked={repeat} onChange={(e) => setRepeat(e.target.checked)} />
+            每年
+          </label>
+          <button type="button" className="btn btn-primary" onClick={addAnni}>
+            添加
+          </button>
+        </div>
+      </section>
+
+      <section className="card">
+        <div className="section-head">
+          <h3>戒习惯</h3>
+        </div>
+
+        {state.quit.length === 0 && <p className="hint">还没有要停的习惯。</p>}
+
+        {state.quit.map((q) => {
+          const stats = quitStats(q);
+          return (
+            <div key={q.id} className="quit-card">
+              <div className="quit-head">
+                <b>{q.name}</b>
+                <span className="hint">
+                  {stats.total ? `守了 ${stats.total} 天 · 连续 ${stats.streak}` : '还没开始'}
+                </span>
+                <button
+                  type="button"
+                  className={`btn btn-sm${stats.todayKept ? ' btn-on' : ''}`}
+                  onClick={() => update((s) => toggleQuitLog(s, q.id, todayKey()))}
+                >
+                  {stats.todayKept ? '今天守住了 ✓' : '今天守住了'}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  onClick={() => {
+                    if (window.confirm(`删掉「${q.name}」？记的天数也会没。`)) {
+                      update((s) => removeQuit(s, q.id));
+                    }
+                  }}
+                >
+                  删
+                </button>
+              </div>
+
+              {QG.map((group) => (
+                <div key={group.key} className="quit-group">
+                  <span className="quit-label">{group.label}</span>
+                  {[0, 1].map((i) => {
+                    const index = i as 0 | 1;
+                    const value = q[group.key][index];
+                    const picked = !!q.best && q.best.g === group.key && q.best.i === index;
+                    return (
+                      <div key={index} className="quit-method">
+                        <input
+                          type="text"
+                          placeholder={`办法 ${index + 1}`}
+                          value={value}
+                          onChange={(e) =>
+                            update((s) =>
+                              setQuitMethod(s, q.id, group.key as QuitGroup, index, e.target.value),
+                            )
+                          }
+                        />
+                        <button
+                          type="button"
+                          className={`btn btn-sm${picked ? ' btn-on' : ''}`}
+                          onClick={() =>
+                            update((s) => pickQuitBest(s, q.id, group.key as QuitGroup, index))
+                          }
+                        >
+                          {picked ? '已选' : '选'}
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              ))}
+
+              {q.best && (
+                <p className="quit-best">
+                  方案：{q[q.best.g][q.best.i] || '（还没写内容）'}
+                </p>
+              )}
+            </div>
+          );
+        })}
+
+        <div className="form-row">
+          <input
+            type="text"
+            placeholder="比如：睡前刷手机"
+            value={quitName}
+            onChange={(e) => setQuitName(e.target.value)}
+          />
+          <button type="button" className="btn btn-primary" onClick={addHabit}>
+            加入
+          </button>
+        </div>
+      </section>
+
+      <section className="card">
+        <div className="section-head">
+          <h3>数据</h3>
+          <p className="hint">数据只存在这台设备。换设备前先备份。</p>
+        </div>
+
+        <div className="data-actions">
+          <button type="button" className="btn btn-primary" onClick={backup}>
+            下载备份
+          </button>
+          <button
+            type="button"
+            className="btn"
+            onClick={() => fileRef.current?.click()}
+          >
+            导入备份
+          </button>
+          <input
+            ref={fileRef}
+            type="file"
+            accept="application/json,.json"
+            className="file-input"
+            onChange={(e) => void restore(e.target.files?.[0])}
+          />
+        </div>
+
+        <div className="data-actions">
+          <input
+            type="month"
+            value={month}
+            onChange={(e) => setMonth(e.target.value)}
+            aria-label="导出月份"
+          />
+          <button type="button" className="btn" onClick={() => exportCsv('summary')}>
+            导出月汇总 CSV
+          </button>
+          <button type="button" className="btn" onClick={() => exportCsv('detail')}>
+            导出月明细 CSV
+          </button>
+        </div>
+
+        <p className="hint">CSV 可以直接用 Excel、WPS 打开。</p>
+      </section>
+
+      <footer className="foot">
+        <span>生活手帐 · 数据本地保存</span>
+        <span>{Object.keys(state.days).length} 天记录</span>
+      </footer>
+
+      {message && <div className="toast">{message}</div>}
+    </>
+  );
+}
