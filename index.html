@@ -518,6 +518,8 @@ let AI={list:[],days:0};
 const knSave=k=>{try{localStorage.setItem(KN_KEY,JSON.stringify(k))}catch(e){}};
 const knSrc=id=>(KN.sources||[]).find(x=>x.id===id)||null;
 const SRC=(...ids)=>ids.map(knSrc).filter(Boolean).map(s=>({n:s.name,u:s.url}));
+/* 页面一打开就先取一份知识包，等用户点进计划页时通常已经就位 */
+setTimeout(()=>{if(KN.version==='内置')knPull().then(()=>{if(tab==='plan')renderAI()}).catch(()=>{})},0);
 function knPull(){
 return fetch('./knowledge.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():Promise.reject()).then(k=>{if(!k||!k.facts||!k.rules)throw 0;KN=k;knSave(k);return k})}
 function aiData(){
@@ -529,7 +531,8 @@ const v=s0[it.id];if(v==='done')s.done++;else if(v==='min')s.min++;else if(v==='
 const am=[0,0],pm=[0,0];
 days.forEach(d=>{const s0=recOf(d.k).st||{};d.l.forEach(it=>{const h=toMin(it.s),ok=s0[it.id]==='done'||s0[it.id]==='min';
 if(h>=540&&h<720){am[1]++;if(ok)am[0]++}else if(h>=780&&h<960){pm[1]++;if(ok)pm[0]++}})});
-return {days,st,am:am[1]?Math.round(am[0]/am[1]*100):0,pm:pm[1]?Math.round(pm[0]/pm[1]*100):0};
+return {days,st,rDays:days.filter(d=>Object.keys(recOf(d.k).st||{}).length>0).length,
+am:am[1]?Math.round(am[0]/am[1]*100):0,pm:pm[1]?Math.round(pm[0]/pm[1]*100):0};
 }
 function gymWeek(){
 const t0=parseKey(today());let m=0;
@@ -581,7 +584,7 @@ act:'午饭后走 10–20 分钟、午休不超过 30 分钟，别用咖啡硬�
 const longW=build(pw).filter(it=>String(it.m||'').indexOf('工作')>=0&&(toMin(it.e)-toMin(it.s))>=R.longBlockMin);
 if(longW.length)add({t:longW.length+' 段连续工作超过 '+R.longBlockMin+' 分钟',w:'「'+longW[0].t+' '+longW[0].s+'–'+longW[0].e+'」中间没有起身。',
 act:'拆成 90 分钟一段，每段后面插 5 分钟起身走动。',fix:null,cite:SRC('who')});
-if(D.days.length>=3){const gw=gymWeek(),need=F.moderateMinutesPerWeek[0];
+if(D.rDays>=2&&D.days.length>=3){const gw=gymWeek(),need=F.moderateMinutesPerWeek[0];
 const hasGym=build(pw).some(it=>/健身/.test(String(it.m)));
 if(gw<need)add({t:'这 7 天活动量 '+gw+' 分钟',w:'成人每周建议 '+need+'–'+F.moderateMinutesPerWeek[1]+' 分钟中等强度活动，还差 '+(need-gw)+' 分钟。',
 act:hasGym?'把 19:00 的健身各延长 10 分钟，周六那次补到 40 分钟就能凑够。':'表里已经没有健身块了：晚饭后加一次 20 分钟快走，先把 150 分钟攒回来。',fix:null,cite:SRC('who')})}
@@ -590,13 +593,13 @@ return out;
 function renderAI(){
 if(tab!=='plan'||!$('aicard'))return;
 if(KN.version==='内置'&&!AI.tried){AI.tried=1;knPull().then(()=>{if(tab==='plan')renderAI()}).catch(()=>{})}
-const D0=aiData();AI.days=D0.days.length;AI.list=aiPick(D0);
+const D0=aiData();AI.days=D0.rDays;AI.list=aiPick(D0);
 $('aisrc').textContent=KN.version==='内置'?'内置规则':'知识库 '+KN.version;
 $('aisrc').classList.toggle('warn',KN.version==='内置');
-const ds=D0.days;
-$('aibase').innerHTML=ds.length
-?('已读'+(pw==='wk'?'工作日':'休息日')+'近 '+ds.length+' 天记录（'+(ds[ds.length-1].dt.getMonth()+1)+'.'+ds[ds.length-1].dt.getDate()+' – '+(ds[0].dt.getMonth()+1)+'.'+ds[0].dt.getDate()+'）'+(KN.updated?' · 知识包 '+KN.updated:''))
-:'还没有足够记录。先按最低线打卡 2 天以上，我再开始改计划。';
+const ds=D0.days,rd=D0.rDays;
+$('aibase').innerHTML=rd>=2
+?('已读'+(pw==='wk'?'工作日':'休息日')+'近 '+ds.length+' 天里的 '+rd+' 天记录（'+(ds[ds.length-1].dt.getMonth()+1)+'.'+ds[ds.length-1].dt.getDate()+' – '+(ds[0].dt.getMonth()+1)+'.'+ds[0].dt.getDate()+'）'+(KN.updated?' · 知识包 '+KN.updated:''))
+:'还不能给建议：这几天的记录太少。先按最低线打卡 2 天以上，我再按你的实际作息调整计划。';
 $('aifind').innerHTML=AI.list.length?AI.list.map((f,i)=>
 '<label class="ai-item'+(f.on?'':' off')+'"><input type="checkbox" data-a="aitog" data-i="'+i+'"'+(f.on?' checked':'')+(f.fix?'':' disabled')+'>'
 +'<div class="ai-body"><div class="ai-t">'+esc(f.t)+'</div><div class="ai-w">'+esc(f.w)+'</div><div class="ai-do">'+esc(f.act)+'</div>'
