@@ -207,16 +207,16 @@ body {
   transform-origin: left center;
 }
 
-/* 下一张：页面从左边向右边翻过去，以右边缘为轴。 */
+/* 下一张：以左边缘为轴，页面从右往左翻过去。 */
 .task-card.is-leaving.is-next {
-  transform-origin: right center;
-  animation-name: page-turn-next;
+  transform-origin: left center;
+  animation-name: page-turn-left;
 }
 
-/* 上一张：页面从右边向左边翻回去，以左边缘为轴。 */
+/* 上一张：以右边缘为轴，页面从左往右翻回去。 */
 .task-card.is-leaving.is-prev {
-  transform-origin: left center;
-  animation-name: page-turn-prev;
+  transform-origin: right center;
+  animation-name: page-turn-right;
 }
 
 .task-card.is-leaving::after {
@@ -228,15 +228,15 @@ body {
   animation: page-shade 0.55s ease both;
 }
 
-.task-card.is-leaving.is-prev::after {
+.task-card.is-leaving.is-next::after {
   background: linear-gradient(90deg, rgba(70, 52, 32, 0.34), rgba(70, 52, 32, 0) 46%);
 }
 
-.task-card.is-leaving.is-next::after {
+.task-card.is-leaving.is-prev::after {
   background: linear-gradient(270deg, rgba(70, 52, 32, 0.34), rgba(70, 52, 32, 0) 46%);
 }
 
-@keyframes page-turn-next {
+@keyframes page-turn-right {
   0% {
     transform: rotateY(0deg);
     opacity: 1;
@@ -254,7 +254,7 @@ body {
   }
 }
 
-@keyframes page-turn-prev {
+@keyframes page-turn-left {
   0% {
     transform: rotateY(0deg);
     opacity: 1;
