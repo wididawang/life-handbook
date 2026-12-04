@@ -4,6 +4,8 @@ import type { PlanItem, TaskStatus } from '../data/types';
 import { calc, isLive, isMust, minOf, planFor, statusOf } from '../lib/plan';
 import { WEEKDAY_LABELS, addDays, keyOf, parseKey, todayKey } from '../lib/time';
 import type { LifeStore } from '../lib/useLifeState';
+import QuoteCard from '../components/QuoteCard';
+import WaterRing from '../components/WaterRing';
 
 const STATUS_BUTTONS: { value: TaskStatus; label: string; mark: string }[] = [
   { value: 'done', label: '完成', mark: '✓' },
@@ -107,31 +109,33 @@ export default function TodayPage({ store }: { store: LifeStore }) {
       </div>
 
       <section className="hero">
-        <p className="hero-kicker">今天这一圈</p>
-        <h1>
-          {progress.mustDone} / {progress.mustTotal}
-          <span> 件必做</span>
-        </h1>
-        <p className="hero-sub">
-          {progress.mustTotal && progress.mustDone >= progress.mustTotal
-            ? '核心底线全守住了，剩下的时间留给自己。'
-            : `核心还差 ${Math.max(progress.mustTotal - progress.mustDone, 0)} 项，按顺序来。`}
-        </p>
-        <div className="progress-block">
-          <div className="progress-label">
-            <span>必做</span>
-            <span>{mustPct}%</span>
+        <div className="hero-main">
+          <div className="hero-copy">
+            <p className="hero-kicker">今天这一圈</p>
+            <h1>
+              {progress.mustDone} / {progress.mustTotal}
+              <span> 件必做</span>
+            </h1>
+            <p className="hero-sub">
+              {progress.mustTotal && progress.mustDone >= progress.mustTotal
+                ? '核心底线全守住了，剩下的时间留给自己。'
+                : `核心还差 ${Math.max(progress.mustTotal - progress.mustDone, 0)} 项，按顺序来。`}
+            </p>
+            <div className="progress-block">
+              <div className="progress-label">
+                <span>弹性</span>
+                <span>
+                  {progress.flexDone} / {progress.flexTotal}
+                </span>
+              </div>
+              <ProgressBar done={progress.flexDone} total={progress.flexTotal} tone="flex" />
+            </div>
           </div>
-          <ProgressBar done={progress.mustDone} total={progress.mustTotal} tone="must" />
-          <div className="progress-label">
-            <span>弹性</span>
-            <span>
-              {progress.flexDone} / {progress.flexTotal}
-            </span>
-          </div>
-          <ProgressBar done={progress.flexDone} total={progress.flexTotal} tone="flex" />
+          <WaterRing pct={mustPct} done={progress.mustDone} total={progress.mustTotal} />
         </div>
       </section>
+
+      <QuoteCard />
 
       <ul className="list">
         {items.map((item) => (

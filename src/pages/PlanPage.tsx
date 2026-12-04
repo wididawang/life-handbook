@@ -14,6 +14,7 @@ import {
 import { analyzeTask, baseTable, build, findFree, isMust, minOf } from '../lib/plan';
 import { WEEKDAY_LABELS, hm, parseKey, toMin, todayKey } from '../lib/time';
 import type { LifeStore } from '../lib/useLifeState';
+import AiPlanner from '../components/AiPlanner';
 
 const KIND_KEYS = Object.keys(KIND) as TaskKind[];
 const SHORT_DAYS = ['日', '一', '二', '三', '四', '五', '六'];
@@ -352,6 +353,15 @@ export default function PlanPage({ store }: { store: LifeStore }) {
       </div>
 
       {notice && <p className="notice">{notice}</p>}
+
+      <AiPlanner store={store} onNotice={setNotice} />
+
+      <div className="section-head">
+        <div>
+          <h2>时间表</h2>
+          <p className="hint">改完自动保存，明天起按新表走。</p>
+        </div>
+      </div>
 
       <ul className="list">
         {items.map((item) =>

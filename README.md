@@ -19,6 +19,10 @@
 - PWA：应用图标、`manifest.webmanifest`、`sw.js` 离线缓存，可安装到手机主屏。
 - GitHub Actions：推送后自动跑测试、构建并发布到 GitHub Pages（`.github/workflows/deploy.yml`）。
 - 数据变更为纯函数（`src/lib/mutations.ts`），配套测试覆盖迁移与增删改。
+- **AI 生活规划师**：读近 7 天真实打卡，按规则引擎 + 健康作息知识包给建议，可一键写回计划；知识包联网刷新、断网用离线版。
+- **首页玻璃水环**：水位 = 必做完成度，渐变水流 + 水面起伏；每日一句按日期稳定轮换。
+- **首访安装引导**：第一次打开询问是否装到主屏，安卓走系统安装事件，iOS 给「分享 → 添加到主屏幕」图文步骤。
+- **移动端锁定缩放**：viewport + gesture/touch 事件双保险，iOS 也不会再被双指放大。
 
 ## 运行
 
@@ -28,6 +32,9 @@ npm install
 
 # 本地开发
 npm run dev
+
+# 类型检查（strict，要求 0 error）
+npm run typecheck
 
 # 运行测试
 npm test
@@ -44,10 +51,17 @@ src/
     types.ts       数据结构的唯一来源，先读这个
     builtin.ts     内置的工作日 / 休息日计划表、饮食模板（从原项目导出）
     schema.ts      旧数据校验与迁移，normalizeState 永不抛错
+    planKnowledge.ts 健康作息知识包（离线内置版，每条建议都有出处）
+    quotes.ts      每日一句文案
     data.test.ts   迁移契约测试
+    quotes.test.ts 文案轮换测试
   lib/
     time.ts        日期与时间的小工具
     plan.ts        纯函数：生成某天的计划、计算完成度、找空档与冲突分析
+    planner.ts     AI 规划师内核：近 7 天统计 + 建议生成 + 一键应用（纯函数）
+    planner.test.ts 统计口径、建议触发、应用结果的测试
+    knowledge.ts   知识包缓存（lc_kn_v2）与联网刷新
+    mobile.ts      移动端禁用双指 / 双击缩放
     diet.ts        纯函数：餐食营养粗估、饮食建议、一键微调
     review.ts      纯函数：周复盘聚合、模块统计、30 天热力数据
     anni.ts        纯函数：纪念日倒计时与周年计算
@@ -57,22 +71,39 @@ src/
     mutations.ts   纯函数：增删改计划、任务、最低线
     storage.ts     localStorage 读写、备份、恢复
     useLifeState.ts React 状态与自动保存
+  components/
+    WaterRing.tsx 首页玻璃水环（SVG）
+    QuoteCard.tsx 每日一句卡片
+    AiPlanner.tsx AI 规划师面板（统计 + 建议 + 应用）
+    InstallPrompt.tsx 首次打开安装引导
   pages/
     TodayPage.tsx  「今天」页面
-    PlanPage.tsx   「计划」页面
+    PlanPage.tsx   「计划」页面（顶部嵌入 AI 规划师）
     NotesPage.tsx  「记录」页面
     DietPage.tsx   「饮食」页面
     ReviewPage.tsx 「复盘」页面
     MorePage.tsx   「更多」页面
-  App.tsx          顶部标签与页面切换
-  styles.css       样式
+  App.tsx          顶部标签与页面切换、缩放锁定
+  styles.css       基础样式
+  app-extras.css   水环 / 文案卡 / AI 面板 / 安装弹窗样式
 public/
   manifest.webmanifest  PWA 清单
   sw.js                 离线缓存脚本
+  plan-kb.json          在线知识包（每次打开尝试拉取，失败走离线版）
   icon-*.png            应用图标
 .github/workflows/
   deploy.yml            自动测试、构建、发布到 GitHub Pages
 ```
+
+## AI 规划师怎么算的
+
+1. `analyzeWeek` 读最近 7 天每一天的计划与打卡，统计必做完成率、跳过次数、睡眠模块达成、健身天数、崩溃日，并与上一周对比趋势。
+2. `buildAdvice` 用这些数字触发规则（完成率 < 55%、睡眠达成 < 70%、健身 < 2 天、某弹性项跳过 ≥ 3 次等），每条建议都带「为什么」的数字依据和一条知识包出处。
+3. `applyAdvice` 把建议落到计划上：改最低线，或把新任务塞进当天第一个空档（冲突时自动改存为待排）。
+4. 知识包：`loadKnowledge` 先读 `lc_kn_v2` 缓存，`refreshKnowledge` 再拉 `plan-kb.json`；断网时直接用内置 `OFFLINE_KB`，完全不影响出建议。
+
+> 这一版是「本地规则引擎 + 知识包」，不调用远端大模型，所以离线可用、响应即时、不花钱；代价是话术不如大模型灵活。
+
 
 ## 数据迁移约定
 

@@ -1,10 +1,12 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import DietPage from './pages/DietPage';
 import NotesPage from './pages/NotesPage';
 import PlanPage from './pages/PlanPage';
 import MorePage from './pages/MorePage';
 import ReviewPage from './pages/ReviewPage';
 import TodayPage from './pages/TodayPage';
+import InstallPrompt from './components/InstallPrompt';
+import { lockViewportZoom } from './lib/mobile';
 import { useLifeState } from './lib/useLifeState';
 
 type Tab = 'today' | 'plan' | 'note' | 'diet' | 'review' | 'more';
@@ -22,6 +24,8 @@ export default function App() {
   const store = useLifeState();
   const [tab, setTab] = useState<Tab>('today');
   const { warnings, saveFailed, loaded } = store;
+
+  useEffect(() => lockViewportZoom(), []);
 
   return (
     <main className="app">
@@ -66,6 +70,7 @@ export default function App() {
       {tab === 'diet' && <DietPage store={store} />}
       {tab === 'review' && <ReviewPage store={store} />}
       {tab === 'more' && <MorePage store={store} />}
+      <InstallPrompt />
     </main>
   );
 }
