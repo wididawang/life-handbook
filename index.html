@@ -291,12 +291,6 @@ input[type=text],input[type=time],input[type=date],select,textarea{font-size:16p
 <div class="section-heading"><div><span class="eyebrow">TIME BLOCKS</span><h2>今天的时间轴</h2></div><span class="sp"></span><button class="btn sm" id="tlx" data-a="tlmore">展开全部</button><span class="sub">点任务名可修改</span></div>
 <div id="tl"></div>
 </section>
-<section class="card quick-card">
-<span class="eyebrow">QUICK NOTE</span><h2>一句话，就记下</h2>
-<div class="row quick-entry"><input id="q" type="text" placeholder="英语15分钟 / 健身没做 / 今天崩溃日"><button class="btn pri" data-a="quick">记一笔</button></div>
-<div class="sub" style="margin-top:8px">能认出模块和分钟数就自动打卡；想加新任务去「计划」页。</div>
-</section>
-<section class="card freeze-card"><button class="btn" id="fz" data-a="freeze"></button></section>
 </div>
 <div id="v-plan" hidden>
 <div class="view-head"><div><span class="eyebrow">WEEKLY RHYTHM</span><h2>排好节奏，不把生活排满</h2><p>给重要的事情留位置，也给自己留一点空白。</p></div></div>
@@ -463,8 +457,7 @@ $('tl').innerHTML=list.map(it=>{const ak=it.k||'flex',ok=live(it,d),v=st[it.id]|
 return '<div class="it'+(ok?'':' off')+'"><div class="tt">'+it.s+'<br>'+(it.e!==it.s?it.e:'')+'</div><div class="ii"><div class="row" style="gap:6px"><b data-a="edit" data-id="'+it.id+'">'+esc(it.t)+'</b><span class="tag t-'+ak+'">'+(KIND[ak]||KIND.flex)+'</span></div><div class="sub">'+esc(it.m)+(ok?'':' · 今天不排')+(nb[it.id]?' · '+esc(nb[it.id]):'')+' · 最低：'+esc(getMin(it))+'</div></div><div class="sg">'+['done','min','skip'].map((x,i)=>'<button type="button" data-a="st" data-id="'+it.id+'" data-v="'+x+'" class="'+(v===x?['c','h','x'][i]:'')+'">'+['✓','◐','✕'][i]+'</button>').join('')+'</div></div>'}).join('');
 const ag=list.filter(it=>live(it,d));
 $('rt').textContent='已记 '+ag.filter(it=>st[it.id]==='done'||st[it.id]==='min').length+' / '+ag.length;
-$('ring').innerHTML=ringSvg();
-$('fz').textContent=r.freeze?'取消崩溃日标记':'今天崩溃日，只守最低线';$('fz').classList.toggle('on',!!r.freeze)}
+$('ring').innerHTML=ringSvg();}
 function setFreeze(onoff){const r=rec(view.date),d=parseKey(view.date);
 if(onoff){r.freeze=1;r.st=r.st||{};planFor(d).forEach(it=>{if(must(it)||!live(it,d)||r.st[it.id])return;r.st[it.id]='min'})}else r.freeze=0;
 save();render()}
