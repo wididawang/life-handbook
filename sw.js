@@ -1,8 +1,9 @@
 /* 呆呆的生活手帐 · 离线缓存 */
-const CACHE = 'dd-life-v3';
+const CACHE = 'dd-life-v4';
 const CORE = [
   './',
   './index.html',
+  './app.js',
   './manifest.json',
   './knowledge.json',
   './assets/cat-full.png',
