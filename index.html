@@ -1,0 +1,653 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>呆呆的生活手帐</title>
+<meta name="description" content="呆呆橘猫陪你安排一天：时间轴、最低线打卡、计划、记录、饮食与周复盘。">
+<link rel="manifest" href="./manifest.json">
+<meta name="theme-color" content="#2d4035">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="生活手帐">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="format-detection" content="telephone=no">
+<link rel="icon" type="image/png" sizes="32x32" href="./assets/favicon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png">
+<link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Noto+Serif+SC:wght@500;600;700;900&family=Noto+Sans+SC:wght@400;500;600;700&display=swap">
+<style>
+:root{--paper:#f7f0e4;--card:#fffaf1;--ink:#2d4035;--ink-2:#3e5547;--orange:#df7043;--orange-dark:#ad4e2c;--peach:#edb080;--sage:#789078;--muted:#807b70;--line:#ded1bf;--soft:#f0e5d5;--shadow:0 14px 35px rgba(63,47,30,.07)}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;min-height:100vh;background:radial-gradient(circle at 1px 1px,rgba(45,64,53,.07) 1px,transparent 0) 0 0/24px 24px,linear-gradient(135deg,#f8f2e8 0%,#f1e7d8 100%);color:var(--ink);font:14px/1.7"Noto Sans SC",system-ui,-apple-system,"Microsoft YaHei",sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;transition:transform .18s,box-shadow .18s,background .18s,border-color .18s}
+button:active{transform:translateY(1px)}
+h1,h2,h3,p{margin:0}
+h1,h2,.big{font-family:"Noto Serif SC","Songti SC",serif}
+[hidden]{display:none!important}
+header{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:12px;min-height:74px;padding:10px max(18px,calc((100vw - 1080px)/2));background:rgba(250,245,236,.9);border-bottom:1px solid rgba(176,155,128,.35);backdrop-filter:blur(16px)}
+.brand{display:flex;align-items:center;gap:10px;flex:0 0 auto}
+.brand-logo{width:44px;height:44px;object-fit:cover;border-radius:14px;background:#f7e5cf;box-shadow:2px 3px 0 #e1c5a7;transform:rotate(-4deg)}
+.brand-kicker{display:block;font-size:8px;font-weight:700;letter-spacing:1.7px;color:var(--orange-dark);line-height:1.4}
+h1{font-size:19px;font-weight:700;letter-spacing:1px}
+.date-switch{display:flex;align-items:center;gap:2px;margin-left:auto;padding:3px;background:var(--card);border:1px solid var(--line);border-radius:13px;box-shadow:0 3px 10px rgba(60,45,30,.04)}
+#dl{min-width:148px;border:0;background:transparent;padding:6px 8px;font-size:13px;font-weight:600;text-align:center;white-space:nowrap}
+.date-switch .btn{border:0;background:transparent;box-shadow:none;min-height:30px;width:30px;padding:0;color:var(--orange-dark)}
+.date-switch .btn:hover{background:var(--soft)}
+.header-stamp{display:flex;flex-direction:column;align-items:center;justify-content:center;width:48px;height:48px;border:1px solid var(--orange);border-radius:50%;color:var(--orange-dark);font-size:8px;font-weight:700;line-height:1.35;letter-spacing:1px;transform:rotate(7deg)}
+nav{position:sticky;top:74px;z-index:19;display:flex;justify-content:center;gap:7px;overflow:auto;padding:10px 16px;background:rgba(247,240,228,.88);border-bottom:1px solid rgba(176,155,128,.25);backdrop-filter:blur(14px);scrollbar-width:none}
+nav::-webkit-scrollbar{display:none}
+nav button{display:inline-flex;align-items:center;gap:5px;border:1px solid transparent;background:transparent;border-radius:999px;padding:7px 17px;color:#777266;white-space:nowrap;font-size:13px}
+nav button.on{background:var(--ink);border-color:var(--ink);color:#fff8ec;box-shadow:0 5px 14px rgba(45,64,53,.18);font-weight:600}
+nav button.on:before{content:"✦";color:var(--peach);font-size:10px}
+main{max-width:1080px;margin:0 auto;padding:28px 22px 56px}
+.view-head{margin:4px 2px 22px;display:flex;align-items:flex-end;gap:18px;flex-wrap:wrap}
+.view-head>div{max-width:680px}
+.view-head h2{font-size:29px;line-height:1.4;letter-spacing:1px}
+.view-head p{margin-top:5px;color:var(--muted);font-size:13px}
+.eyebrow{display:block;margin-bottom:4px;color:var(--orange-dark);font-size:9px;font-weight:700;letter-spacing:2.2px;text-transform:uppercase}
+.card{position:relative;background:rgba(255,250,241,.96);border:1px solid var(--line);border-radius:20px;padding:22px;margin-bottom:18px;box-shadow:var(--shadow)}
+.card h2{font-size:17px;font-weight:700;color:var(--ink);margin-bottom:8px}
+.section-heading{display:flex;align-items:flex-start;gap:12px;margin-bottom:14px}
+.section-heading h2{margin:0}
+.section-heading .sp{flex:1}
+.sub{font-size:12px;color:var(--muted)}
+.big{font-size:27px;font-weight:700;color:var(--orange-dark);font-variant-numeric:tabular-nums;line-height:1.2}
+.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.sp{flex:1}
+.btn{border:1px solid var(--line);background:#fffdf7;border-radius:10px;padding:8px 13px;min-height:38px;box-shadow:0 2px 0 rgba(111,88,59,.05)}
+.btn:hover{border-color:#bd9d7c;background:#fff8ec}
+.btn.pri{background:var(--orange);border-color:var(--orange);color:#fffaf1;box-shadow:0 5px 12px rgba(190,88,45,.18)}
+.btn.pri:hover{background:#ca6037;border-color:#ca6037}
+.btn.sm{padding:4px 9px;font-size:12px;border-radius:8px;min-height:30px}
+.btn.on{background:#f8e2ce;border-color:#dfa176;color:var(--orange-dark)}
+.bar{height:8px;border-radius:99px;background:#e9dfd1;overflow:hidden;margin:10px 0 0}
+.bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--orange),#eea06f);transition:width .35s}
+#bf{background:var(--sage)!important}
+.tag{display:inline-flex;align-items:center;font-size:10px;line-height:1.5;padding:2px 7px;border-radius:6px;background:#eee7dc;color:#6f6a60;white-space:nowrap;font-weight:500}
+.t-core{background:#e3ede2;color:#466844}.t-hard{background:#f8dfd8;color:#a94b36}.t-flex{background:#e4ebef;color:#4e6e7b}.t-soft{background:#f8e8cc;color:#a36227}
+.hero-shell{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(280px,.65fr);min-height:330px;margin-bottom:18px;background:var(--ink);border:1px solid #25382d;border-radius:28px;overflow:hidden;box-shadow:0 20px 40px rgba(45,64,53,.16)}
+#wx{position:relative;padding:38px 40px;color:#fff8ec;background:radial-gradient(circle at 10% 10%,rgba(255,255,255,.06),transparent 42%)}
+.hero-kicker{display:flex;align-items:center;gap:8px;flex-wrap:wrap;color:#e8d9c3;font-size:11px;letter-spacing:1px}
+.hero-dot{width:7px;height:7px;border-radius:50%;background:var(--peach);box-shadow:0 0 0 5px rgba(237,176,128,.12)}
+.hero-weather{margin-left:auto;color:#f4c69f;letter-spacing:0}
+#wx h2{margin:27px 0 13px;font-size:40px;line-height:1.4;letter-spacing:2px;font-weight:700}
+#wx h2 em{color:var(--peach);font-style:normal}
+.hero-desc{max-width:440px;color:rgba(255,248,236,.68);font-size:13px}
+.hero-meta{display:flex;align-items:center;gap:12px;margin-top:30px;color:rgba(255,248,236,.55);font-size:10px;letter-spacing:1px}
+.hero-page{padding:4px 9px;border:1px solid rgba(255,248,236,.25);border-radius:6px;color:#f5d2b2}
+.hero-visual{position:relative;display:flex;align-items:flex-end;justify-content:center;min-height:330px;overflow:hidden;background:var(--peach)}
+.hero-visual:before{content:"";position:absolute;inset:0;background:radial-gradient(circle at 75% 20%,rgba(255,248,224,.55),transparent 36%),repeating-linear-gradient(0deg,transparent 0 27px,rgba(110,66,37,.06) 28px)}
+.hero-visual img{position:relative;z-index:1;width:250px;max-width:110%;mix-blend-mode:multiply;transform:translateY(16px)}
+.hero-note{position:absolute;z-index:2;top:28px;left:-18px;width:152px;padding:12px 14px;background:#fff8e9;color:var(--ink);box-shadow:4px 6px 0 rgba(98,60,35,.12);transform:rotate(-5deg)}
+.hero-note span{display:block;color:var(--orange-dark);font-size:9px;letter-spacing:1px}
+.hero-note b{display:block;margin-top:3px;font-family:"Noto Serif SC",serif;font-size:13px}
+.today-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-bottom:18px}
+.today-grid .card{margin-bottom:0}
+.metric+.metric{margin-top:22px}
+.metric-head{display:flex;align-items:center;gap:9px}
+.metric-name{display:flex;align-items:center;gap:7px;font-size:13px;font-weight:600}
+.metric-dot{width:8px;height:8px;border-radius:50%;background:var(--orange)}
+.metric-dot.sage{background:var(--sage)}
+.coach-note{margin-top:24px;padding:13px 15px;background:#f2e8d8;border-left:3px solid var(--orange);border-radius:0 10px 10px 0;color:#665e52;font-size:12px}
+.ring-card{background:#f8edda}
+#ring{display:block;margin:0 auto;max-width:224px;width:100%;filter:drop-shadow(0 5px 8px rgba(80,55,30,.06))}
+.timeline-card{padding-bottom:10px}
+.it{display:grid;grid-template-columns:78px minmax(0,1fr) auto;gap:13px;padding:16px 0;border-top:1px dashed #dfd2bf;align-items:center}
+.it:first-child{border-top:0}
+.tt{width:auto;flex:0 0 auto;font-size:12px;font-weight:600;color:var(--orange-dark);font-variant-numeric:tabular-nums;line-height:1.55}
+.ii{min-width:0;line-height:1.55}
+.it>.ii:first-child{grid-column:1/3}
+.it>.ii:first-child+button{grid-column:3}
+.ii b{font-size:14px;font-weight:600}
+.ii b[data-a=edit]{cursor:pointer;border-bottom:1px dashed transparent}
+.ii b[data-a=edit]:hover{border-bottom-color:var(--orange)}
+.sg{display:flex;gap:5px}
+.sg button{width:35px;height:35px;padding:0;border-radius:50%;border:1px solid var(--line);background:#fffdf8;font-size:14px;color:#b9ad9c}
+.sg button:hover{border-color:#b89776;transform:translateY(-1px)}
+.sg button.c{background:#dfeade;border-color:#9fb79c;color:#38603d}
+.sg button.h{background:#fae8c5;border-color:#e1b866;color:#9a671e}
+.sg button.x{background:#eae5dd;border-color:#c6bdb0;color:#6e675d}
+.off{opacity:.38}
+.quick-card{background:#e7ede2;border-color:#c7d1c0}
+.quick-entry{margin-top:12px}
+.quick-entry input{flex:1;min-width:180px}
+.freeze-card{padding:10px 12px;background:rgba(255,250,241,.5);border-style:dashed;box-shadow:none}
+#fz{width:100%}
+input[type=text],input[type=time],input[type=date],select,textarea{width:100%;padding:9px 11px;border:1px solid #d8cab7;border-radius:10px;background:#fffdf8;transition:border-color .18s,box-shadow .18s}
+input:focus,select:focus,textarea:focus{outline:0;border-color:var(--orange);box-shadow:0 0 0 3px rgba(223,112,67,.12)}
+label{display:block;font-size:12px;font-weight:500;color:#756c5e;margin:11px 0 4px}
+.chip{border:1px solid var(--line);background:#fffaf1;border-radius:999px;padding:4px 11px;font-size:12px;color:#756c5e}
+.chip.on{background:var(--ink);border-color:var(--ink);color:#fff8ec}
+.heat{display:grid;grid-template-columns:repeat(15,1fr);gap:5px}
+.heat i{height:24px;border-radius:5px;background:#eee5d8}
+.mods{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.mods div{background:#f4ecdf;border:1px solid #e8dbc8;border-radius:12px;padding:11px 12px;font-size:12px}
+.bars{display:flex;gap:9px;align-items:flex-end;height:126px;padding-top:10px}
+.bars div{flex:1;display:flex;flex-direction:column;align-items:center;gap:5px;height:100%;justify-content:flex-end;font-size:11px;color:var(--muted)}
+.bars b{display:block;width:100%;max-width:34px;background:linear-gradient(180deg,#e99568,var(--orange));border-radius:8px 8px 3px 3px;min-height:3px;font-size:0}
+.mask{position:fixed;inset:0;background:rgba(30,42,34,.52);backdrop-filter:blur(5px);display:none;align-items:center;justify-content:center;padding:16px;z-index:60}
+.mask.on{display:flex}
+.sheet{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:24px;width:100%;max-width:540px;max-height:88vh;overflow:auto;box-shadow:0 24px 70px rgba(30,35,28,.25)}
+#toast{pointer-events:none;position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(8px);background:var(--ink);color:#fff8ec;border:1px solid rgba(255,255,255,.12);font-size:13px;padding:10px 17px;border-radius:12px;opacity:0;transition:.2s;z-index:70;max-width:86vw;box-shadow:0 10px 30px rgba(30,40,32,.2)}
+#toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+#intro{position:fixed;inset:0;z-index:99;background:var(--ink);display:grid;place-items:center;padding:24px;transition:opacity .35s}
+#intro.hide{opacity:0;visibility:hidden}
+.intro-paper{position:relative;display:grid;grid-template-columns:1.08fr .92fr;width:min(850px,100%);background:var(--paper);border-radius:28px;overflow:hidden;box-shadow:0 30px 90px rgba(10,20,14,.35)}
+.intro-copy{padding:54px 46px}
+.intro-kicker{display:block;color:var(--orange-dark);font-size:10px;font-weight:700;letter-spacing:3px}
+.intro-copy h2{margin:18px 0 14px;font-size:44px;line-height:1.35;letter-spacing:2px}
+.intro-copy h2 em{font-style:normal;color:var(--orange)}
+.intro-copy .sub{line-height:1.9}
+#im{margin-top:16px;color:var(--muted);font-size:12px}
+.intro-btn{margin-top:28px;padding:12px 24px!important;font-size:15px!important}
+.intro-art{display:flex;align-items:flex-end;justify-content:center;min-height:410px;background:var(--peach);overflow:hidden}
+.intro-art img{width:285px;max-width:100%;mix-blend-mode:multiply;transform:translateY(18px)}
+.intro-stamp{position:absolute;top:24px;right:24px;z-index:2;display:grid;place-items:center;width:64px;height:64px;border:2px solid rgba(142,69,37,.55);border-radius:50%;color:rgba(142,69,37,.75);font-size:10px;font-weight:700;line-height:1.3;text-align:center;transform:rotate(10deg)}
+@media(max-width:800px){header{padding-left:14px;padding-right:14px}.hero-shell{grid-template-columns:minmax(0,1.2fr) minmax(220px,.8fr)}#wx{padding:30px 28px}#wx h2{font-size:34px}.hero-note{display:none}.intro-copy{padding:42px 34px}.intro-copy h2{font-size:38px}}
+@media(max-width:620px){body{font-size:13px}header{min-height:68px;gap:7px;padding:8px 10px}.brand{gap:7px}.brand-logo{width:38px;height:38px;border-radius:11px}.brand-kicker{display:none}h1{font-size:16px}.header-stamp{display:none}.date-switch{gap:0;padding:2px}#dl{min-width:0;padding:5px 4px;font-size:12px}.date-switch .btn{width:27px;min-height:28px}nav{top:68px;justify-content:flex-start;gap:3px;padding:8px 10px}nav button{padding:6px 12px;font-size:12px}main{padding:18px 11px 40px}.view-head{margin:2px 4px 16px}.view-head h2{font-size:24px}.view-head p{font-size:12px}.hero-shell{grid-template-columns:minmax(0,1fr) 116px;min-height:258px;border-radius:22px}#wx{padding:24px 17px}#wx h2{margin:20px 0 12px;font-size:27px;letter-spacing:1px}.hero-kicker{font-size:9px;gap:6px}.hero-weather{width:100%;margin-left:13px}.hero-desc{font-size:11px}.hero-meta{margin-top:20px;font-size:8px}.hero-page{display:none}.hero-visual{min-height:100%}.hero-visual img{width:165px;max-width:none;transform:translate(13px,20px)}.today-grid{grid-template-columns:1fr;gap:14px}.card{padding:17px 15px;border-radius:17px;margin-bottom:14px}.today-grid .card{margin-bottom:0}.section-heading{margin-bottom:10px}.it{grid-template-columns:55px minmax(0,1fr) auto;gap:7px;padding:14px 0}.tt{font-size:11px}.ii b{font-size:13px}.ii .sub{font-size:11px}.sg{gap:3px}.sg button{width:31px;height:31px;font-size:13px}.tag{font-size:9px;padding:2px 5px}.quick-entry input{min-width:0}.heat{gap:3px}.heat i{height:20px}.intro-paper{grid-template-columns:1fr;max-width:360px;border-radius:24px}.intro-copy{padding:28px 26px 32px;text-align:center}.intro-copy h2{margin:12px 0 10px;font-size:34px}.intro-art{order:-1;min-height:190px}.intro-art img{width:175px;transform:translateY(22px)}.intro-stamp{display:none}.intro-btn{margin-top:20px}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
+/* ===== PWA：全屏与安全区 ===== */
+#toast{bottom:calc(24px + env(safe-area-inset-bottom))}
+#installbar{position:fixed;z-index:80;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));display:none;align-items:center;gap:10px;max-width:560px;margin:0 auto;padding:10px 12px;background:rgba(255,250,241,.97);border:1px solid var(--line);border-radius:16px;box-shadow:0 14px 30px rgba(45,64,53,.18);backdrop-filter:blur(10px)}
+#installbar.on{display:flex}
+#installbar img{width:34px;height:34px;border-radius:9px;background:#f7e5cf;flex:0 0 auto}
+#installbar .ib-txt{flex:1;min-width:0;font-size:12px;line-height:1.5;color:var(--ink)}
+#installbar .ib-txt b{display:block;font-size:13px}
+#installbar .ib-x{border:0;background:none;color:var(--muted);font-size:18px;line-height:1;padding:4px 6px}
+@media(display-mode:standalone){header{padding-top:max(10px,calc(6px + env(safe-area-inset-top)))}}
+</style>
+</head>
+<body>
+<header>
+<div class="brand"><img class="brand-logo" src="assets/cat-icon.png" alt="呆呆橘猫"><div class="brand-copy"><span class="brand-kicker">DAI DAI'S LIFE LOG</span><h1>生活手帐</h1></div></div>
+<div class="date-switch">
+<button class="btn sm" data-a="prev" aria-label="前一天">‹</button>
+<button id="dl" data-a="pick"></button>
+<button class="btn sm" data-a="next" aria-label="后一天">›</button>
+<input type="date" id="dp" style="position:absolute;left:-99px;top:0;width:1px;height:1px;opacity:0">
+</div>
+<div class="header-stamp" aria-hidden="true"><span>KEEP</span><span>IT SLOW</span></div>
+</header>
+<nav id="nav" aria-label="主导航">
+<button data-a="tab" data-v="today" class="on"><span>今天</span></button>
+<button data-a="tab" data-v="plan"><span>计划</span></button>
+<button data-a="tab" data-v="note"><span>记录</span></button>
+<button data-a="tab" data-v="diet"><span>饮食</span></button>
+<button data-a="tab" data-v="review"><span>复盘</span></button>
+<button data-a="tab" data-v="more"><span>更多</span></button>
+</nav>
+<main>
+<div id="v-today">
+<section class="hero-shell" aria-label="今日手帐封面">
+<div id="wx"></div>
+<div class="hero-visual"><div class="hero-note"><span>DAI DAI SAYS</span><b>先完成，再完美。</b></div><img src="assets/cat-full.png" alt="呆呆橘猫陪你过今天"></div>
+</section>
+<div class="today-grid">
+<section class="card progress-card">
+<div class="section-heading"><div><span class="eyebrow">DAILY MINIMUM</span><h2>今天的底线</h2></div><span class="sp"></span><span class="tag">一日一记</span></div>
+<div class="metric"><div class="metric-head"><span class="metric-name"><i class="metric-dot"></i><span>核心必做</span></span><span class="sp"></span><span class="big" id="sm"></span></div><div class="bar"><i id="bm"></i></div></div>
+<div class="metric"><div class="metric-head"><span class="metric-name"><i class="metric-dot sage"></i><span>弹性目标</span></span><span class="sp"></span><span class="big" id="sf"></span></div><div class="bar"><i id="bf"></i></div></div>
+<p class="coach-note" id="hn"></p>
+</section>
+<section class="card ring-card">
+<div class="section-heading"><div><span class="eyebrow">24 HOURS</span><h2>今天这一圈</h2></div><span class="sp"></span><span class="sub" id="rt"></span></div>
+<svg id="ring" viewBox="0 0 200 200" aria-label="今日完成圆环"></svg>
+</section>
+</div>
+<section class="card timeline-card">
+<div class="section-heading"><div><span class="eyebrow">TIME BLOCKS</span><h2>今天的时间轴</h2></div><span class="sp"></span><span class="sub">点任务名可修改</span></div>
+<div id="tl"></div>
+</section>
+<section class="card quick-card">
+<span class="eyebrow">QUICK NOTE</span><h2>一句话，就记下</h2>
+<div class="row quick-entry"><input id="q" type="text" placeholder="英语15分钟 / 健身没做 / 今天崩溃日"><button class="btn pri" data-a="quick">记一笔</button></div>
+<div class="sub" style="margin-top:8px">能认出模块和分钟数就自动打卡；想加新任务去「计划」页。</div>
+</section>
+<section class="card freeze-card"><button class="btn" id="fz" data-a="freeze"></button></section>
+</div>
+<div id="v-plan" hidden>
+<div class="view-head"><div><span class="eyebrow">WEEKLY RHYTHM</span><h2>排好节奏，不把生活排满</h2><p>给重要的事情留位置，也给自己留一点空白。</p></div></div>
+<div class="card">
+<div class="row"><button class="btn sm" data-a="which" data-v="wk">工作日</button><button class="btn sm" data-a="which" data-v="rest">休息日</button><span class="sp"></span><span class="sub" id="pst"></span></div>
+<div class="sub" id="ptip" style="margin-top:8px"></div>
+</div>
+<div class="card"><div class="section-heading"><div><span class="eyebrow">SCHEDULE</span><h2>计划表</h2></div></div><div id="pl"></div></div>
+<div class="card"><div class="section-heading"><div><span class="eyebrow">MY TASKS</span><h2>我加的任务</h2></div></div><div id="tk"></div></div>
+<div class="card">
+<span class="eyebrow">NEW TASK</span><h2>加一条任务</h2>
+<label>做什么</label><input id="nt" type="text" placeholder="例：跟老婆散步 / 交水电费">
+<div class="row" style="gap:6px"><div style="flex:1"><label>开始</label><input id="ns" type="time" value="20:00"></div><div style="flex:1"><label>结束</label><input id="ne" type="time" value="20:30"></div></div>
+<label>性质</label><select id="nk"><option value="flex">弹性（做到最低也算）</option><option value="core">必做</option><option value="soft">准硬约束</option><option value="hard">硬约束</option></select>
+<label>模块</label><input id="nm" type="text" placeholder="生活 / 家庭 / 健身…">
+<label>最低线</label><input id="nmn" type="text" placeholder="留空 = 没有最低线">
+<label>哪天</label><div class="row" id="nd"></div>
+<div class="row" style="margin-top:12px"><button class="btn pri" data-a="addtask">排进时间表</button><span class="sub" id="nres"></span></div>
+</div>
+</div>
+<div id="v-note" hidden>
+<div class="view-head"><div><span class="eyebrow">DAILY FRAGMENTS</span><h2>留下今天的证据</h2><p>不必写成文章，一句话也值得被收好。</p></div></div>
+<div class="card">
+<span class="eyebrow">A LITTLE NOTE</span><h2>今天想记点什么</h2>
+<div class="row" id="ntags" style="margin:10px 0 8px"></div>
+<textarea id="ntx" rows="3" placeholder="例：早上跑步腿有点紧；开会跟人顶了两句"></textarea>
+<div class="row" style="margin-top:10px"><button class="btn pri" data-a="noteadd">记下来</button></div>
+</div>
+<div class="card"><div class="section-heading"><div><span class="eyebrow">PAST NOTES</span><h2>过往记录</h2></div></div><div id="nl"></div></div>
+</div>
+<div id="v-diet" hidden>
+<div class="view-head"><div><span class="eyebrow">EAT WELL</span><h2>吃得明白，也吃得开心</h2><p>看清蛋白、蔬菜与主食，不纠结每一口。</p></div></div>
+<div class="card"><div class="row"><h2 style="margin:0" id="dttl"></h2><span class="sp"></span><button class="btn sm" data-a="dadj">帮我微调</button></div><div class="row" id="dn" style="margin:10px 0"></div><div class="sub" id="dtp"></div></div>
+<div class="card" id="dmeal"></div>
+<div class="card"><div class="section-heading"><div><span class="eyebrow">7 DAYS</span><h2>七天概览</h2></div></div><div id="d7"></div></div>
+</div>
+<div id="v-review" hidden>
+<div class="view-head"><div><span class="eyebrow">WEEK IN REVIEW</span><h2>看见坚持，不审判自己</h2><p>复盘不是为了打分，是为了下周过得更顺手。</p></div></div>
+<div class="card"><div class="section-heading"><div><span class="eyebrow">THIS WEEK</span><h2>这一周（周一 → 周日）</h2></div></div><div class="bars" id="rw"></div><div class="sub" id="rl2" style="margin-top:10px"></div></div>
+<div class="card"><div class="section-heading"><div><span class="eyebrow">MODULES</span><h2>各模块达标</h2></div></div><div class="mods" id="rm"></div></div>
+<div class="card"><div class="section-heading"><div><span class="eyebrow">30 DAYS</span><h2>最近 30 天</h2></div></div><div class="heat" id="rh"></div><div class="sub" style="margin-top:8px">浅 → 深：当天核心底线完成度</div></div>
+</div>
+<div id="v-more" hidden>
+<div class="view-head"><div><span class="eyebrow">LITTLE THINGS</span><h2>把重要的小事收好</h2><p>纪念日、习惯练习和数据备份，都放在这里。</p></div></div>
+<div class="card"><div class="section-heading"><div><span class="eyebrow">ANNIVERSARY</span><h2>纪念日</h2></div></div><div id="al"></div>
+<label>名字</label><input id="at" type="text" placeholder="例：结婚纪念日">
+<div class="row" style="gap:6px"><div style="flex:1"><label>日期</label><input id="ad" type="date"></div><div style="flex:1"><label>怎么算</label><select id="ar"><option value="1">每年</option><option value="0">只记这一次</option></select></div></div>
+<div class="row" style="margin-top:10px"><button class="btn pri" data-a="aadd">存下来</button></div>
+</div>
+<div class="card"><div class="section-heading"><div><span class="eyebrow">HABIT PRACTICE</span><h2>戒掉一个习惯</h2></div></div><div id="ql"></div>
+<div class="sub" style="margin:8px 0 3px">写具体：什么时间、在哪、什么动作。三环（提示 / 难度 / 动机）各写一两条。</div>
+<input id="qt" type="text" placeholder="例：午饭时顺手买一瓶汽水">
+<div class="row" style="margin-top:10px"><button class="btn pri" data-a="qadd">加进来</button></div>
+</div>
+<div class="card"><div class="section-heading"><div><span class="eyebrow">YOUR DATA</span><h2>数据</h2></div></div><div class="row"><button class="btn" data-a="exp">导出 Excel</button><button class="btn" data-a="bak">备份</button><button class="btn" data-a="res">恢复</button></div><div class="sub" style="margin-top:8px">数据只存在这个浏览器里，清缓存会没，备份一下更稳。</div></div>
+</div>
+</main>
+<div id="installbar"><img src="./assets/icon-192.png" alt=""><div class="ib-txt"><b>装到手机主屏</b><span id="ibmsg"></span></div><button class="btn sm pri" id="ibgo">安装</button><button class="ib-x" id="ibx" aria-label="关闭">×</button></div>
+<div class="mask" id="mk"><div class="sheet" id="sh"></div></div>
+<div id="toast"></div>
+<div id="intro"><div class="intro-paper"><div class="intro-copy"><span class="intro-kicker">LC / LIFE LOG</span><h2><span>呆呆的</span><br><em>生活手帐</em></h2><p class="sub">把一天写清楚，把日子过得松一点。<br>不追求完美，只守住对自己重要的几件事。</p><div id="im"></div><button class="btn pri intro-btn" data-a="intro"><span>翻开今天</span><span aria-hidden="true"> →</span></button></div><div class="intro-art"><img src="assets/cat-full.png" alt="呆呆橘猫"></div><div class="intro-stamp" aria-hidden="true"><span>ONE DAY<br>ONE PAGE</span></div></div></div>
+<script>
+(function(){
+'use strict';
+const D=document,S='lc_life_v1',KIND={core:'必做',flex:'弹性',hard:'硬约束',soft:'准硬约束'},ST={done:'已完成',min:'只做最低',skip:'跳过'};
+const DAY=['周日','周一','周二','周三','周四','周五','周六'];
+const $=id=>D.getElementById(id);
+const pad=n=>(n<10?'0':'')+n,keyOf=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const parseKey=k=>{const a=k.split('-');return new Date(+a[0],+a[1]-1,+a[2])};
+const toMin=h=>{const a=String(h||'0:0').split(':');return +a[0]*60+ +a[1]};
+const hm=m=>{m=((m%1440)+1440)%1440;return pad(Math.floor(m/60))+':'+pad(m%60)};
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const NOW=()=>{const d=new Date();return d.getHours()*60+d.getMinutes()};
+const today=()=>keyOf(new Date()),isRest=d=>d.getDay()===0||d.getDay()===6;
+const mk=a=>({id:a[0],s:a[1],e:a[2],t:a[3],k:a[4],m:a[5],min:a[6],only:a[7]});
+const WK=[['w1','06:40','06:40','起床','core','睡眠','起床'],['b1','06:40','07:10','洗漱 + 早餐','core','基础','吃完早餐'],['b2','07:10','07:30','装包 / 备餐','flex','基础','—'],['c1','07:30','08:00','通勤','core','通勤','安全驾驶'],['j1','08:00','09:30','工作','core','工作','工作优先'],['e1','09:30','09:50','英语听力 15min + 远眺','flex','英语','最低 5min'],['j2','09:50','11:10','工作','core','工作','每 90min 站 2min'],['f1','11:10','11:30','午餐','core','饮食','吃完'],['e2','11:30','11:50','英语 20min 跟读','flex','英语','最低 5min'],['b3','11:50','12:00','走动 / 缓冲','flex','久坐打断','站 2min'],['j3','12:00','15:00','工作','core','工作','每 90min 站 2min'],['r1','15:00','15:15','读书 10–15min 或走动','flex','读书','最低 5min'],['j4','15:15','17:00','工作','core','工作','工作优先'],['c2','17:00','17:30','通勤','core','通勤','安全驾驶'],['h1','17:30','18:00','晚饭 + 家人','hard','家庭','手机放远'],['h2','18:00','18:30','夫妻散步 / 专注陪伴','soft','家庭','最低 10min'],['b4','18:30','19:00','换衣 / 家务','flex','缓冲','—'],['g1','19:00','19:25','健身','flex','健身','最低 1 组或 10min',[1,3,5]],['g2','19:25','19:30','拉伸','flex','健身','2min'],['s1','19:30','20:30','副业验证','flex','副业','最低 25min',[2,4]],['x1','20:30','20:40','练字 10min','flex','练字','最低 3min'],['h3','20:40','21:20','妻子时间 / 放松','flex','家庭','不打卡工作'],['n1','21:20','21:50','洗漱 + 准备睡眠','core','睡眠','手机离床'],['n2','21:50','22:00','放松 / 关灯','core','睡眠','22:00 上床'],['n3','22:00','06:40','睡眠','hard','睡眠','实际 ≥7h']].map(mk);
+const RS=[['rw1','07:00','07:00','起床','core','睡眠','不赖床超过 30min'],['rb1','07:00','07:30','洗漱 / 喝水','core','基础','—'],['rb2','07:30','08:00','早餐','core','饮食','吃完'],['rh1','08:00','09:00','家务 / 夫妻时间','flex','家庭','—'],['rb3','09:00','10:00','备餐','flex','饮食','至少备 3 天'],['rs1','10:00','10:30','周复盘 + 打卡检查','flex','统计','填完周汇总'],['rg1','10:30','11:00','健身 / mobility','flex','健身','最低 10min'],['rf1','11:30','12:30','午餐','core','饮食','—'],['rh2','12:30','14:00','午休 / 夫妻时间','flex','家庭','—'],['rq2','14:00','15:00','自由 / 社交','flex','自由','—'],['re1','15:00','15:30','英语 30min','flex','英语','最低 10min'],['rx1','15:30','15:40','练字 10min','flex','练字','最低 3min'],['rh3','16:10','17:30','夫妻 / 自由','flex','家庭','—'],['rh4','17:30','18:00','晚饭','hard','家庭','手机放远'],['rh5','18:00','19:00','夫妻散步','soft','家庭','最低 10min'],['rr1','19:00','20:00','自由 / 阅读','flex','读书','最低 0'],['rq3','20:00','21:00','放松','flex','自由','—'],['rn1','21:00','21:50','洗漱','core','睡眠','手机离床'],['rn2','22:00','22:00','睡觉','hard','睡眠','22:00 上床']].map(mk);
+const WROT=[['周一','健身 25min','副业'],['周二','副业 60min','健身'],['周三','健身 25min','副业'],['周四','副业 60min','健身'],['周五','健身 25min','副业'],['周六','低配工作日','健身、副业'],['周日','备餐、周复盘、健身 30min','高强度']];
+const DIET={1:['2 鸡蛋 + 250ml 牛奶 + 50g 燕麦 + 1 苹果','150g 米饭 + 150g 鸡胸 + 200g 西兰花','150g 米饭 + 番茄炒蛋（2 蛋）+ 100g 豆腐 + 200g 青菜','150g 酸奶 + 10g 坚果'],2:['2 鸡蛋 + 250ml 牛奶 + 2 片全麦','150g 米饭 + 120g 牛肉 + 200g 彩椒','150g 米饭 + 150g 鱼 + 200g 菠菜','250ml 豆浆 + 100g 酸奶'],3:['2 鸡蛋 + 250ml 牛奶 + 50g 燕麦','150g 米饭 + 150g 鸡腿肉 + 200g 生菜','150g 米饭 + 100g 虾仁 + 2 蛋 + 200g 西葫芦','150g 酸奶 + 10g 坚果'],4:['2 鸡蛋 + 250ml 牛奶 + 2 片全麦','150g 米饭 + 120g 猪里脊 + 200g 芹菜','150g 米饭 + 50g 鸡末 + 100g 豆腐 + 200g 青菜','250ml 牛奶 + 100g 酸奶'],5:['2 鸡蛋 + 250ml 牛奶 + 50g 燕麦','150g 米饭 + 150g 鱼 + 200g 西兰花','150g 米饭 + 80g 牛肉 + 100g 豆腐 + 200g 青菜','150g 酸奶 + 10g 坚果'],6:['2 鸡蛋 + 250ml 牛奶 + 50g 燕麦 + 1 苹果','150g 米饭 + 150g 鸡胸 + 200g 混合蔬菜','150g 米饭 + 2 蛋 + 100g 豆腐 + 200g 青菜','250ml 豆浆 + 水果 + 100g 酸奶'],0:['2 鸡蛋 + 250ml 牛奶 + 50g 燕麦','150g 米饭 + 150g 鸡胸 + 200g 蔬菜','150g 米饭 + 150g 鱼 + 100g 豆腐 + 200g 青菜','150g 酸奶 + 10g 坚果']};
+const ALIAS=[['英语',/听力|跟读|场景句|英文|单词|口语/],['家庭',/散步|陪伴|老婆|妻子|家人|陪娃/],['练字',/练字|写字|书法/],['健身',/健身|拉伸|锻炼|深蹲|俯卧撑/],['副业',/副业|验证|搞钱/],['读书',/读书|看书|阅读/],['统计',/复盘|周汇总/],['饮食',/备餐|吃饭|午饭|晚饭|早餐/],['睡眠',/睡觉|起床|洗漱|关灯|赖床/],['通勤',/通勤|开车/],['工作',/工作|上班/],['基础',/喝水|装包/],['久坐打断',/走动|站一下|站起来|久坐/]];
+const TAGS=['心情好','有点累','身体','家里','工作','想法'];
+const QG=[['tip','消除提示'],['abi','加难度'],['mot','削动机']];
+let state=load(),view={date:today()},tab='today',pw='wk',nsel=[0,1,2,3,4,5,6],ntag='',wxd=null,wxFail=false,edit=null;
+function load(){
+try{const o=JSON.parse(localStorage.getItem(S)||'null');if(o&&typeof o==='object'&&!Array.isArray(o))
+return {days:o.days||{},min:o.min||{},diet:o.diet||{},planEdit:{wk:(o.planEdit&&o.planEdit.wk)||{},rest:(o.planEdit&&o.planEdit.rest)||{}},tasks:o.tasks||[],notes:o.notes||{},anni:o.anni||[],quit:o.quit||[]};}catch(e){}
+return {days:{},min:{},diet:{},planEdit:{wk:{},rest:{}},tasks:[],notes:{},anni:[],quit:[]};}
+const save=()=>{try{localStorage.setItem(S,JSON.stringify(state))}catch(e){toast('存不下了，先备份一下。')}};
+let tt=null;
+function toast(m){const t=$('toast');t.innerHTML=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2600)}
+const base=w=>w==='rest'?RS:WK,pwOf=d=>isRest(d)?'rest':'wk',live=(it,d)=>!it.only||it.only.indexOf(d.getDay())>=0,must=it=>it.k==='core'||it.k==='hard';
+function build(w){const ed=state.planEdit[w]||{};return base(w).map(it=>{const o=ed[it.id];return !o?Object.assign({},it):o.del?Object.assign({},it,{del:1}):Object.assign({},it,{s:o.s||it.s,e:o.e||it.e,t:o.t||it.t,k:o.k||it.k,m:o.m||it.m,ed:1})}).filter(x=>!x.del).sort((a,b)=>toMin(a.s)-toMin(b.s))}
+function planFor(d){const l=build(pwOf(d)),w=d.getDay();state.tasks.forEach(t=>{if(t.on===false||(t.days&&t.days.length&&t.days.indexOf(w)<0))return;l.push({id:t.id,s:t.s,e:t.e,t:t.t,k:t.k||'flex',m:t.m||'自定义',min:t.min||'—',cu:1})});return l.sort((a,b)=>toMin(a.s)-toMin(b.s))}
+const rec=k=>state.days[k]||(state.days[k]={}),recOf=k=>state.days[k]||{};
+const getMin=it=>state.min[it.id]||it.min||'—';
+function calc(k){const d=parseKey(k),s=recOf(k).st||{};let mt=0,md=0,ft=0,fo=0;planFor(d).forEach(it=>{if(!live(it,d))return;const ok=s[it.id]==='done'||s[it.id]==='min';if(must(it)){mt++;if(ok)md++}else{ft++;if(ok)fo++}});return{mt,md,ft,fo}}
+function setSt(id,s,note){const r=rec(view.date);r.st=r.st||{};const cur=r.st[id];
+if(cur===s){delete r.st[id];if(r.nt)delete r.nt[id]}
+else if(s){r.st[id]=s;if(note!==undefined){r.nt=r.nt||{};if(note)r.nt[id]=note}}
+save();render()}
+function findFree(from,dur){const d=parseKey(view.date),l=planFor(d).filter(it=>live(it,d));
+for(let m=Math.max(0,from);m<=1440-dur;m+=5){if(!l.some(it=>{let a=toMin(it.s),b=toMin(it.e);if(b<a)b+=1440;return m<b&&a<m+dur}))return m}return null}
+function renderHead(){
+const d=parseKey(view.date);
+$('dl').textContent=(view.date===today()?'今天 · ':'')+(d.getMonth()+1)+'月'+d.getDate()+'日 '+DAY[d.getDay()];
+[...D.querySelectorAll('#nav button')].forEach(b=>b.classList.toggle('on',b.dataset.v===tab));
+['today','plan','note','diet','review','more'].forEach(k=>$('v-'+k).hidden=k!==tab)}
+function render(){renderHead();
+if(tab==='today')renderToday();else if(tab==='plan')renderPlan();else if(tab==='note')renderNote();else if(tab==='diet')renderDiet();else if(tab==='review')renderReview();else renderMore()}
+function ringSvg(){
+const d=parseKey(view.date),l=planFor(d),st=recOf(view.date).st||{};let p='',done=0,tot=0;
+for(let h=0;h<24;h++){const a=(h/24*360-90)*Math.PI/180,maj=h%6===0,r1=maj?62:65.5;
+p+='<line x1="'+(100+r1*Math.cos(a)).toFixed(1)+'" y1="'+(100+r1*Math.sin(a)).toFixed(1)+'" x2="'+(100+70*Math.cos(a)).toFixed(1)+'" y2="'+(100+70*Math.sin(a)).toFixed(1)+'" stroke="'+(maj?'#c3b9ab':'#ded8cf')+'" stroke-width="'+(maj?2:1)+'"/>'}
+l.forEach(it=>{if(!live(it,d))return;let s=toMin(it.s),e=toMin(it.e);if(e<=s)e=s+10;if(e-s<5)e=s+5;tot++;
+const v=st[it.id];if(v==='done'||v==='min')done++;
+const col=v==='done'?'#55765a':v==='min'?'#d99a3d':'#d4c3ad';
+(e>1440?[[s,1440],[0,e-1440]]:[[s,e]]).forEach(x=>{
+if(x[1]-x[0]<1)return;
+const a1=(x[0]/1440*360-90)*Math.PI/180,a2=(x[1]/1440*360-90)*Math.PI/180;
+p+='<path d="M'+(100+80*Math.cos(a1)).toFixed(1)+' '+(100+80*Math.sin(a1)).toFixed(1)+' A80 80 0 0 1 '+(100+80*Math.cos(a2)).toFixed(1)+' '+(100+80*Math.sin(a2)).toFixed(1)+'" fill="none" stroke="'+col+'" stroke-width="20"/>'})});
+const pct=tot?Math.round(done/tot*100):0;
+return '<circle cx="100" cy="100" r="80" fill="none" stroke="#e9dbc6" stroke-width="20" stroke-dasharray="502 502"/>'+p+'<text x="100" y="97" text-anchor="middle" font-size="22" font-weight="700" fill="#2d4035">'+pct+'%</text><text x="100" y="115" text-anchor="middle" font-size="10" fill="#807b70">今天完成</text>'}
+function renderToday(){
+const c=calc(view.date),d=parseKey(view.date),r=recOf(view.date);
+$('sm').textContent=c.md+' / '+c.mt;$('sf').textContent=c.fo+' / '+c.ft;
+$('bm').style.width=(c.mt?c.md/c.mt*100:0)+'%';$('bf').style.width=(c.ft?c.fo/c.ft*100:0)+'%';
+$('hn').textContent=view.date!==today()?'看的是别的日子，打卡会存到那天。':r.freeze?'崩溃日：弹性项按最低线算就够，核心照常。':(c.mt&&c.md>=c.mt)?'核心底线全守住了，剩下的时间留给自己。':'核心还差 '+(c.mt-c.md)+' 项，按顺序来，做完一项划一项。';
+$('wx').innerHTML='<div class="hero-kicker"><span class="hero-dot"></span><span>'+(d.getMonth()+1)+'月'+d.getDate()+'日 · '+DAY[d.getDay()]+'</span><span class="hero-weather">'+(wxd?esc(wxd.city)+' · '+esc(wxd.desc)+' '+wxd.t+'℃':(wxFail?'天气暂不可用':'天气加载中'))+'</span></div><h2><span>把今天，</span><br><em>过成喜欢的样子。</em></h2><p class="hero-desc">不必把所有事都做完，先守住最重要的那几件。</p><div class="hero-meta"><span class="hero-page">NO. '+pad(d.getMonth()+1)+pad(d.getDate())+'</span><span>呆呆生活手帐 · 每日一页</span></div>';
+const list=planFor(d),st=r.st||{},nb=r.nt||{};
+$('tl').innerHTML=list.map(it=>{const ak=it.k||'flex',ok=live(it,d),v=st[it.id]||'';
+return '<div class="it'+(ok?'':' off')+'"><div class="tt">'+it.s+'<br>'+(it.e!==it.s?it.e:'')+'</div><div class="ii"><div class="row" style="gap:6px"><b data-a="edit" data-id="'+it.id+'">'+esc(it.t)+'</b><span class="tag t-'+ak+'">'+(KIND[ak]||KIND.flex)+'</span></div><div class="sub">'+esc(it.m)+(ok?'':' · 今天不排')+(nb[it.id]?' · '+esc(nb[it.id]):'')+' · 最低：'+esc(getMin(it))+'</div></div><div class="sg">'+['done','min','skip'].map((x,i)=>'<button type="button" data-a="st" data-id="'+it.id+'" data-v="'+x+'" class="'+(v===x?['c','h','x'][i]:'')+'">'+['✓','◐','✕'][i]+'</button>').join('')+'</div></div>'}).join('');
+const ag=list.filter(it=>live(it,d));
+$('rt').textContent='已记 '+ag.filter(it=>st[it.id]==='done'||st[it.id]==='min').length+' / '+ag.length;
+$('ring').innerHTML=ringSvg();
+$('fz').textContent=r.freeze?'取消崩溃日标记':'今天崩溃日，只守最低线';$('fz').classList.toggle('on',!!r.freeze)}
+function setFreeze(onoff){const r=rec(view.date),d=parseKey(view.date);
+if(onoff){r.freeze=1;r.st=r.st||{};planFor(d).forEach(it=>{if(must(it)||!live(it,d)||r.st[it.id])return;r.st[it.id]='min'})}else r.freeze=0;
+save();render()}
+function renderPlan(){
+const p=state.planEdit[pw]||{},list=build(pw);
+$('pst').textContent=list.length+' 块';
+[...D.querySelectorAll('[data-a=which]')].forEach(b=>b.classList.toggle('on',b.dataset.v===pw));
+const tips=[],core=list.filter(must).length;let mins=0;
+list.forEach(it=>{let s=toMin(it.s),e=toMin(it.e);if(e<s)e+=1440;if(String(it.m||'').indexOf('睡眠')>=0&&e>=1440)return;mins+=Math.max(0,e-s)});
+if(core>=18)tips.push('必做 '+core+' 条，超过 18 条基本守不住');
+if(mins>1020)tips.push('全天排了 '+(mins/60).toFixed(1)+' 小时，几乎没留白');
+$('ptip').textContent=tips.length?tips.join('；'):'结构还行：必做 '+core+' 条，全天 '+(mins/60).toFixed(1)+' 小时。';
+$('pl').innerHTML=list.map(it=>{const ak=it.k||'flex',wk=it.only?'<span class="tag">'+(it.only.indexOf(1)>=0?'周一 / 三 / 五':'周二 / 四')+'</span>':'';
+return '<div class="it"><div class="tt">'+it.s+'<br>'+(it.e!==it.s?it.e:'')+'</div><div class="ii"><div class="row" style="gap:6px"><b>'+esc(it.t)+'</b><span class="tag t-'+ak+'">'+(KIND[ak]||KIND.flex)+'</span>'+wk+(it.ed?'<span class="tag">已改</span>':'')+'</div><div class="sub">'+esc(it.m)+' · 最低：'+esc(getMin(it))+'</div></div><div class="row" style="gap:4px"><button class="btn sm" data-a="pedit" data-id="'+it.id+'">改</button><button class="btn sm" data-a="'+(it.ed?'preset':'pmin')+'" data-id="'+it.id+'">'+(it.ed?'还原':'最低线')+'</button></div></div>'}).join('')+((()=>{
+const del=Object.keys(p).filter(id=>p[id]&&p[id].del);if(!del.length)return '';
+return '<div class="sub" style="margin:10px 0 4px">被任务替换掉的 '+del.length+' 块</div>'+del.map(id=>{const it=base(pw).find(x=>x.id===id);if(!it)return '';
+return '<div class="it"><div class="tt">'+it.s+'</div><div class="ii"><b>'+esc(it.t)+'</b><div class="sub">已替换</div></div><button class="btn sm" data-a="preset" data-id="'+id+'">还原</button></div>'}).join('')})());
+const dw=parseKey(view.date).getDay();
+const inDay=t=>!!(t.days&&t.days.length&&t.days.indexOf(dw)>=0);
+const mine=state.tasks.filter(t=>t.on!==false&&inDay(t));
+const pend=state.tasks.filter(t=>t.on===false||!inDay(t));
+$('tk').innerHTML=(mine.concat(pend)).map(t=>'<div class="it"><div class="tt">'+esc(t.s)+'<br>'+esc(t.e)+'</div><div class="ii"><b>'+esc(t.t)+'</b><div class="sub">'+esc(t.m||'自定义')+(t.on===false?' · 待排':' · 今天不排')+' · 最低 '+esc(t.min||'—')+'</div></div><div class="row" style="gap:4px"><button class="btn sm" data-a="place" data-id="'+t.id+'">排进今天</button>'+'<button class="btn sm" data-a="tedit" data-id="'+t.id+'">改</button><button class="btn sm" data-a="tdel" data-id="'+t.id+'">删</button></div></div>').join('')||'<div class="sub">还没加过任务。</div>';
+$('nd').innerHTML=[1,2,3,4,5,6,0].map(w=>'<button class="chip'+(nsel.indexOf(w)>=0?' on':'')+'" data-a="day" data-v="'+w+'">周'+'日一二三四五六'[w]+'</button>').join('')}
+function analyze(t){
+const tips=[],d=parseKey(view.date),l=planFor(d).filter(it=>live(it,d));
+let s=toMin(t.s),e=toMin(t.e),dur=e-s;if(dur<=0){dur=30;tips.push('结束要晚于开始')}
+if(dur<10)tips.push('只有 '+dur+' 分钟，太碎');
+const hit=l.filter(it=>{let a=toMin(it.s),b=toMin(it.e);if(b<a)b+=1440;return s<b&&a<s+dur});
+if(hit.length)tips.push('跟「'+hit[0].t+'」撞了');
+const same=l.filter(it=>String(it.m)===String(t.m)).length;
+if(same>=2)tips.push('「'+t.m+'」今天已有 '+same+' 块');
+return {tips,hit,dur}}
+function addTask(){
+const t={t:$('nt').value.trim(),s:$('ns').value,e:$('ne').value,k:$('nk').value,m:$('nm').value.trim()||'自定义',min:$('nmn').value.trim()};
+if(!t.t)return toast('先写做什么');
+const a=analyze(t);let s=t.s,e=t.e,onk=true,msg='已排进时间表';
+if(a.hit.length){const f=findFree(toMin(t.s),a.dur);
+if(f==null){onk=false;msg='今天排满了，先存成待排'}else{s=hm(f);e=hm(f+a.dur);msg='原定冲突，已排到 '+s+'–'+e}}
+state.tasks.push({id:'t'+Date.now().toString(36),s,e,t:t.t,m:t.m,k:t.k,min:t.min,days:nsel.slice(),on:onk});
+save();$('nt').value='';$('nres').textContent=msg+(a.tips.length?'（'+a.tips[0]+'）':'');render()}
+function placeTask(id){const t=state.tasks.find(x=>x.id===id);if(!t)return;
+let dur=toMin(t.e)-toMin(t.s);if(dur<15)dur=15;const f=findFree(toMin(t.s),dur);
+if(f==null)return toast('今天没有连续 '+dur+' 分钟的空档');
+t.s=hm(f);t.e=hm(f+dur);t.on=true;
+const wd=parseKey(view.date).getDay();
+if(!t.days||!t.days.length)t.days=[0,1,2,3,4,5,6];
+if(t.days.indexOf(wd)<0)t.days.push(wd);
+save();render()}
+function renderNote(){
+$('ntags').innerHTML=TAGS.map(x=>'<button class="chip'+(ntag===x?' on':'')+'" data-a="ntag" data-v="'+x+'">'+x+'</button>').join('');
+const keys=Object.keys(state.notes||{}).sort().reverse();let h='';
+keys.forEach(k=>{const arr=(state.notes[k]||[]).slice().reverse();if(!arr.length)return;const d=parseKey(k);
+h+='<div class="sub" style="margin:10px 0 4px">'+(k===today()?'今天 · ':'')+(d.getMonth()+1)+'月'+d.getDate()+'日</div>';
+arr.forEach(n=>{h+='<div class="it"><div class="ii"><div class="row" style="gap:6px">'+(n.tag?'<span class="tag">'+esc(n.tag)+'</span>':'')+'<span class="sub">'+esc(n.hm||'')+'</span></div><div style="margin-top:2px;white-space:pre-wrap">'+esc(n.text)+'</div></div><button class="btn sm" data-a="ndel" data-id="'+k+'|'+n.id+'">删</button></div>'})});
+$('nl').innerHTML=h||'<div class="sub">还没有记录。</div>'}
+function addNote(){const v=$('ntx').value.trim();if(!v)return toast('先写一句');
+const k=today(),d=new Date();state.notes[k]=state.notes[k]||[];
+state.notes[k].push({id:'n'+Date.now().toString(36),hm:pad(d.getHours())+':'+pad(d.getMinutes()),tag:ntag,text:v});
+save();$('ntx').value='';renderNote();toast('记下了')}
+const dietOf=w=>{const o=state.diet[String(w)]||{},d=DIET[w];return[o.b!==undefined?o.b:d[0],o.l!==undefined?o.l:d[1],o.d!==undefined?o.d:d[2],o.s!==undefined?o.s:d[3]]};
+function parseMeal(t){
+const s=' '+String(t||'').replace(/（/g,'(').replace(/）/g,')')+' ',r={p:0,veg:0,st:0,f:0,da:0,so:0,nu:0};
+const n=re=>{const m=s.match(re);return m?parseFloat(m[1]):0};
+const eg=n(/(\d+)\s*(?:个)?\s*鸡蛋/)||n(/(\d+)\s*蛋/);r.p+=eg*6;
+const mi=n(/(\d+)\s*ml\s*牛奶/);r.p+=mi*.032;if(mi)r.da++;
+const yo=n(/(\d+)\s*g\s*(?:无糖)?酸奶/);r.p+=yo*.033;if(yo)r.da++;
+const so=n(/(\d+)\s*ml\s*(?:无糖)?豆浆/);r.p+=so*.03;if(so)r.so++;
+r.p+=n(/(\d+)\s*g\s*燕麦/)*.13;
+const ri=n(/(\d+)\s*g\s*米饭/);r.p+=ri*.026;r.st+=ri;
+const br=n(/(\d+)\s*片\s*全麦/);r.p+=br*3.5;r.st+=br*35;
+r.p+=n(/(\d+)\s*g\s*鸡胸/)*.31+n(/(\d+)\s*g\s*(?:去皮)?鸡腿/)*.26+n(/(\d+)\s*g\s*鸡末/)*.2+n(/(\d+)\s*g\s*(?:瘦)?牛肉/)*.21+n(/(\d+)\s*g\s*猪里脊/)*.2+n(/(\d+)\s*g\s*(?:清蒸)?鱼/)*.18+n(/(\d+)\s*g\s*虾仁/)*.18;
+const dn=n(/(\d+)\s*g\s*北豆腐/),dt=n(/(\d+)\s*g\s*豆腐/);r.p+=dn*.12+dt*.08;if(dn||dt)r.so++;
+const nu=n(/(\d+)\s*g\s*坚果/);r.p+=nu*.2;if(nu)r.nu++;
+const vr=/(\d+)\s*g\s*(?:西兰花|青菜|菠菜|生菜|西葫芦|芹菜|彩椒|混合蔬菜|蔬菜|番茄|黄瓜|胡萝卜|白菜)/g;let m2;
+while((m2=vr.exec(s)))r.veg+=parseFloat(m2[1]);
+if(/苹果|水果|橙子|香蕉|猕猴桃|梨/.test(s))r.f++;
+return r}
+function analyzeDiet(w){const meals=dietOf(w),t={p:0,veg:0,st:0,f:0,da:0,so:0,nu:0};
+meals.forEach(m=>{const x=parseMeal(m);Object.keys(t).forEach(k=>{if(x[k])t[k]+=x[k]})});
+t.p=Math.round(t.p*10)/10;
+const tips=[];if(t.p<95)tips.push({x:'蛋白约 '+t.p+'g，偏低（目标 100–120g）',f:3,a:'250ml 牛奶'});
+else if(t.p>135)tips.push({x:'蛋白约 '+t.p+'g，偏高，晚餐肉减 50g',f:2,a:'100g 豆腐'});
+if(t.veg<350)tips.push({x:'蔬菜 '+t.veg+'g，偏少（目标 400g）',f:3,a:'200g 番茄'});
+if(!t.da)tips.push({x:'没有奶制品，补一份',f:0,a:'250ml 牛奶'});
+if(!t.so)tips.push({x:'没有豆制品，晚餐加块豆腐',f:2,a:'100g 豆腐'});
+if(!t.f)tips.push({x:'没有水果，加餐补一个',f:3,a:'1 苹果'});
+if(!t.nu)tips.push({x:'坚果缺了，一天 10g',f:3,a:'10g 坚果'});
+if(t.st<250)tips.push({x:'主食偏少（'+t.st+'g）',f:1,a:'50g 米饭'});
+if(!tips.length)tips.push({x:'结构齐了：蛋白 '+t.p+'g、蔬菜 '+t.veg+'g、主食 '+t.st+'g',f:-1});
+return {t,tips}}
+function renderDiet(){
+const w=new Date().getDay(),a=analyzeDiet(w),x=a.t;
+$('dttl').textContent='今天（'+DAY[w]+'）的吃法';
+$('dn').innerHTML=[['蛋白',x.p,'/100g',x.p<95||x.p>135],['蔬菜',x.veg,'/400g',x.veg<350],['主食',x.st,'g',x.st<250],['奶',x.da?'✓':'—','',!x.da],['豆',x.so?'✓':'—','',!x.so],['水果',x.f?'✓':'—','',!x.f]].map(v=>'<span class="tag" style="'+(v[3]?'background:#fef2f2;color:#b91c1c':'')+'">'+v[0]+' '+v[1]+v[2]+'</span>').join('');
+$('dtp').innerHTML=a.tips.map(t=>'· '+esc(t.x)).join('<br>');
+const meals=dietOf(w);$('dmeal').innerHTML='<div class="row"><h2 style="margin:0">今天的吃法</h2><span class="sp"></span><button class="btn sm" data-a="dedit">编辑</button></div>'+['早餐','午餐','晚餐','加餐'].map((n,i)=>'<div class="it"><div class="tt">'+n+'</div><div class="ii sub">'+esc(meals[i])+'</div></div>').join('');
+$('d7').innerHTML=[1,2,3,4,5,6,0].map(dw=>{const b=analyzeDiet(dw),bad=b.t.p<95||b.t.veg<350;
+return '<div class="it"><div class="tt">'+DAY[dw]+(dw===w?'<br>今天':'')+'</div><div class="ii sub">蛋白 '+b.t.p+'g · 蔬菜 '+b.t.veg+'g · 主食 '+b.t.st+'g</div><span class="tag" style="'+(bad?'background:#fef2f2;color:#b91c1c':'background:#ecfdf5;color:#047857')+'">'+(bad?'偏少':'达标')+'</span></div>'}).join('')}
+function adjustDiet(){const w=new Date().getDay(),a=analyzeDiet(w),m=dietOf(w);let n=0;
+a.tips.forEach(t=>{if(t.f<0)return;if((m[t.f]||'').indexOf(t.a)>=0)return;m[t.f]=m[t.f]?m[t.f]+' + '+t.a:t.a;n++});
+if(!n)return toast('已经很齐了');state.diet[String(w)]={b:m[0],l:m[1],d:m[2],s:m[3]};save();renderDiet();toast('补了 '+n+' 处，不合适再编辑')}
+function renderReview(){
+const d=parseKey(view.date),ws=(()=>{const x=new Date(d.getTime());x.setDate(x.getDate()+(x.getDay()===0?-6:1-x.getDay()));x.setHours(0,0,0,0);return x})(),tk=today();
+const days=Array.from({length:7},(_,i)=>new Date(ws.getTime()+i*86400000));
+$('rw').innerHTML=days.map((dt,i)=>{const k=keyOf(dt),c=calc(k),p=c.mt?Math.round(c.md/c.mt*100):0,f=k>tk;
+return '<div><span>'+(f?'—':p+'%')+'</span><b style="height:'+(f?3:Math.max(3,p*0.6)).toFixed(0)+'px'+(f?';background:#e7e5e4':'')+'"></b><span>'+'一二三四五六日'[i]+'</span></div>'}).join('');
+let tot=0,done=0,mods={};
+days.forEach(dt=>{if(keyOf(dt)>tk)return;const c=calc(keyOf(dt));tot+=c.mt;done+=c.md;
+const pl=planFor(dt),s=recOf(keyOf(dt)).st||{};pl.forEach(it=>{if(!live(it,dt))return;mods[it.m]=mods[it.m]||{t:0,o:0};mods[it.m].t++;if(s[it.id]==='done'||s[it.id]==='min')mods[it.m].o++})});
+const arr=Object.keys(mods).map(m=>({m,t:mods[m].t,o:mods[m].o,p:mods[m].o/mods[m].t})).sort((a,b)=>b.p-a.p);
+$('rm').innerHTML=arr.map(x=>'<div><div class="row"><b>'+esc(x.m)+'</b><span class="sp"></span><span class="sub">'+x.o+'/'+x.t+'</span></div><div class="bar" style="margin:4px 0 0"><i style="width:'+Math.round(x.p*100)+'%;background:'+(x.p>=.75?'#059669':x.p<=.34?'#dc2626':'#b45309')+'"></i></div></div>').join('')||'<div class="sub">这周还没记录。</div>';
+$('rl2').innerHTML=!tot?'这周还没有记录，先从今天第一块开始。':done===0?'这一周核心 <b>0 / '+tot+'</b>，还没开张；今天挑最小的那一块先做掉。':'这一周核心守住了 <b>'+done+' / '+tot+'</b>，完成度 '+Math.round(done/tot*100)+'%。'+(arr.length>1?'最稳「'+esc(arr[0].m)+'」，最容易掉「'+esc(arr[arr.length-1].m)+'」。':'');
+let h='';for(let j=29;j>=0;j--){const dt=new Date(d.getTime()-j*86400000),k=keyOf(dt),c=calc(k),r=recOf(k),has=r.st&&Object.keys(r.st).length,p=c.mt?c.md/c.mt:0;
+h+='<i style="background:'+(!has?'#f0eeec':p>=.999?'#86efac':p>=.67?'#fde68a':p>=.34?'#fed7aa':'#fecaca')+'" title="'+k+'"></i>'}
+$('rh').innerHTML=h}
+function anniInfo(a){const base=parseKey(a.date),t0=new Date();t0.setHours(0,0,0,0);
+if(a.repeat){let nx=new Date(t0.getFullYear(),base.getMonth(),base.getDate());if(nx<t0)nx=new Date(t0.getFullYear()+1,base.getMonth(),base.getDate());
+const n=Math.round((nx-t0)/864e5);return[n===0?'今天':n+' 天','第 '+(nx.getFullYear()-base.getFullYear())+' 年 · 每年']}
+const n=Math.round((t0-base)/864e5);return[n>=0?'过了 '+n+' 天':'还有 '+(-n)+' 天','只记这一次']}
+function renderMore(){
+$('al').innerHTML=state.anni.map(a=>{const i=anniInfo(a);return '<div class="it"><div class="tt" style="font-size:15px;color:#b45309;font-weight:600">'+i[0]+'</div><div class="ii"><b>'+esc(a.title)+'</b><div class="sub">'+i[1]+(a.note?' · '+esc(a.note):'')+'</div></div><button class="btn sm" data-a="adel" data-id="'+a.id+'">删</button></div>'}).join('')||'<div class="sub">还没有纪念日。</div>';
+$('ql').innerHTML=state.quit.map(quitCard).join('')||'<div class="sub">还没有要停的习惯。</div>'}
+function quitCard(q){
+const log=q.log||{},k2=today(),n=Object.keys(log).length;
+let streak=0,d=new Date();if(!log[keyOf(d)])d.setDate(d.getDate()-1);while(log[keyOf(d)]){streak++;d.setDate(d.getDate()-1)}
+let h='<div class="card" style="background:#fafaf9;margin-bottom:8px"><div class="row"><b>'+esc(q.name)+'</b><span class="sp"></span><span class="sub">'+(n?'守了 '+n+' 天 · 连续 '+streak:'还没开始')+'</span></div>';
+h+='<div class="row" style="margin:6px 0"><button class="btn sm'+(log[k2]?' on':'')+'" data-a="qkeep" data-id="'+q.id+'">'+(log[k2]?'今天守住了 ✓':'今天守住了')+'</button><span class="sp"></span><button class="btn sm" data-a="qdel" data-id="'+q.id+'">删</button></div>';
+QG.forEach(g=>{h+='<div class="sub" style="margin-top:5px">'+g[1]+'</div>';
+[0,1].forEach(i=>{const v=String((q[g[0]]||[])[i]||''),sel=!!(q.best&&q.best.g===g[0]&&q.best.i===i);
+h+='<div class="row" style="margin-top:3px"><input type="text" data-a="qf" data-id="'+q.id+'" data-g="'+g[0]+'" data-i="'+i+'" value="'+esc(v)+'" placeholder="办法 '+(i+1)+'"><button class="btn sm" data-a="qpick" data-id="'+q.id+'" data-g="'+g[0]+'" data-i="'+i+'">'+(sel?'已选':'选')+'</button></div>'})});
+if(q.best)h+='<div class="sub" style="margin-top:6px;color:#b45309">方案：'+esc((q[q.best.g]||[])[q.best.i]||'')+'</div>';
+return h+'</div>'}
+function openEdit(id){
+let it=null,w='';
+['wk','rest'].forEach(x=>build(x).forEach(i=>{if(i.id===id){it=i;w=x}}));
+const t=state.tasks.find(x=>x.id===id);if(t)it=Object.assign({},t,{k:t.k||'flex'});else if(!it)return;
+edit={id,w:it.cu?'':w};
+$('sh').innerHTML='<h2 style="font-size:15px;margin-bottom:6px">改这一条</h2><label>做什么</label><input id="eT" type="text" value="'+esc(it.t)+'"><div class="row" style="gap:6px"><div style="flex:1"><label>开始</label><input id="eS" type="time" value="'+it.s+'"></div><div style="flex:1"><label>结束</label><input id="eE" type="time" value="'+it.e+'"></div></div><label>性质</label><select id="eK">'+Object.keys(KIND).map(k=>'<option value="'+k+'"'+(it.k===k?' selected':'')+'>'+KIND[k]+'</option>').join('')+'</select><label>模块</label><input id="eM" type="text" value="'+esc(it.m)+'"><label>最低线</label><input id="eN" type="text" value="'+(it.min==='—'?'':esc(getMin(it)))+'"><div class="row" style="margin-top:12px"><button class="btn pri" data-a="esave">保存</button><span class="sp"></span><button class="btn" data-a="eclose">取消</button>'+(edit.w?'<button class="btn" data-a="ereset">还原</button>':'')+'</div>';
+$('mk').classList.add('on')}
+function saveEdit(){
+const t=$('eT').value.trim(),s=$('eS').value,e=$('eE').value,m=$('eM').value.trim()||'自定义',k=$('eK').value,n=$('eN').value.trim();
+if(!t||!s||!e)return toast('内容、开始、结束都要有');
+if(toMin(e)<toMin(s))return toast('结束比开始早，改一下');
+if(edit.w){state.planEdit[edit.w][edit.id]=Object.assign({},state.planEdit[edit.w][edit.id],{s,e,t,k,m});state.min[edit.id]=n||'—'}
+else{const x=state.tasks.find(v=>v.id===edit.id);if(x){x.t=t;x.s=s;x.e=e;x.m=m;x.k=k;x.min=n}}
+save();$('mk').classList.remove('on');render();toast('改好了')}
+function openDiet(){const w=new Date().getDay(),m=dietOf(w);
+$('sh').innerHTML='<h2 style="font-size:15px">今天的吃法</h2>'+['早餐','午餐','晚餐','加餐'].map((n,i)=>'<label>'+n+'</label><textarea id="dm'+i+'" rows="2">'+esc(m[i])+'</textarea>').join('')+'<div class="row" style="margin-top:12px"><button class="btn pri" data-a="dsave">保存</button><span class="sp"></span><button class="btn" data-a="dreset">恢复默认</button><button class="btn" data-a="eclose">取消</button></div>';
+$('mk').classList.add('on')}
+function route(a,v,el){
+const id=el.dataset.id,day=new Date();
+if(a==='tab'){tab=v;render()}
+else if(a==='prev'){const d=parseKey(view.date);d.setDate(d.getDate()-1);view.date=keyOf(d);render()}
+else if(a==='next'){const d=parseKey(view.date);d.setDate(d.getDate()+1);view.date=keyOf(d);render()}
+else if(a==='pick'){$('dp').value=view.date;$('dp').click()}
+else if(a==='st'){setSt(id,el.dataset.v)}
+else if(a==='edit'){openEdit(id)}
+else if(a==='freeze'){const f=!!recOf(view.date).freeze;setFreeze(!f);toast(f?'已取消崩溃日':'已记成崩溃日：弹性项按最低线算')}
+else if(a==='quick'){doQuick()}
+else if(a==='which'){pw=v;renderPlan()}
+else if(a==='pedit'){openEdit(id)}
+else if(a==='pmin'){const cur=getMin({id,min:'—'});const nv=prompt('最低线改成什么？（留空 = 没有最低线）',cur==='—'?'':cur);if(nv===null)return;state.min[id]=nv.trim()||'—';save();render()}
+else if(a==='preset'){if(state.planEdit[pw])delete state.planEdit[pw][id];delete state.min[id];save();render()}
+else if(a==='tedit'){openEdit(id)}
+else if(a==='tdel'){const t=state.tasks.find(x=>x.id===id);if(!confirm('删除「'+(t?t.t:'')+'」？已记的打卡也会没。'))return;state.tasks=state.tasks.filter(x=>x.id!==id);save();render()}
+else if(a==='place'){placeTask(id)}
+else if(a==='day'){const w=+v,i=nsel.indexOf(w);i>=0?nsel.splice(i,1):nsel.push(w);renderPlan()}
+else if(a==='addtask'){addTask()}
+else if(a==='ntag'){ntag=ntag===v?'':v;renderNote()}
+else if(a==='noteadd'){addNote()}
+else if(a==='ndel'){const p=id.split('|');state.notes[p[0]]=(state.notes[p[0]]||[]).filter(n=>n.id!==p[1]);if(!state.notes[p[0]].length)delete state.notes[p[0]];save();renderNote()}
+else if(a==='dadj'){adjustDiet()}
+else if(a==='dedit'){openDiet()}
+else if(a==='dsave'){state.diet[String(day.getDay())]={b:$('dm0').value.trim(),l:$('dm1').value.trim(),d:$('dm2').value.trim(),s:$('dm3').value.trim()};save();$('mk').classList.remove('on');renderDiet();toast('这天的吃法已更新')}
+else if(a==='dreset'){delete state.diet[String(day.getDay())];save();$('mk').classList.remove('on');renderDiet()}
+else if(a==='aadd'){const t=$('at').value.trim(),d=$('ad').value;if(!t||!d)return toast('名字和日期都填一下');state.anni.push({id:'a'+Date.now().toString(36),title:t,date:d,repeat:$('ar').value==='1',note:''});save();$('at').value='';renderMore();toast('存下了')}
+else if(a==='adel'){state.anni=state.anni.filter(x=>x.id!==id);save();renderMore()}
+else if(a==='qadd'){const n=$('qt').value.trim();if(!n)return toast('先写下来');state.quit.push({id:'q'+Date.now().toString(36),name:n,tip:['',''],abi:['',''],mot:['',''],best:null,log:{}});save();$('qt').value='';renderMore()}
+else if(a==='qkeep'){const q=state.quit.find(x=>x.id===id);if(!q)return;q.log=q.log||{};const k=today();q.log[k]?delete q.log[k]:q.log[k]=1;save();renderMore()}
+else if(a==='qdel'){if(!confirm('删掉这条练习？记的天数也会没。'))return;state.quit=state.quit.filter(x=>x.id!==id);save();renderMore()}
+else if(a==='qpick'){const q=state.quit.find(x=>x.id===id);if(!q)return;q.best={g:el.dataset.g,i:+el.dataset.i};save();renderMore()}
+else if(a==='esave'){saveEdit()}
+else if(a==='ereset'){if(state.planEdit[edit.w])delete state.planEdit[edit.w][edit.id];delete state.min[edit.id];save();$('mk').classList.remove('on');render();toast('还原成默认了')}
+else if(a==='eclose'){$('mk').classList.remove('on')}
+else if(a==='exp'){doExport()}
+else if(a==='bak'){doBackup()}
+else if(a==='res'){doRestore()}
+else if(a==='intro'){closeIntro()}}
+function doQuick(){
+const el=$('q'),txt=el.value.trim();if(!txt)return toast('先写一句，比如「英语15分钟」');
+if(/崩溃|摆烂|今天算了/.test(txt)){el.value='';setFreeze(true);return toast('已记成崩溃日')}
+const rule=ALIAS.find(x=>x[1].test(txt)||txt.indexOf(x[0])>=0);if(!rule)return toast('没认出来。试试「英语15分钟」「健身没做」');
+const d=parseKey(view.date),nm=NOW();
+const c=planFor(d).filter(it=>live(it,d)&&(it.m===rule[0]||String(it.m).indexOf(rule[0])>=0));
+if(!c.length)return toast('今天没有「'+rule[0]+'」的块');
+c.sort((x,y)=>Math.abs(nm-(toMin(x.s)+toMin(x.e))/2)-Math.abs(nm-(toMin(y.s)+toMin(y.e))/2));
+const m=txt.match(/(\d+)\s*(分钟|min|分)/),bad=/没做|没干|跳过|取消|没完成|放弃|没去|没练|忘了/.test(txt);
+const s=bad?'skip':(m&&+m[1]<10?'min':'done');
+setSt(c[0].id,s,m?m[1]+' 分钟':'');
+el.value='';toast('已记：'+esc(c[0].t)+' → '+ST[s])}
+function doExport(){
+const d=parseKey(view.date),y=d.getFullYear(),m=d.getMonth()+1;
+const run=()=>{const rows=[['日期','星期','表','核心完成','核心应做','完成度','弹性达标','弹性应做','崩溃日']];
+for(let i=1;i<=new Date(y,m,0).getDate();i++){const k=y+'-'+pad(m)+'-'+pad(i),dt=new Date(y,m-1,i),c=calc(k),r=recOf(k);
+rows.push([k,DAY[dt.getDay()],isRest(dt)?'休息日':'工作日',c.md,c.mt,(c.mt?Math.round(c.md/c.mt*100):0)+'%',c.fo,c.ft,r.freeze?'是':''])}
+const det=[['日期','时间段','内容','性质','模块','状态']];
+for(let i=1;i<=new Date(y,m,0).getDate();i++){const k=y+'-'+pad(m)+'-'+pad(i),dt=new Date(y,m-1,i),r=recOf(k).st||{};
+planFor(dt).forEach(it=>{if(!live(it,dt))return;det.push([k,it.s+'–'+it.e,it.t,KIND[it.k]||'',it.m,ST[r[it.id]]||'未记录'])})}
+const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(rows),m+'月汇总');XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(det),m+'月明细');
+XLSX.writeFile(wb,'生活规划-'+y+'-'+pad(m)+'.xlsx')};
+if(window.XLSX)return run();
+const sc=D.createElement('script');sc.src='https://fastly.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
+sc.onload=run;sc.onerror=()=>toast('导出组件没下下来，联网再试');D.head.appendChild(sc)}
+function doBackup(){const s=JSON.stringify(state);const done=()=>toast('备份已复制到剪贴板');
+if(navigator.clipboard)navigator.clipboard.writeText(s).then(done,()=>prompt('长按复制备份：',s));else prompt('长按复制备份：',s)}
+function doRestore(){const t=prompt('把备份整段粘进来，会覆盖现在的数据：');if(!t)return;
+let o=null;try{o=JSON.parse(t)}catch(e){return toast('格式不对')}
+if(!o||typeof o!=='object')return toast('格式不对');
+if(!confirm('会用备份覆盖现在全部数据，确定？'))return;
+state={days:o.days||{},min:o.min||{},diet:o.diet||{},planEdit:{wk:(o.planEdit&&o.planEdit.wk)||{},rest:(o.planEdit&&o.planEdit.rest)||{}},tasks:o.tasks||[],notes:o.notes||{},anni:o.anni||[],quit:o.quit||[]};
+save();render();toast('恢复完成')}
+const CODES={0:'晴',1:'晴间多云',2:'多云',3:'阴',45:'雾',51:'小雨',61:'小雨',63:'中雨',65:'大雨',71:'小雪',73:'中雪',80:'阵雨',95:'雷阵雨'};
+function paint(city,desc,t,max,min){wxd={city,desc,t,max,min};try{localStorage.setItem('lc_wx_v1',JSON.stringify({ts:Date.now(),city,desc,t,max,min}))}catch(e){};if(tab==='today')renderToday()}
+function loadWx(){
+try{const o=JSON.parse(localStorage.getItem('lc_wx_v1')||'null');if(o&&o.city&&Date.now()-o.ts<18e5){wxd={city:o.city,desc:o.desc,t:o.t,max:o.max,min:o.min};if(tab==='today')renderToday();return}}catch(e){}
+const go=(lat,lon,city)=>fetch('https://wttr.in/'+lat+','+lon+'?format=j1').then(r=>r.json()).then(j=>{
+const c=j.current_condition&&j.current_condition[0];if(!c)throw 0;const w0=(j.weather&&j.weather[0])||{};
+paint(city,((c.weatherDesc&&c.weatherDesc[0]&&c.weatherDesc[0].value)||'多云').trim(),Math.round(+c.temp_C),w0.maxtempC?Math.round(+w0.maxtempC):null,w0.mintempC?Math.round(+w0.mintempC):null)
+}).catch(()=>fetch('https://api.open-meteo.com/v1/forecast?latitude='+lat+'&longitude='+lon+'&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min&timezone=auto').then(r=>r.json()).then(j=>{
+if(!j.current)return;paint(city,CODES[j.current.weather_code]||'多云',Math.round(j.current.temperature_2m),(j.daily&&j.daily.temperature_2m_max||[])[0],(j.daily&&j.daily.temperature_2m_min||[])[0])}).catch(()=>{}));
+const near=(lat,lon)=>{const C=[['无锡',31.49,120.31],['苏州',31.30,120.60],['常州',31.81,119.97],['南京',32.06,118.80],['上海',31.23,121.47],['杭州',30.27,120.15],['南通',31.98,120.89],['泰州',32.49,119.92],['嘉兴',30.75,120.75],['湖州',30.89,120.09]];
+let best='本地',bd=1e9;C.forEach(c=>{const dy=(c[1]-lat)*111,dx=(c[2]-lon)*111,dd=Math.round(Math.sqrt(dy*dy+dx*dx));if(dd<bd){bd=dd;best=dd<=30?c[0]:'本地'}});return best};
+if(navigator.geolocation)navigator.geolocation.getCurrentPosition(p=>go(p.coords.latitude,p.coords.longitude,near(p.coords.latitude,p.coords.longitude)),()=>go(31.49,120.31,'无锡'),{timeout:3000,maximumAge:6e5});
+else go(31.49,120.31,'无锡')}
+function closeIntro(){const el=$('intro');el.classList.add('hide');setTimeout(()=>el.style.display='none',400)}
+D.addEventListener('click',e=>{const el=e.target.closest('[data-a]');if(!el)return;
+if(el.dataset.a==='qf')return;route(el.dataset.a,el.dataset.v,el)});
+D.addEventListener('input',e=>{const el=e.target;if(el.dataset.a!=='qf')return;
+const q=state.quit.find(x=>x.id===el.dataset.id);if(!q)return;q[el.dataset.g]=q[el.dataset.g]||['',''];q[el.dataset.g][+el.dataset.i]=el.value;save()});
+$('dp').addEventListener('change',e=>{if(e.target.value){view.date=e.target.value;render()}});
+$('mk').addEventListener('click',e=>{if(e.target.id==='mk')$('mk').classList.remove('on')});
+$('intro').addEventListener('click',closeIntro);
+const d0=new Date();$('im').textContent=d0.getFullYear()+'年'+(d0.getMonth()+1)+'月'+d0.getDate()+'日 '+DAY[d0.getDay()];
+render();loadWx();setTimeout(()=>{if(!wxd){wxFail=true;if(tab==='today')renderToday()}},9000);
+})();
+</script>
+<script>
+/* ===== PWA：注册离线缓存 + 安装引导 ===== */
+(function () {
+  var bar = document.getElementById('installbar'),
+      go = document.getElementById('ibgo'),
+      msg = document.getElementById('ibmsg'),
+      close = document.getElementById('ibx'),
+      KEY = 'dd_install_tip_v1',
+      deferred = null;
+
+  function isStandalone() {
+    return (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+  }
+  function hide() { bar.classList.remove('on'); }
+  function show() { if (!isStandalone()) bar.classList.add('on'); }
+
+  if (close) close.onclick = function () {
+    try { localStorage.setItem(KEY, '1'); } catch (e) {}
+    hide();
+  };
+
+  if (go) go.onclick = function () {
+    if (!deferred) return;
+    deferred.prompt();
+    deferred.userChoice.then(function () { deferred = null; hide(); });
+  };
+
+  window.addEventListener('beforeinstallprompt', function (e) {
+    e.preventDefault();
+    deferred = e;
+    try { if (localStorage.getItem(KEY) === '1') return; } catch (err) {}
+    msg.textContent = '一键安装，图标落到桌面，断网也能打开。';
+    go.style.display = '';
+    show();
+  });
+
+  window.addEventListener('appinstalled', function () {
+    try { localStorage.setItem(KEY, '1'); } catch (e) {}
+    hide();
+  });
+
+  // iPhone / iPad：Safari 没有安装按钮，只能手动「添加到主屏幕」
+  var ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  var safari = /^((?!chrome|android|crios|fxios).)*safari/i.test(navigator.userAgent);
+  if (ios && safari && !isStandalone()) {
+    try {
+      if (localStorage.getItem(KEY) !== '1') {
+        msg.textContent = '点底部「分享」→「添加到主屏幕」，就有独立图标了。';
+        go.style.display = 'none';
+        show();
+      }
+    } catch (e) {}
+  }
+
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('./sw.js').catch(function () {});
+    });
+  }
+})();
+</script>
+</body>
+</html>
