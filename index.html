@@ -166,6 +166,24 @@ label{display:block;font-size:12px;font-weight:500;color:#756c5e;margin:11px 0 4
 #installbar .ib-txt{flex:1;min-width:0;font-size:12px;line-height:1.5;color:var(--ink)}
 #installbar .ib-txt b{display:block;font-size:13px}
 #installbar .ib-x{border:0;background:none;color:var(--muted);font-size:18px;line-height:1;padding:4px 6px}
+/* ===== AI 生活规划师 ===== */
+.ai-card{background:linear-gradient(165deg,#f6f1e4 0%,#fbf7ec 62%,#f5eee0 100%);border-color:#d9cbb2}
+.ai-state{font-size:10px;line-height:1.6;padding:3px 9px;border-radius:999px;background:#e7eee3;border:1px solid #cbd8c6;color:#42603f;white-space:nowrap;font-weight:600}
+.ai-state.warn{background:#fbeee0;border-color:#e3c7a5;color:#96603a}
+.ai-basis{font-size:11.5px;color:#6f695d;line-height:1.65;margin-bottom:11px}
+.ai-find{display:flex;flex-direction:column;gap:9px}
+.ai-item{display:flex;gap:9px;padding:11px 12px;background:#fffdf7;border:1px solid #e5d9c4;border-radius:12px}
+.ai-item.off{opacity:.62}
+.ai-item input[type=checkbox]{width:15px;height:15px;margin:3px 0 0;accent-color:var(--orange);flex:0 0 auto}
+.ai-item .ai-body{min-width:0}
+.ai-item .ai-t{font-size:12.5px;font-weight:600;color:#2f4739;line-height:1.45}
+.ai-item .ai-w{font-size:11.5px;color:#6f695d;line-height:1.65;margin-top:3px}
+.ai-item .ai-do{font-size:11.5px;color:var(--orange-dark);line-height:1.6;margin-top:4px}
+.ai-cite{display:inline-block;margin-top:6px;font-size:10px;color:#8a8378;border-bottom:1px dotted #c9bead}
+.ai-empty{font-size:12px;color:#6f695d;line-height:1.8;padding:10px 2px}
+.ai-acts{gap:6px;margin-top:12px}
+.ai-acts .btn{min-height:34px;padding:7px 12px;font-size:12px}
+.ai-note{font-size:10.5px;color:#8a8378;line-height:1.7;margin-top:9px}
 /* ===== 首次打开的安装弹窗 ===== */
 #imk{position:fixed;inset:0;z-index:96;display:none;align-items:center;justify-content:center;padding:18px;background:rgba(28,40,32,.52);backdrop-filter:blur(7px)}
 #imk.on{display:flex}
@@ -309,6 +327,13 @@ input[type=text],input[type=time],input[type=date],select,textarea{font-size:16p
 </div>
 <div id="v-plan" hidden>
 <div class="view-head"><div><span class="eyebrow">WEEKLY RHYTHM</span><h2>排好节奏，不把生活排满</h2><p>给重要的事情留位置，也给自己留一点空白。</p></div></div>
+<div class="card ai-card" id="aicard">
+<div class="section-heading"><div><span class="eyebrow">AI PLANNER</span><h2>AI 生活规划师</h2></div><span class="sp"></span><span class="ai-state" id="aisrc">本地规则</span></div>
+<p class="ai-basis" id="aibase"></p>
+<div class="ai-find" id="aifind"></div>
+<div class="row ai-acts"><button class="btn pri" data-a="aiapply">应用勾选的调整</button><button class="btn" data-a="aiagain">重新分析</button><button class="btn" data-a="aiupdate">更新知识库</button></div>
+<p class="ai-note">只读你本机的打卡记录，数据不出手机。联网时更新健康作息知识包，断网自动用本地副本。</p>
+</div>
 <div class="card">
 <div class="row"><button class="btn sm" data-a="which" data-v="wk">工作日</button><button class="btn sm" data-a="which" data-v="rest">休息日</button><span class="sp"></span><span class="sub" id="pst"></span></div>
 <div class="sub" id="ptip" style="margin-top:8px"></div>
@@ -484,6 +509,115 @@ $('ring').innerHTML=ringSvg();}
 function setFreeze(onoff){const r=rec(view.date),d=parseKey(view.date);
 if(onoff){r.freeze=1;r.st=r.st||{};planFor(d).forEach(it=>{if(must(it)||!live(it,d)||r.st[it.id])return;r.st[it.id]='min'})}else r.freeze=0;
 save();render()}
+/* ===== AI 生活规划师：本地规则引擎 + 可更新知识包 ===== */
+const KN_KEY='lc_kn_v2';
+const KN_BUILTIN={version:'内置',updated:'',sources:[],facts:{sleepHoursMin:7,sleepHoursMax:9,weekendShiftMaxMin:60,napMinutesMax:30,moderateMinutesPerWeek:[150,300],strengthDaysPerWeek:2,sedentaryBreakMinutes:60,postLunchWalkMinutes:[10,20]},rules:{coreMax:14,skipRatio:0.5,minOnlyRatio:0.6,afternoonDropPts:20,longBlockMin:90,breakMin:10,minSample:2,retimeStepMin:15}};
+let KN=(()=>{try{const c=JSON.parse(localStorage.getItem(KN_KEY)||'null');if(c&&c.facts&&c.rules)return c}catch(e){}
+return KN_BUILTIN})();
+let AI={list:[],days:0};
+const knSave=k=>{try{localStorage.setItem(KN_KEY,JSON.stringify(k))}catch(e){}};
+const knSrc=id=>(KN.sources||[]).find(x=>x.id===id)||null;
+const SRC=(...ids)=>ids.map(knSrc).filter(Boolean).map(s=>({n:s.name,u:s.url}));
+function knPull(){
+return fetch('./knowledge.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():Promise.reject()).then(k=>{if(!k||!k.facts||!k.rules)throw 0;KN=k;knSave(k);return k})}
+function aiData(){
+const t0=parseKey(today()),days=[],span=86400000;
+for(let i=1;i<=7;i++){const dt=new Date(t0.getTime()-i*span);if(pwOf(dt)!==pw)continue;const l=planFor(dt).filter(it=>live(it,dt));if(l.length)days.push({k:keyOf(dt),dt,l})}
+const st={};
+days.forEach(d=>{const s0=recOf(d.k).st||{};d.l.forEach(it=>{const s=st[it.id]||(st[it.id]={it,n:0,done:0,min:0,skip:0});s.n++;
+const v=s0[it.id];if(v==='done')s.done++;else if(v==='min')s.min++;else if(v==='skip')s.skip++})});
+const am=[0,0],pm=[0,0];
+days.forEach(d=>{const s0=recOf(d.k).st||{};d.l.forEach(it=>{const h=toMin(it.s),ok=s0[it.id]==='done'||s0[it.id]==='min';
+if(h>=540&&h<720){am[1]++;if(ok)am[0]++}else if(h>=780&&h<960){pm[1]++;if(ok)pm[0]++}})});
+return {days,st,am:am[1]?Math.round(am[0]/am[1]*100):0,pm:pm[1]?Math.round(pm[0]/pm[1]*100):0};
+}
+function gymWeek(){
+const t0=parseKey(today());let m=0;
+for(let i=1;i<=7;i++){const dt=new Date(t0.getTime()-i*86400000),k=keyOf(dt),s0=recOf(k).st||{};
+planFor(dt).forEach(it=>{if(!live(it,dt))return;const ok=s0[it.id]==='done'||s0[it.id]==='min';
+if(ok&&String(it.m||'').indexOf('健身')>=0){let a=toMin(it.s),b=toMin(it.e);if(b<a)b+=1440;m+=Math.max(0,b-a)}})}
+return m;
+}
+function aiPick(D0){
+const R=KN.rules,F=KN.facts,D=D0||aiData(),out=[];
+const add=o=>{if(out.length<6)out.push(Object.assign({on:true,cite:[]},o))};
+const yk=keyOf(new Date(parseKey(today()).getTime()-86400000)),yd=parseKey(yk),ys=recOf(yk).st||{};
+const yskip=planFor(yd).filter(it=>live(it,yd)&&ys[it.id]==='skip');
+if(yskip.length)add({t:'昨天 '+yskip.length+' 条没落地',w:'昨天跳过：'+yskip.slice(0,4).map(x=>x.t).join('、')+(yskip.length>4?' 等':'')+'。',
+act:'连续跳过的块多半是时间或门槛不对。先改最容易放弃的那条，别靠意志硬扛。',fix:null});
+const cores=build(pw).filter(must);
+if(cores.length>R.coreMax){
+let low=cores[0],lowRate=9;
+cores.forEach(c=>{const s=D.st[c.id];const rate=s&&s.n?((s.done+s.min)/s.n):1;if(rate<lowRate){lowRate=rate;low=c}});
+add({t:'必做 '+cores.length+' 条，超过 '+R.coreMax+' 条的上限',w:'必做排太满时人会自动牺牲最小的那条，最后连底盘一起丢。',
+act:'把完成率最低的「'+low.t+'」降成弹性，保住结构不硬扛。',fix:{type:'demote',id:low.id},cite:[]})}
+Object.keys(D.st).forEach(id=>{const s=D.st[id];if(s.n<R.minSample)return;const it=s.it,sk=s.skip/s.n;
+/* 工作 / 通勤 / 睡眠 / 饮食 / 基础：跳过通常不是「该降级」，交给后面的专项规则 */
+if(/^(工作|通勤|睡眠|饮食|基础)$/.test(String(it.m)))return;
+const soft=['健身','英语','练字','副业','读书','统计','自由','久坐打断','缓冲'].indexOf(String(it.m))>=0;
+if(sk>=R.skipRatio&&s.n>=3&&!must(it)&&soft){
+add({t:'「'+it.t+'」常被跳过',w:'近 '+s.n+' 天跳过 '+s.skip+' 次（'+Math.round(sk*100)+'%），'+it.s+' 这块基本是空排。',
+act:'从计划里撤掉，需要时再临时加，先把这段时间腾出来。',fix:{type:'drop',id}});return}
+if(sk>=R.skipRatio&&must(it)&&soft){
+add({t:'必做「'+it.t+'」总跳',w:'近 '+s.n+' 天里跳过 '+s.skip+' 次（'+Math.round(sk*100)+'%）。',
+act:'降成弹性：这条继续留在表里，但不再占必做名额。',fix:{type:'demote',id}});return}
+if(sk>=R.skipRatio&&must(it)&&!soft){
+add({t:'必做「'+it.t+'」总跳',w:'近 '+s.n+' 天里跳过 '+s.skip+' 次（'+Math.round(sk*100)+'%），但这条不能删。',
+act:'把开始时间挪到实际能守住的时段，或把最低线写得更狠一点。',fix:null});return}
+const mx=(s.n-s.skip)||1;
+if(s.done===0&&s.min>=2&&s.min/mx>=R.minOnlyRatio){
+let a=toMin(it.s),b=toMin(it.e);if(b<a)b+=1440;
+if(b-a>=45)add({t:'「'+it.t+'」只做到最低',w:'近 '+s.n+' 天有 '+s.min+' 次只完成最低线，一次也没做满。',
+act:'把时长砍 '+(R.retimeStepMin)+' 分钟，先让它变成做得完的样子。',fix:{type:'shrink',id,delta:R.retimeStepMin}})}
+});
+const sId=pw==='wk'?'n3':'rn2',sd=D.st[sId];
+if(D.days.length>=4&&sd&&sd.done===0&&sd.min===0&&sd.skip>=2){
+add({t:'睡觉这块连续没记录',w:'近 '+sd.n+' 天里「'+sd.it.t+'」跳过 '+sd.skip+' 次，入睡时间在往后滑。',
+act:'把洗漱块提前 15 分钟，先守住关灯；成人每晚要 7–9 小时。',fix:{type:'earlier',id:pw==='wk'?'n1':'rn1',delta:R.retimeStepMin},
+cite:SRC('aasm','shwjw')})}
+if(D.am>=50&&D.pm&&D.am-D.pm>=R.afternoonDropPts){
+add({t:'午后比上午掉 '+(D.am-D.pm)+' 个点',w:'上午完成 '+D.am+'%，13:00–16:00 只剩 '+D.pm+'%。',
+act:'午饭后走 10–20 分钟、午休不超过 30 分钟，别用咖啡硬顶。',fix:null,cite:SRC('shwjw','who')})}
+const longW=build(pw).filter(it=>String(it.m||'').indexOf('工作')>=0&&(toMin(it.e)-toMin(it.s))>=R.longBlockMin);
+if(longW.length)add({t:longW.length+' 段连续工作超过 '+R.longBlockMin+' 分钟',w:'「'+longW[0].t+' '+longW[0].s+'–'+longW[0].e+'」中间没有起身。',
+act:'拆成 90 分钟一段，每段后面插 5 分钟起身走动。',fix:null,cite:SRC('who')});
+if(D.days.length>=3){const gw=gymWeek(),need=F.moderateMinutesPerWeek[0];
+const hasGym=build(pw).some(it=>/健身/.test(String(it.m)));
+if(gw<need)add({t:'这 7 天活动量 '+gw+' 分钟',w:'成人每周建议 '+need+'–'+F.moderateMinutesPerWeek[1]+' 分钟中等强度活动，还差 '+(need-gw)+' 分钟。',
+act:hasGym?'把 19:00 的健身各延长 10 分钟，周六那次补到 40 分钟就能凑够。':'表里已经没有健身块了：晚饭后加一次 20 分钟快走，先把 150 分钟攒回来。',fix:null,cite:SRC('who')})}
+return out;
+}
+function renderAI(){
+if(tab!=='plan'||!$('aicard'))return;
+if(KN.version==='内置'&&!AI.tried){AI.tried=1;knPull().then(()=>{if(tab==='plan')renderAI()}).catch(()=>{})}
+const D0=aiData();AI.days=D0.days.length;AI.list=aiPick(D0);
+$('aisrc').textContent=KN.version==='内置'?'内置规则':'知识库 '+KN.version;
+$('aisrc').classList.toggle('warn',KN.version==='内置');
+const ds=D0.days;
+$('aibase').innerHTML=ds.length
+?('已读'+(pw==='wk'?'工作日':'休息日')+'近 '+ds.length+' 天记录（'+(ds[ds.length-1].dt.getMonth()+1)+'.'+ds[ds.length-1].dt.getDate()+' – '+(ds[0].dt.getMonth()+1)+'.'+ds[0].dt.getDate()+'）'+(KN.updated?' · 知识包 '+KN.updated:''))
+:'还没有足够记录。先按最低线打卡 2 天以上，我再开始改计划。';
+$('aifind').innerHTML=AI.list.length?AI.list.map((f,i)=>
+'<label class="ai-item'+(f.on?'':' off')+'"><input type="checkbox" data-a="aitog" data-i="'+i+'"'+(f.on?' checked':'')+(f.fix?'':' disabled')+'>'
++'<div class="ai-body"><div class="ai-t">'+esc(f.t)+'</div><div class="ai-w">'+esc(f.w)+'</div><div class="ai-do">'+esc(f.act)+'</div>'
++(f.cite&&f.cite.length?'<a class="ai-cite" href="'+f.cite[0].u+'" target="_blank" rel="noopener">依据：'+esc(f.cite[0].n)+'</a>':'')
++'</div></label>').join(''):'<div class="ai-empty">这几天节奏挺稳，暂时不用动计划。想再确认一次，点「重新分析」。</div>';
+}
+function aiApply(){
+if(!AI.list.length)return toast('还没有可执行的建议');
+const R=KN.rules;
+const picked=[...D.querySelectorAll('#aifind input[type=checkbox]')].filter(b=>b.checked&&!b.disabled).map(b=>AI.list[+b.dataset.i]).filter(f=>f&&f.fix);
+if(!picked.length)return toast('先勾选带改动的建议');
+const e=(state.planEdit[pw]=state.planEdit[pw]||{});let n=0;
+picked.forEach(f=>{const fx=f.fix,cur=e[fx.id]||{},b=base(pw).find(x=>x.id===fx.id)||{};
+if(fx.type==='drop')e[fx.id]=Object.assign({},cur,{del:1});
+else if(fx.type==='demote')e[fx.id]=Object.assign({},cur,{k:'flex'});
+else if(fx.type==='shrink'){const s=toMin(cur.s||b.s),en=toMin(cur.e||b.e);e[fx.id]=Object.assign({},cur,{s:hm(s),e:hm(Math.max(s+15,en-(fx.delta||R.retimeStepMin)))})}
+else if(fx.type==='earlier'){const s=toMin(cur.s||b.s),en=toMin(cur.e||b.e);e[fx.id]=Object.assign({},cur,{s:hm(s-(fx.delta||R.retimeStepMin)),e:hm(en-(fx.delta||R.retimeStepMin))})}
+else return;
+n++});
+if(!n)return toast('勾选的建议都不用改计划');
+save();render();toast('已按建议改了 '+n+' 处，明天按新表走')}
 function renderPlan(){
 const p=state.planEdit[pw]||{},list=build(pw);
 $('pst').textContent=list.length+' 块';
@@ -503,7 +637,8 @@ const inDay=t=>!!(t.days&&t.days.length&&t.days.indexOf(dw)>=0);
 const mine=state.tasks.filter(t=>t.on!==false&&inDay(t));
 const pend=state.tasks.filter(t=>t.on===false||!inDay(t));
 $('tk').innerHTML=(mine.concat(pend)).map(t=>'<div class="it"><div class="tt">'+esc(t.s)+'<br>'+esc(t.e)+'</div><div class="ii"><b>'+esc(t.t)+'</b><div class="sub">'+esc(t.m||'自定义')+(t.on===false?' · 待排':' · 今天不排')+' · 最低 '+esc(t.min||'—')+'</div></div><div class="row" style="gap:4px"><button class="btn sm" data-a="place" data-id="'+t.id+'">排进今天</button>'+'<button class="btn sm" data-a="tedit" data-id="'+t.id+'">改</button><button class="btn sm" data-a="tdel" data-id="'+t.id+'">删</button></div></div>').join('')||'<div class="sub">还没加过任务。</div>';
-$('nd').innerHTML=[1,2,3,4,5,6,0].map(w=>'<button class="chip'+(nsel.indexOf(w)>=0?' on':'')+'" data-a="day" data-v="'+w+'">周'+'日一二三四五六'[w]+'</button>').join('')}
+$('nd').innerHTML=[1,2,3,4,5,6,0].map(w=>'<button class="chip'+(nsel.indexOf(w)>=0?' on':'')+'" data-a="day" data-v="'+w+'">周'+'日一二三四五六'[w]+'</button>').join('');
+renderAI()}
 function analyze(t){
 const tips=[],d=parseKey(view.date),l=planFor(d).filter(it=>live(it,d));
 let s=toMin(t.s),e=toMin(t.e),dur=e-s;if(dur<=0){dur=30;tips.push('结束要晚于开始')}
@@ -642,6 +777,10 @@ else if(a==='freeze'){const f=!!recOf(view.date).freeze;setFreeze(!f);toast(f?'�
 else if(a==='tlmore'){const cd=D.querySelector('.timeline-card'),open=cd.classList.toggle('open');el.textContent=open?'收起':'展开全部'}
 else if(a==='quick'){doQuick()}
 else if(a==='which'){pw=v;renderPlan()}
+else if(a==='aitog'){const i=+el.dataset.i;if(AI.list[i])AI.list[i].on=el.checked;const p=el.closest('.ai-item');if(p)p.classList.toggle('off',!el.checked)}
+else if(a==='aiapply'){aiApply()}
+else if(a==='aiagain'){renderAI();toast('已重新分析今天的数据')}
+else if(a==='aiupdate'){toast('正在取最新知识包…');knPull().then(k=>{renderAI();toast('知识库已更新到 '+k.version)}).catch(()=>toast('没联网，继续用本地副本'+(KN.version==='内置'?'（内置规则）':' v'+KN.version)))}
 else if(a==='pedit'){openEdit(id)}
 else if(a==='pmin'){const cur=getMin({id,min:'—'});const nv=prompt('最低线改成什么？（留空 = 没有最低线）',cur==='—'?'':cur);if(nv===null)return;state.min[id]=nv.trim()||'—';save();render()}
 else if(a==='preset'){if(state.planEdit[pw])delete state.planEdit[pw][id];delete state.min[id];save();render()}
@@ -871,6 +1010,8 @@ render();loadWx();setTimeout(()=>{if(!wxd){wxFail=true;if(tab==='today')renderTo
   if (introEl) introEl.addEventListener('click', function () {
     setTimeout(openAsk, 520);
   });
+
+  /* AI 知识包由页面脚本自行拉取，这里不再重复 */
 
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', function () {
