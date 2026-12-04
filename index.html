@@ -198,7 +198,7 @@ main{padding:9px 9px 26px}
 .hero-note{display:none}
 .hero-visual{min-height:0}
 .hero-visual img{width:92px;max-width:none;transform:translate(9px,11px)}
-.today-grid{grid-template-columns:minmax(0,1fr) 118px;gap:8px;margin-bottom:10px}
+.today-grid{grid-template-columns:minmax(0,1fr) 124px;gap:8px;margin-bottom:10px}
 .card{padding:12px 11px;border-radius:14px;margin-bottom:10px;box-shadow:0 8px 18px rgba(63,47,30,.05)}
 .today-grid .card{margin-bottom:0}
 .card h2{font-size:13px;margin-bottom:2px}
@@ -213,7 +213,7 @@ main{padding:9px 9px 26px}
 .ring-card{padding:10px 7px 6px;display:flex;flex-direction:column}
 .ring-card .section-heading{margin-bottom:0}
 .ring-card .sub,.ring-card .tag{display:none}
-#ring{max-width:106px;margin-top:auto;margin-bottom:auto}
+#ring{max-width:112px;margin-top:auto;margin-bottom:auto}
 .timeline-card{padding-bottom:6px}
 .timeline-card .section-heading{align-items:center;margin-bottom:2px}
 #tlx{display:inline-flex;padding:2px 8px;min-height:24px;font-size:10.5px}
@@ -447,8 +447,8 @@ return '<defs>'
 +'<path d="'+arc(-101,-86,84.4)+'" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" opacity=".45"/>'
 +'<path d="'+arc(44,88,75.6)+'" fill="none" stroke="#ffffff" stroke-width="1.4" stroke-linecap="round" opacity=".26"/>'
 +'<path d="'+arc(52,132,80)+'" fill="none" stroke="url(#gs)" stroke-width="13" opacity=".18"/>'
-+'<text x="100" y="96" text-anchor="middle" font-size="25" font-weight="700" fill="#33513f" font-family="Noto Serif SC,serif">'+pct+'%</text>'
-+'<text x="100" y="114" text-anchor="middle" font-size="9.5" letter-spacing="1.5" fill="#7f7a6e">今天完成</text>'}
++'<text x="100" y="95" text-anchor="middle" font-size="28" font-weight="700" fill="#33513f" font-family="Noto Serif SC,serif">'+pct+'%</text>'
++'<text x="100" y="115" text-anchor="middle" font-size="10" letter-spacing="1.5" fill="#7f7a6e">今天完成</text>'}
 function renderToday(){
 const c=calc(view.date),d=parseKey(view.date),r=recOf(view.date),q=dayQuote(view.date);
 $('sm').textContent=c.md+' / '+c.mt;$('sf').textContent=c.fo+' / '+c.ft;
