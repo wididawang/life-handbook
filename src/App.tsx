@@ -6,6 +6,8 @@ import MorePage from './pages/MorePage';
 import ReviewPage from './pages/ReviewPage';
 import TodayPage from './pages/TodayPage';
 import InstallPrompt from './components/InstallPrompt';
+import IntroScreen from './components/IntroScreen';
+import { markIntroSeen, shouldShowIntro } from './lib/intro';
 import { lockViewportZoom } from './lib/mobile';
 import { useLifeState } from './lib/useLifeState';
 
@@ -23,12 +25,19 @@ const TABS: { id: Tab; label: string }[] = [
 export default function App() {
   const store = useLifeState();
   const [tab, setTab] = useState<Tab>('today');
+  const [introOpen, setIntroOpen] = useState(shouldShowIntro);
   const { warnings, saveFailed, loaded } = store;
 
   useEffect(() => lockViewportZoom(), []);
 
+  const closeIntro = () => {
+    markIntroSeen();
+    setIntroOpen(false);
+  };
+
   return (
     <main className="app">
+      {introOpen && <IntroScreen onDone={closeIntro} />}
       <header className="topbar">
         <div className="brand">
           <span className="brand-en">LIFE LOG</span>
@@ -70,7 +79,7 @@ export default function App() {
       {tab === 'diet' && <DietPage store={store} />}
       {tab === 'review' && <ReviewPage store={store} />}
       {tab === 'more' && <MorePage store={store} />}
-      <InstallPrompt />
+      {!introOpen && <InstallPrompt />}
     </main>
   );
 }

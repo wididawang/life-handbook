@@ -2,13 +2,16 @@
 // simply fills the cache with new files. Bump CACHE_VERSION when the
 // service worker logic itself changes.
 
-const CACHE_VERSION = 'life-handbook-v2';
+const CACHE_VERSION = 'life-handbook-v3';
 const CORE = [
   './',
   './index.html',
   './manifest.webmanifest',
+  './icon-180.png',
   './icon-192.png',
   './icon-512.png',
+  './icon-maskable-512.png',
+  './favicon-32.png',
 ];
 
 // Cache the shell plus the hashed JS/CSS referenced by index.html, so the
