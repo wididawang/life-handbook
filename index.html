@@ -166,6 +166,21 @@ label{display:block;font-size:12px;font-weight:500;color:#756c5e;margin:11px 0 4
 #installbar .ib-txt{flex:1;min-width:0;font-size:12px;line-height:1.5;color:var(--ink)}
 #installbar .ib-txt b{display:block;font-size:13px}
 #installbar .ib-x{border:0;background:none;color:var(--muted);font-size:18px;line-height:1;padding:4px 6px}
+/* ===== 首次打开的安装弹窗 ===== */
+#imk{position:fixed;inset:0;z-index:96;display:none;align-items:center;justify-content:center;padding:18px;background:rgba(28,40,32,.52);backdrop-filter:blur(7px)}
+#imk.on{display:flex}
+.imk-card{position:relative;width:min(392px,100%);max-height:88vh;overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:22px 20px 18px;box-shadow:0 26px 60px rgba(18,28,20,.3);animation:imkPop .3s cubic-bezier(.22,.8,.3,1)}
+@keyframes imkPop{from{opacity:0;transform:translateY(12px) scale(.97)}to{opacity:1;transform:none}}
+.imk-top{display:flex;align-items:center;gap:12px}
+.imk-top img{width:50px;height:50px;border-radius:13px;background:#f7e5cf;box-shadow:2px 3px 0 #e1c5a7;transform:rotate(-4deg);flex:0 0 auto}
+.imk-kicker{display:block;color:var(--orange-dark);font-size:8px;font-weight:700;letter-spacing:1.8px}
+.imk-top h2{font-size:16px;margin-top:2px;letter-spacing:.5px}
+.imk-desc{margin-top:14px;font-size:12.5px;line-height:1.75;color:#6b6459}
+.imk-steps{display:none;margin-top:11px;padding:10px 12px;background:#f5ecdd;border:1px dashed #ddcbb2;border-radius:11px;font-size:12px;line-height:1.9;color:#5d564a}
+.imk-steps.on{display:block}
+.imk-actions{display:flex;gap:8px;margin-top:16px}
+.imk-actions .btn{flex:1;min-height:42px;font-size:13px}
+@media(display-mode:standalone){#imk{display:none}}
 @media(display-mode:standalone){header{padding-top:max(10px,calc(6px + env(safe-area-inset-top)))}}
 /* ===== v3：手机尺寸压缩（首屏可见 封面 + 底线 + 玻璃环） ===== */
 @media(max-width:620px){
@@ -349,6 +364,14 @@ input[type=text],input[type=time],input[type=date],select,textarea{font-size:16p
 </div>
 </main>
 <div id="installbar"><img src="./assets/icon-192.png" alt=""><div class="ib-txt"><b>装到手机主屏</b><span id="ibmsg"></span></div><button class="btn sm pri" id="ibgo">安装</button><button class="ib-x" id="ibx" aria-label="关闭">×</button></div>
+<div id="imk" role="dialog" aria-modal="true" aria-labelledby="imk-t">
+<div class="imk-card">
+<div class="imk-top"><img src="./assets/cat-icon.png" alt=""><div><span class="imk-kicker">DAI DAI · HOME SCREEN</span><h2 id="imk-t">把呆呆手帐装到桌面</h2></div></div>
+<p class="imk-desc" id="imk-d"></p>
+<div class="imk-steps" id="imk-s"></div>
+<div class="imk-actions"><button class="btn pri" id="imk-go">装到主屏</button><button class="btn" id="imk-no">先不用</button></div>
+</div>
+</div>
 <div class="mask" id="mk"><div class="sheet" id="sh"></div></div>
 <div id="toast"></div>
 <div id="intro"><div class="intro-paper"><div class="intro-copy"><span class="intro-kicker">LC / LIFE LOG</span><h2><span>呆呆的</span><br><em>生活手帐</em></h2><p class="sub">把一天写清楚，把日子过得松一点。<br>不追求完美，只守住对自己重要的几件事。</p><div id="im"></div><button class="btn pri intro-btn" data-a="intro"><span>翻开今天</span><span aria-hidden="true"> →</span></button></div><div class="intro-art"><img src="assets/cat-full.png" alt="呆呆橘猫"></div><div class="intro-stamp" aria-hidden="true"><span>ONE DAY<br>ONE PAGE</span></div></div></div>
@@ -713,7 +736,14 @@ render();loadWx();setTimeout(()=>{if(!wxd){wxFail=true;if(tab==='today')renderTo
       msg = document.getElementById('ibmsg'),
       close = document.getElementById('ibx'),
       KEY = 'dd_install_tip_v1',
+      ASK = 'dd_install_ask_v1',
       deferred = null;
+
+  var imk = document.getElementById('imk'),
+      imkD = document.getElementById('imk-d'),
+      imkS = document.getElementById('imk-s'),
+      imkGo = document.getElementById('imk-go'),
+      imkNo = document.getElementById('imk-no');
 
   /* ===== 锁死缩放：iOS Safari 会忽略 user-scalable=no，这里用双指手势兜底拦截 ===== */
   ['gesturestart', 'gesturechange', 'gestureend'].forEach(function (n) {
@@ -733,6 +763,67 @@ render();loadWx();setTimeout(()=>{if(!wxd){wxFail=true;if(tab==='today')renderTo
   function hide() { bar.classList.remove('on'); }
   function show() { if (!isStandalone()) bar.classList.add('on'); }
 
+  /* ===== 首次打开：询问是否装到主屏 ===== */
+  function plat() {
+    var ua = navigator.userAgent || '';
+    var ios = /iphone|ipad|ipod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    var andr = /android/i.test(ua);
+    var inapp = /micromessenger|weixin|qq\//i.test(ua);
+    var saf = /safari/i.test(ua) && !/chrome|crios|fxios|edgios|android/i.test(ua);
+    if (inapp) return 'inapp';
+    if (ios) return saf ? 'ios' : 'ios-other';
+    if (andr) return 'android';
+    return 'desktop';
+  }
+  function firstRun() {
+    try { return localStorage.getItem(ASK) !== '1'; } catch (e) { return true; }
+  }
+  function markAsked() {
+    try { localStorage.setItem(ASK, '1'); } catch (e) {}
+  }
+  function closeAsk() {
+    if (imk) imk.classList.remove('on');
+  }
+  function openAsk() {
+    if (!imk || isStandalone() || !firstRun()) return;
+    var mode = plat(), txt = '', btn = '装到主屏';
+    imkS.classList.remove('on');
+    if (mode === 'android') {
+      txt = '桌面会多一个独立图标，点开就是全屏，没有浏览器栏，断网也能用。数据仍在同一个浏览器里，不会重复也不会丢。';
+      if (!deferred) { imkS.innerHTML = '系统没给一键安装框时，手动加也行：浏览器右上角「⋮」→「添加到主屏幕」。'; imkS.classList.add('on'); btn = '手动方法'; }
+    } else if (mode === 'desktop') {
+      txt = '装成桌面应用：独立窗口、独立图标，不用每次开浏览器。';
+      if (!deferred) { imkS.innerHTML = '点地址栏右侧的安装图标，或在浏览器菜单里选「安装 / 安装此应用」。'; imkS.classList.add('on'); btn = '手动方法'; }
+    } else if (mode === 'ios') {
+      txt = 'iPhone 不允许网页自己往桌面放图标，需要你手动点三下；加完之后就是独立 App，不再有浏览器栏。';
+      imkS.innerHTML = '① 点屏幕底部中间的「分享」按钮（方框加向上箭头）<br>② 往下滑，选「添加到主屏幕」<br>③ 右上角点「添加」';
+      imkS.classList.add('on'); btn = '明白了';
+    } else if (mode === 'ios-other') {
+      txt = 'iOS 上只有 Safari 能加到主屏。请点右上角「…」→「在 Safari 中打开」，再按提示添加。';
+      btn = '知道了';
+    } else {
+      txt = '微信 / QQ 里不能加到主屏。请点右上角「…」→「在浏览器打开」，再用浏览器添加。';
+      btn = '知道了';
+    }
+    imkD.textContent = txt;
+    imkGo.textContent = btn;
+    imkGo.dataset.mode = mode;
+    imk.classList.add('on');
+  }
+  if (imkGo) imkGo.onclick = function () {
+    var mode = imkGo.dataset.mode;
+    if (deferred && (mode === 'android' || mode === 'desktop')) {
+      var p = deferred; deferred = null;
+      markAsked(); closeAsk();
+      try { p.prompt(); } catch (e) {}
+      return;
+    }
+    markAsked(); closeAsk();
+  };
+  if (imkNo) imkNo.onclick = function () { markAsked(); closeAsk(); };
+  if (imk) imk.addEventListener('click', function (e) { if (e.target === imk) { markAsked(); closeAsk(); } });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeAsk(); });
+
   if (close) close.onclick = function () {
     try { localStorage.setItem(KEY, '1'); } catch (e) {}
     hide();
@@ -747,6 +838,8 @@ render();loadWx();setTimeout(()=>{if(!wxd){wxFail=true;if(tab==='today')renderTo
   window.addEventListener('beforeinstallprompt', function (e) {
     e.preventDefault();
     deferred = e;
+    // 首次打开交给弹窗处理，不再弹底部条
+    try { if (localStorage.getItem(ASK) !== '1') return; } catch (err) {}
     try { if (localStorage.getItem(KEY) === '1') return; } catch (err) {}
     msg.textContent = '一键安装，图标落到桌面，断网也能打开。';
     go.style.display = '';
@@ -755,6 +848,8 @@ render();loadWx();setTimeout(()=>{if(!wxd){wxFail=true;if(tab==='today')renderTo
 
   window.addEventListener('appinstalled', function () {
     try { localStorage.setItem(KEY, '1'); } catch (e) {}
+    markAsked();
+    closeAsk();
     hide();
   });
 
@@ -763,13 +858,19 @@ render();loadWx();setTimeout(()=>{if(!wxd){wxFail=true;if(tab==='today')renderTo
   var safari = /^((?!chrome|android|crios|fxios).)*safari/i.test(navigator.userAgent);
   if (ios && safari && !isStandalone()) {
     try {
-      if (localStorage.getItem(KEY) !== '1') {
+      if (localStorage.getItem(KEY) !== '1' && localStorage.getItem(ASK) === '1') {
         msg.textContent = '点底部「分享」→「添加到主屏幕」，就有独立图标了。';
         go.style.display = 'none';
         show();
       }
     } catch (e) {}
   }
+
+  // 关闭开场页后，首次打开才询问安装
+  var introEl = document.getElementById('intro');
+  if (introEl) introEl.addEventListener('click', function () {
+    setTimeout(openAsk, 520);
+  });
 
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', function () {
