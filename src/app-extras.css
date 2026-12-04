@@ -142,6 +142,287 @@ body {
   }
 }
 
+/* ---------- 时间块卡片（纸张翻页） ---------- */
+
+.task-deck {
+  position: relative;
+  margin: 2px 2px 18px;
+  padding-bottom: 18px;
+  perspective: 1400px;
+}
+
+.deck-stack {
+  position: absolute;
+  inset: 8px 10px 22px;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.deck-sheet {
+  position: absolute;
+  inset: 0;
+  border-radius: 18px;
+  border: 1px solid rgba(226, 212, 190, 0.8);
+  box-shadow: 0 12px 22px rgba(88, 68, 45, 0.08);
+}
+
+.deck-sheet-1 {
+  background: #fbf5e8;
+  transform: translate(5px, 7px) rotate(1.1deg);
+}
+
+.deck-sheet-2 {
+  background: #f1e6cf;
+  transform: translate(10px, 14px) rotate(-1.3deg);
+}
+
+.task-card {
+  position: relative;
+  z-index: 2;
+  min-height: 328px;
+  padding: 16px 18px 13px;
+  border-radius: 18px;
+  border: 1px solid #e6d9c1;
+  background: linear-gradient(168deg, #fffdf7 0%, #faf3e4 62%, #f5ebd7 100%);
+  box-shadow:
+    0 16px 30px rgba(83, 65, 44, 0.13),
+    inset 0 1px 0 #fff;
+  transform-origin: left center;
+  transform-style: preserve-3d;
+  backface-visibility: hidden;
+  animation: card-settle 0.5s cubic-bezier(0.22, 0.7, 0.25, 1) both;
+}
+
+.task-card.is-leaving {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 100%;
+  z-index: 4;
+  pointer-events: none;
+  animation: page-turn-out 0.55s cubic-bezier(0.45, 0.05, 0.55, 0.95) both;
+}
+
+.task-card.is-leaving::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 18px;
+  background: linear-gradient(90deg, rgba(70, 52, 32, 0.34), rgba(70, 52, 32, 0) 46%);
+  opacity: 0;
+  animation: page-shade 0.55s ease both;
+}
+
+@keyframes page-turn-out {
+  0% {
+    transform: rotateY(0deg);
+    opacity: 1;
+    box-shadow: 0 16px 30px rgba(83, 65, 44, 0.13);
+  }
+  35% {
+    box-shadow: -18px 14px 38px rgba(83, 65, 44, 0.26);
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    transform: rotateY(-108deg) translateX(-10px);
+    opacity: 0.05;
+  }
+}
+
+@keyframes page-shade {
+  from {
+    opacity: 0.15;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes card-settle {
+  from {
+    opacity: 0.88;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.task-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  letter-spacing: 1px;
+  color: #9a8668;
+}
+
+.task-card-time {
+  font-variant-numeric: tabular-nums;
+  font-size: 12.5px;
+  color: #6f5c44;
+}
+
+.task-card-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.task-card-title {
+  margin: 12px 0 0;
+  font-size: 24px;
+  line-height: 1.32;
+  letter-spacing: 0.5px;
+  color: var(--ink);
+}
+
+.task-card-meta {
+  margin: 8px 0 0;
+  font-size: 12.5px;
+  line-height: 1.65;
+  color: var(--ink-soft);
+}
+
+.task-card-min {
+  margin: 12px 0 16px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: rgba(255, 253, 246, 0.75);
+  border: 1px dashed rgba(196, 176, 144, 0.7);
+  font-size: 12.5px;
+  color: #7a674d;
+}
+
+.task-card-min span {
+  margin-right: 8px;
+  font-size: 10.5px;
+  letter-spacing: 2px;
+  color: #a58a63;
+}
+
+.task-card-actions {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.card-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 9px 0 8px;
+  border-radius: 12px;
+  border: 1px solid rgba(216, 201, 175, 0.9);
+  background: rgba(255, 255, 255, 0.72);
+  color: #6b5a43;
+  transition:
+    transform 0.16s ease,
+    background 0.16s ease,
+    border-color 0.16s ease;
+}
+
+.card-btn .card-btn-mark {
+  font-size: 17px;
+  line-height: 1;
+}
+
+.card-btn .card-btn-label {
+  font-size: 11.5px;
+  letter-spacing: 1px;
+}
+
+.card-btn:active {
+  transform: scale(0.96);
+}
+
+.card-btn-done.is-on {
+  background: rgba(58, 108, 80, 0.12);
+  border-color: rgba(58, 108, 80, 0.5);
+  color: #2f6047;
+}
+
+.card-btn-min.is-on {
+  background: rgba(185, 113, 31, 0.13);
+  border-color: rgba(185, 113, 31, 0.5);
+  color: #8a5715;
+}
+
+.card-btn-skip.is-on {
+  background: rgba(120, 108, 92, 0.12);
+  border-color: rgba(120, 108, 92, 0.45);
+  color: #6d6152;
+}
+
+.task-card-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(222, 208, 184, 0.75);
+}
+
+.card-nav-btn {
+  padding: 5px 9px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  font-size: 11.5px;
+  color: #8a7350;
+}
+
+.card-nav-btn:disabled {
+  opacity: 0.35;
+}
+
+.task-card-hint {
+  flex: 1;
+  text-align: center;
+  font-size: 10.5px;
+  color: #a08a69;
+}
+
+.deck-done {
+  margin: 14px 4px 0;
+  text-align: center;
+  font-size: 12px;
+  color: #587a63;
+}
+
+.tag-off {
+  background: rgba(140, 128, 110, 0.12);
+  color: #7c7061;
+}
+
+.tag-state {
+  background: rgba(58, 108, 80, 0.1);
+  color: #386750;
+}
+
+.tag-state-min {
+  background: rgba(185, 113, 31, 0.12);
+  color: #8a5715;
+}
+
+.tag-state-skip {
+  background: rgba(120, 108, 92, 0.13);
+  color: #6d6152;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .task-card,
+  .task-card.is-leaving,
+  .task-card.is-leaving::after {
+    animation: none;
+  }
+}
+
 /* ---------- 首页：水环 + 文案 ---------- */
 
 .hero-main {

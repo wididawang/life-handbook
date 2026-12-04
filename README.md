@@ -24,6 +24,7 @@
 - **首访安装引导**：第一次打开询问是否装到主屏，安卓走系统安装事件，iOS 给「分享 → 添加到主屏幕」图文步骤。
 - **移动端锁定缩放**：viewport + gesture/touch 事件双保险，iOS 也不会再被双指放大。
 - **每日开场封面**：橘猫封面 + 日期 + 当日一句 + 「翻开今天」，每天第一次打开显示一次（lc_intro_v1），当天不再打扰。
+- **卡片式时间表**：今天的时间块改成一叠纸卡，只亮当前一张；定了完成 / 最低 / 跳过才翻开下一张，转场是 3D 纸张翻页，可回看已定的卡。
 
 ## 运行
 
@@ -59,6 +60,7 @@ src/
   lib/
     time.ts        日期与时间的小工具
     plan.ts        纯函数：生成某天的计划、计算完成度、找空档与冲突分析
+    deck.ts        卡片牌堆索引：当前该翻到哪张（纯函数）
     planner.ts     AI 规划师内核：近 7 天统计 + 建议生成 + 一键应用（纯函数）
     planner.test.ts 统计口径、建议触发、应用结果的测试
     knowledge.ts   知识包缓存（lc_kn_v2）与联网刷新
@@ -75,6 +77,7 @@ src/
     useLifeState.ts React 状态与自动保存
   components/
     WaterRing.tsx 首页玻璃水环（SVG）
+    TaskCard.tsx  时间块卡片（纸张翻页）
     QuoteCard.tsx 每日一句卡片
     AiPlanner.tsx AI 规划师面板（统计 + 建议 + 应用）
     IntroScreen.tsx   每日开场封面
@@ -154,4 +157,5 @@ npm run preview
 
 按这个顺序读代码：`types.ts` → `builtin.ts` → `plan.ts` → `storage.ts` → `schema.ts` → `App.tsx`。
 先弄清「数据长什么样」，再看「怎么算」，最后看「怎么显示」。
+
 

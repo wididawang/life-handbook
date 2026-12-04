@@ -1,84 +1,63 @@
-import { useMemo, useState } from 'react';
-import { KIND } from '../data/builtin';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { PlanItem, TaskStatus } from '../data/types';
 import { calc, isLive, isMust, minOf, planFor, statusOf } from '../lib/plan';
+import { resolveIndex } from '../lib/deck';
 import { WEEKDAY_LABELS, addDays, keyOf, parseKey, todayKey } from '../lib/time';
 import type { LifeStore } from '../lib/useLifeState';
 import QuoteCard from '../components/QuoteCard';
+import TaskCard from '../components/TaskCard';
 import WaterRing from '../components/WaterRing';
 
-const STATUS_BUTTONS: { value: TaskStatus; label: string; mark: string }[] = [
-  { value: 'done', label: '完成', mark: '✓' },
-  { value: 'min', label: '只做最低', mark: '◐' },
-  { value: 'skip', label: '跳过', mark: '✕' },
-];
-
-function ProgressBar({ done, total, tone }: { done: number; total: number; tone: 'must' | 'flex' }) {
-  const pct = total ? Math.round((done / total) * 100) : 0;
-  return (
-    <div className="progress">
-      <div className={`progress-fill progress-${tone}`} style={{ width: `${pct}%` }} />
-    </div>
-  );
-}
-
-function ItemRow({
-  item,
-  live,
-  status,
-  minimum,
-  onStatus,
-}: {
+interface LeavingCard {
   item: PlanItem;
-  live: boolean;
   status?: TaskStatus;
-  minimum: string;
-  onStatus: (status: TaskStatus) => void;
-}) {
-  return (
-    <li className={`item${live ? '' : ' item-off'}`}>
-      <div className="item-time">
-        <span>{item.s}</span>
-        {item.e !== item.s && <span>{item.e}</span>}
-      </div>
-      <div className="item-body">
-        <div className="item-title">
-          <span>{item.t}</span>
-          <span className={`tag tag-${item.k}`}>{KIND[item.k]}</span>
-          {item.cu && <span className="tag tag-custom">自定义</span>}
-        </div>
-        <div className="item-meta">
-          {item.m}
-          {live ? '' : ' · 今天不排'}
-          {' · '}最低：{minimum}
-        </div>
-      </div>
-      <div className="item-status">
-        {STATUS_BUTTONS.map((btn) => (
-          <button
-            key={btn.value}
-            type="button"
-            title={btn.label}
-            aria-label={btn.label}
-            aria-pressed={status === btn.value}
-            className={`status-btn${status === btn.value ? ` is-${btn.value}` : ''}`}
-            onClick={() => onStatus(btn.value)}
-          >
-            {btn.mark}
-          </button>
-        ))}
-      </div>
-    </li>
-  );
+  index: number;
 }
 
 export default function TodayPage({ store }: { store: LifeStore }) {
   const { state, setStatus } = store;
   const [dateKey, setDateKey] = useState(todayKey);
+  const [peek, setPeek] = useState<number | null>(null);
+  const [leaving, setLeaving] = useState<LeavingCard | null>(null);
+  const timer = useRef<number | undefined>(undefined);
 
   const date = parseKey(dateKey);
   const items = useMemo(() => planFor(state, parseKey(dateKey)), [state, dateKey]);
   const progress = useMemo(() => calc(state, dateKey, parseKey(dateKey)), [state, dateKey]);
+  const statuses = useMemo(
+    () => items.map((item) => statusOf(state, dateKey, item.id)),
+    [items, state, dateKey],
+  );
+
+  const index = resolveIndex(statuses, peek);
+  const item = index >= 0 ? items[index] : undefined;
+  const allDone = statuses.every((status) => status !== undefined);
+
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+
+  const flipTo = (next: number) => {
+    if (!item || next < 0 || next >= items.length || next === index) return;
+    window.clearTimeout(timer.current);
+    setLeaving({ item, status: statuses[index], index });
+    setPeek(next);
+    timer.current = window.setTimeout(() => setLeaving(null), 560);
+  };
+
+  const handleStatus = (status: TaskStatus) => {
+    if (!item) return;
+    setStatus(dateKey, item.id, status);
+
+    const next = [...statuses];
+    next[index] = status;
+    const after = next.findIndex((value, i) => i > index && value === undefined);
+    const target = after !== -1 ? after : next.findIndex((value) => value === undefined);
+
+    if (target !== -1 && target !== index) {
+      flipTo(target);
+    } else {
+      setPeek(null);
+    }
+  };
 
   const isToday = dateKey === todayKey();
   const dayLabel = `${date.getMonth() + 1}月${date.getDate()}日 ${WEEKDAY_LABELS[date.getDay()]}`;
@@ -86,23 +65,36 @@ export default function TodayPage({ store }: { store: LifeStore }) {
     ? Math.round((progress.mustDone / progress.mustTotal) * 100)
     : 0;
 
-  const move = (offset: number) => setDateKey(keyOf(addDays(date, offset)));
+  const goDay = (offset: number) => {
+    window.clearTimeout(timer.current);
+    setLeaving(null);
+    setPeek(null);
+    setDateKey(keyOf(addDays(date, offset)));
+  };
 
   return (
     <>
       <div className="date-nav page-nav">
-        <button type="button" aria-label="前一天" onClick={() => move(-1)}>
+        <button type="button" aria-label="前一天" onClick={() => goDay(-1)}>
           ‹
         </button>
         <span className="date-label">
           {isToday ? '今天 · ' : ''}
           {dayLabel}
         </span>
-        <button type="button" aria-label="后一天" onClick={() => move(1)}>
+        <button type="button" aria-label="后一天" onClick={() => goDay(1)}>
           ›
         </button>
         {!isToday && (
-          <button type="button" className="today-btn" onClick={() => setDateKey(todayKey())}>
+          <button
+            type="button"
+            className="today-btn"
+            onClick={() => {
+              setPeek(null);
+              setLeaving(null);
+              setDateKey(todayKey());
+            }}
+          >
             回到今天
           </button>
         )}
@@ -128,7 +120,14 @@ export default function TodayPage({ store }: { store: LifeStore }) {
                   {progress.flexDone} / {progress.flexTotal}
                 </span>
               </div>
-              <ProgressBar done={progress.flexDone} total={progress.flexTotal} tone="flex" />
+              <div className="progress">
+                <div
+                  className="progress-fill progress-flex"
+                  style={{
+                    width: `${progress.flexTotal ? Math.round((progress.flexDone / progress.flexTotal) * 100) : 0}%`,
+                  }}
+                />
+              </div>
             </div>
           </div>
           <WaterRing pct={mustPct} done={progress.mustDone} total={progress.mustTotal} />
@@ -137,18 +136,50 @@ export default function TodayPage({ store }: { store: LifeStore }) {
 
       <QuoteCard />
 
-      <ul className="list">
-        {items.map((item) => (
-          <ItemRow
-            key={item.id}
+      {item ? (
+        <section className="task-deck" aria-label="时间块卡片">
+          <div className="deck-stack" aria-hidden="true">
+            <span className="deck-sheet deck-sheet-2" />
+            <span className="deck-sheet deck-sheet-1" />
+          </div>
+
+          {leaving && (
+            <TaskCard
+              key={`leave-${leaving.item.id}-${leaving.index}`}
+              item={leaving.item}
+              status={leaving.status}
+              minimum={minOf(state, leaving.item)}
+              live={isLive(leaving.item, date)}
+              index={leaving.index}
+              total={items.length}
+              leaving
+              canPrev={false}
+              canNext={false}
+            />
+          )}
+
+          <TaskCard
+            key={`${item.id}-${index}`}
             item={item}
-            live={isLive(item, date)}
-            status={statusOf(state, dateKey, item.id)}
+            status={statuses[index]}
             minimum={minOf(state, item)}
-            onStatus={(status) => setStatus(dateKey, item.id, status)}
+            live={isLive(item, date)}
+            index={index}
+            total={items.length}
+            canPrev={index > 0}
+            canNext={index < items.length - 1 && Boolean(statuses[index])}
+            onStatus={handleStatus}
+            onPrev={() => flipTo(index - 1)}
+            onNext={() => flipTo(index + 1)}
           />
-        ))}
-      </ul>
+
+          {allDone && (
+            <p className="deck-done">
+              今天 {items.length} 张都定完了。剩下的时间，留给生活。
+            </p>
+          )}
+        </section>
+      ) : null}
 
       <footer className="foot">
         <span>
