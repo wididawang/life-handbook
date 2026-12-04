@@ -37,7 +37,7 @@ body {
 }
 
 .ring-glass {
-  fill: rgba(255, 255, 255, 0.32);
+  fill: rgba(255, 255, 255, 0.10);
   stroke: rgba(255, 255, 255, 0.85);
   stroke-width: 3;
 }
@@ -71,7 +71,7 @@ body {
 }
 
 .ring-shine {
-  opacity: 0.16;
+  opacity: 0.10;
   pointer-events: none;
 }
 
