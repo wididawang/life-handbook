@@ -1,9 +1,9 @@
 /* 呆呆的生活手帐 · 离线缓存 */
-const CACHE = 'dd-life-v1';
+const CACHE = 'dd-life-v2';
 const CORE = [
   './',
   './index.html',
-  './manifest.webmanifest',
+  './manifest.json',
   './assets/cat-full.png',
   './assets/cat-icon.png',
   './assets/icon-192.png',
@@ -15,9 +15,9 @@ const CORE = [
 
 self.addEventListener('install', e => {
   e.waitUntil(
-    caches.open(CACHE)
-      .then(c => c.addAll(CORE).catch(() => null))
-      .then(() => self.skipWaiting())
+    caches.open(CACHE).then(c =>
+      Promise.all(CORE.map(u => c.add(u).catch(() => null)))
+    ).then(() => self.skipWaiting())
   );
 });
 
@@ -35,7 +35,7 @@ self.addEventListener('fetch', e => {
 
   const url = new URL(req.url);
 
-  // 页面导航：离线时回落到首页
+  // 页面导航：先走网络拿最新，断网回落缓存首页
   if (req.mode === 'navigate') {
     e.respondWith(
       fetch(req).catch(() => caches.match('./index.html').then(r => r || caches.match('./')))
