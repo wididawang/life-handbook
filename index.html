@@ -84,6 +84,8 @@ main{max-width:1080px;margin:0 auto;padding:28px 22px 56px}
 .hero-note{position:absolute;z-index:2;top:28px;left:-18px;width:152px;padding:12px 14px;background:#fff8e9;color:var(--ink);box-shadow:4px 6px 0 rgba(98,60,35,.12);transform:rotate(-5deg)}
 .hero-note span{display:block;color:var(--orange-dark);font-size:9px;letter-spacing:1px}
 .hero-note b{display:block;margin-top:3px;font-family:"Noto Serif SC",serif;font-size:13px}
+.hero-quote{display:none;font-family:"Noto Serif SC",serif;color:#f7d3b0}
+.hero-note b{line-height:1.5}
 .today-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-bottom:18px}
 .today-grid .card{margin-bottom:0}
 .metric+.metric{margin-top:22px}
@@ -93,7 +95,13 @@ main{max-width:1080px;margin:0 auto;padding:28px 22px 56px}
 .metric-dot.sage{background:var(--sage)}
 .coach-note{margin-top:24px;padding:13px 15px;background:#f2e8d8;border-left:3px solid var(--orange);border-radius:0 10px 10px 0;color:#665e52;font-size:12px}
 .ring-card{background:#f8edda}
-#ring{display:block;margin:0 auto;max-width:224px;width:100%;filter:drop-shadow(0 5px 8px rgba(80,55,30,.06))}
+#ring{display:block;margin:0 auto;max-width:224px;width:100%;filter:drop-shadow(0 6px 10px rgba(80,55,30,.07))}
+@keyframes pour{from{stroke-dashoffset:100}to{stroke-dashoffset:0}}
+@keyframes flowdash{to{stroke-dashoffset:-260}}
+.lq{stroke-dasharray:100 100;stroke-dashoffset:0}
+.lq.pour{animation:pour .85s cubic-bezier(.4,.1,.2,1) both}
+.fl{animation:flowdash 6.5s linear infinite}
+#tlx{display:none}
 .timeline-card{padding-bottom:10px}
 .it{display:grid;grid-template-columns:78px minmax(0,1fr) auto;gap:13px;padding:16px 0;border-top:1px dashed #dfd2bf;align-items:center}
 .it:first-child{border-top:0}
@@ -158,7 +166,87 @@ label{display:block;font-size:12px;font-weight:500;color:#756c5e;margin:11px 0 4
 #installbar .ib-txt b{display:block;font-size:13px}
 #installbar .ib-x{border:0;background:none;color:var(--muted);font-size:18px;line-height:1;padding:4px 6px}
 @media(display-mode:standalone){header{padding-top:max(10px,calc(6px + env(safe-area-inset-top)))}}
-</style>
+/* ===== v3：手机尺寸压缩（首屏可见 封面 + 底线 + 玻璃环） ===== */
+@media(max-width:620px){
+body{font-size:12.5px}
+header{min-height:54px;gap:6px;padding:6px 9px}
+.brand{gap:6px}
+.brand-logo{width:31px;height:31px;border-radius:9px;box-shadow:1px 2px 0 #e1c5a7}
+.brand-kicker{display:none}
+h1{font-size:15px;letter-spacing:.5px}
+.header-stamp{display:none}
+.date-switch{gap:0;padding:2px;border-radius:10px}
+#dl{min-width:0;padding:4px 3px;font-size:11.5px}
+.date-switch .btn{width:24px;min-height:25px;font-size:12px}
+nav{top:54px;justify-content:flex-start;gap:2px;padding:5px 8px}
+nav button{padding:5px 11px;font-size:11.5px;border-radius:8px}
+nav button.on:before{display:none}
+main{padding:9px 9px 26px}
+.view-head{margin:0 3px 9px;gap:6px}
+.view-head h2{font-size:19px;line-height:1.35}
+.view-head p{font-size:11px;margin-top:2px}
+.eyebrow{font-size:7.5px;letter-spacing:1.5px;margin-bottom:1px}
+.hero-shell{grid-template-columns:minmax(0,1fr) 82px;min-height:0;border-radius:16px;margin-bottom:10px;box-shadow:0 10px 22px rgba(45,64,53,.14)}
+#wx{padding:12px 12px 13px}
+#wx h2{margin:5px 0 0;font-size:21px;letter-spacing:.5px;line-height:1.3}
+.hero-kicker{font-size:8.5px;gap:5px;letter-spacing:0}
+.hero-dot{width:5px;height:5px;box-shadow:0 0 0 3px rgba(237,176,128,.14)}
+.hero-weather{width:100%;margin-left:10px;font-size:8.5px}
+.hero-desc{display:none}
+.hero-quote{display:block;margin-top:6px;font-size:11px;line-height:1.45;letter-spacing:.3px}
+.hero-meta{display:none}
+.hero-note{display:none}
+.hero-visual{min-height:0}
+.hero-visual img{width:92px;max-width:none;transform:translate(9px,11px)}
+.today-grid{grid-template-columns:minmax(0,1fr) 118px;gap:8px;margin-bottom:10px}
+.card{padding:12px 11px;border-radius:14px;margin-bottom:10px;box-shadow:0 8px 18px rgba(63,47,30,.05)}
+.today-grid .card{margin-bottom:0}
+.card h2{font-size:13px;margin-bottom:2px}
+.section-heading{margin-bottom:7px;gap:6px}
+.big{font-size:21px}
+.metric+.metric{margin-top:10px}
+.metric-head{gap:6px}
+.metric-name{font-size:11px;gap:5px}
+.metric-dot{width:6px;height:6px}
+.bar{height:6px;margin:6px 0 0}
+.coach-note{margin-top:10px;padding:7px 9px;font-size:10.5px;line-height:1.45;border-left-width:2px;border-radius:0 8px 8px 0}
+.ring-card{padding:10px 7px 6px;display:flex;flex-direction:column}
+.ring-card .section-heading{margin-bottom:0}
+.ring-card .sub,.ring-card .tag{display:none}
+#ring{max-width:106px;margin-top:auto;margin-bottom:auto}
+.timeline-card{padding-bottom:6px}
+.timeline-card .section-heading{align-items:center;margin-bottom:2px}
+#tlx{display:inline-flex;padding:2px 8px;min-height:24px;font-size:10.5px}
+#tl{max-height:46vh;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;mask-image:linear-gradient(180deg,transparent 0,#000 8px,#000 calc(100% - 10px),transparent 100%)}
+.timeline-card.open #tl{max-height:none;mask-image:none}
+.it{grid-template-columns:43px minmax(0,1fr) auto;gap:6px;padding:8px 0}
+.it:first-child{border-top:0}
+.tt{font-size:10px;line-height:1.45}
+.ii{line-height:1.4}
+.ii b{font-size:12.5px}
+.ii .sub{font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sg{gap:3px}
+.sg button{width:28px;height:28px;font-size:12px}
+.tag{font-size:8.5px;padding:1px 5px;border-radius:5px}
+.quick-card .sub{display:none}
+.quick-entry{margin-top:7px}
+.quick-entry input{min-width:0;padding:7px 9px;font-size:12px}
+.quick-entry .btn{padding:6px 11px;min-height:32px;font-size:12px}
+.freeze-card{padding:6px 7px}
+.freeze-card .btn{min-height:30px;font-size:11.5px}
+.heat{gap:3px}
+.heat i{height:17px}
+.mods{grid-template-columns:repeat(auto-fill,minmax(126px,1fr));gap:7px}
+.intro-paper{grid-template-columns:1fr;max-width:340px;border-radius:22px}
+.intro-copy{padding:24px 22px 26px;text-align:center}
+.intro-copy h2{margin:10px 0 8px;font-size:31px}
+.intro-art{order:-1;min-height:168px}
+.intro-art img{width:150px;transform:translateY(18px)}
+.intro-stamp{display:none}
+.intro-btn{margin-top:16px;padding:10px 20px!important;font-size:14px!important}
+#installbar{padding:8px 10px;gap:8px}
+}
+@media(prefers-reduced-motion:reduce){.lq{animation:none!important}.fl{animation:none!important;opacity:.32}}</style>
 </head>
 <body>
 <header>
@@ -183,7 +271,7 @@ label{display:block;font-size:12px;font-weight:500;color:#756c5e;margin:11px 0 4
 <div id="v-today">
 <section class="hero-shell" aria-label="今日手帐封面">
 <div id="wx"></div>
-<div class="hero-visual"><div class="hero-note"><span>DAI DAI SAYS</span><b>先完成，再完美。</b></div><img src="assets/cat-full.png" alt="呆呆橘猫陪你过今天"></div>
+<div class="hero-visual"><div class="hero-note"><span>DAI DAI SAYS</span><b id="hnote">先完成，再完美。</b></div><img src="assets/cat-full.png" alt="呆呆橘猫陪你过今天"></div>
 </section>
 <div class="today-grid">
 <section class="card progress-card">
@@ -198,7 +286,7 @@ label{display:block;font-size:12px;font-weight:500;color:#756c5e;margin:11px 0 4
 </section>
 </div>
 <section class="card timeline-card">
-<div class="section-heading"><div><span class="eyebrow">TIME BLOCKS</span><h2>今天的时间轴</h2></div><span class="sp"></span><span class="sub">点任务名可修改</span></div>
+<div class="section-heading"><div><span class="eyebrow">TIME BLOCKS</span><h2>今天的时间轴</h2></div><span class="sp"></span><button class="btn sm" id="tlx" data-a="tlmore">展开全部</button><span class="sub">点任务名可修改</span></div>
 <div id="tl"></div>
 </section>
 <section class="card quick-card">
@@ -288,6 +376,8 @@ const WROT=[['周一','健身 25min','副业'],['周二','副业 60min','健身'
 const DIET={1:['2 鸡蛋 + 250ml 牛奶 + 50g 燕麦 + 1 苹果','150g 米饭 + 150g 鸡胸 + 200g 西兰花','150g 米饭 + 番茄炒蛋（2 蛋）+ 100g 豆腐 + 200g 青菜','150g 酸奶 + 10g 坚果'],2:['2 鸡蛋 + 250ml 牛奶 + 2 片全麦','150g 米饭 + 120g 牛肉 + 200g 彩椒','150g 米饭 + 150g 鱼 + 200g 菠菜','250ml 豆浆 + 100g 酸奶'],3:['2 鸡蛋 + 250ml 牛奶 + 50g 燕麦','150g 米饭 + 150g 鸡腿肉 + 200g 生菜','150g 米饭 + 100g 虾仁 + 2 蛋 + 200g 西葫芦','150g 酸奶 + 10g 坚果'],4:['2 鸡蛋 + 250ml 牛奶 + 2 片全麦','150g 米饭 + 120g 猪里脊 + 200g 芹菜','150g 米饭 + 50g 鸡末 + 100g 豆腐 + 200g 青菜','250ml 牛奶 + 100g 酸奶'],5:['2 鸡蛋 + 250ml 牛奶 + 50g 燕麦','150g 米饭 + 150g 鱼 + 200g 西兰花','150g 米饭 + 80g 牛肉 + 100g 豆腐 + 200g 青菜','150g 酸奶 + 10g 坚果'],6:['2 鸡蛋 + 250ml 牛奶 + 50g 燕麦 + 1 苹果','150g 米饭 + 150g 鸡胸 + 200g 混合蔬菜','150g 米饭 + 2 蛋 + 100g 豆腐 + 200g 青菜','250ml 豆浆 + 水果 + 100g 酸奶'],0:['2 鸡蛋 + 250ml 牛奶 + 50g 燕麦','150g 米饭 + 150g 鸡胸 + 200g 蔬菜','150g 米饭 + 150g 鱼 + 100g 豆腐 + 200g 青菜','150g 酸奶 + 10g 坚果']};
 const ALIAS=[['英语',/听力|跟读|场景句|英文|单词|口语/],['家庭',/散步|陪伴|老婆|妻子|家人|陪娃/],['练字',/练字|写字|书法/],['健身',/健身|拉伸|锻炼|深蹲|俯卧撑/],['副业',/副业|验证|搞钱/],['读书',/读书|看书|阅读/],['统计',/复盘|周汇总/],['饮食',/备餐|吃饭|午饭|晚饭|早餐/],['睡眠',/睡觉|起床|洗漱|关灯|赖床/],['通勤',/通勤|开车/],['工作',/工作|上班/],['基础',/喝水|装包/],['久坐打断',/走动|站一下|站起来|久坐/]];
 const TAGS=['心情好','有点累','身体','家里','工作','想法'];
+const QUOTES=['先完成，再完美。','慢一点，也是在往前走。','今天只守住最重要的三件。','做完一件，今天就算赢。','累了就歇一会儿，不用硬撑。','你已经在路上了，别急。','不必和谁比速度，走自己的节奏。','一点点，也算数。','心稳了，事情就顺了。','把今天过成一口热汤。','允许自己打个盹，天不会塌。','重要的，往往都很小。','你不是机器，慢慢来。','做完的，都算数。','先把最要紧的那件做了。','稳稳地，一天连一根线。','今天可以低配，但别停摆。','留一点力气给晚上。','不完美的一天，也值得记下来。','今天不差，明天更好。','你在养的是长线，不是今天这一格。','累了就躺，醒了再走。','别催自己，日子还长。','一小步，也是向前。','把手机放远一点，把生活拿近一点。','守得住底线，就已经很好。','今天先照顾自己，再照顾清单。','喝口水，深呼吸，然后继续。','不用解释给谁听，照自己的来。','过一天，记一天，就很了不起。'];
+function dayQuote(k){const a=k.split('-');let n=(+a[0]*372+(+a[1])*31+(+a[2]));n=Math.abs(n);return QUOTES[n%QUOTES.length]}
 const QG=[['tip','消除提示'],['abi','加难度'],['mot','削动机']];
 let state=load(),view={date:today()},tab='today',pw='wk',nsel=[0,1,2,3,4,5,6],ntag='',wxd=null,wxFail=false,edit=null;
 function load(){
@@ -317,24 +407,55 @@ $('dl').textContent=(view.date===today()?'今天 · ':'')+(d.getMonth()+1)+'月'
 function render(){renderHead();
 if(tab==='today')renderToday();else if(tab==='plan')renderPlan();else if(tab==='note')renderNote();else if(tab==='diet')renderDiet();else if(tab==='review')renderReview();else renderMore()}
 function ringSvg(){
-const d=parseKey(view.date),l=planFor(d),st=recOf(view.date).st||{};let p='',done=0,tot=0;
-for(let h=0;h<24;h++){const a=(h/24*360-90)*Math.PI/180,maj=h%6===0,r1=maj?62:65.5;
-p+='<line x1="'+(100+r1*Math.cos(a)).toFixed(1)+'" y1="'+(100+r1*Math.sin(a)).toFixed(1)+'" x2="'+(100+70*Math.cos(a)).toFixed(1)+'" y2="'+(100+70*Math.sin(a)).toFixed(1)+'" stroke="'+(maj?'#c3b9ab':'#ded8cf')+'" stroke-width="'+(maj?2:1)+'"/>'}
+const d=parseKey(view.date),l=planFor(d),st=recOf(view.date).st||{};let liq='',ticks='',done=0,tot=0;
+const pt=(deg,r)=>[100+r*Math.cos(deg*Math.PI/180),100+r*Math.sin(deg*Math.PI/180)];
+const arc=(a,b,r)=>{const p1=pt(a,r),p2=pt(b,r);return 'M'+p1[0].toFixed(1)+' '+p1[1].toFixed(1)+' A'+r+' '+r+' 0 0 1 '+p2[0].toFixed(1)+' '+p2[1].toFixed(1)};
+const pour=ringSvg.once?'':' pour';ringSvg.once=1;
+for(let h=0;h<24;h++){const a=h*15-90,maj=h%6===0,r1=maj?64.2:66.8,p1=pt(a,r1),p2=pt(a,70.2);
+ticks+='<line class="tick" x1="'+p1[0].toFixed(1)+'" y1="'+p1[1].toFixed(1)+'" x2="'+p2[0].toFixed(1)+'" y2="'+p2[1].toFixed(1)+'" stroke="'+(maj?'rgba(120,95,64,.52)':'rgba(120,95,64,.24)')+'" stroke-width="'+(maj?1.5:.9)+'"/>'}
+const segs=[];
 l.forEach(it=>{if(!live(it,d))return;let s=toMin(it.s),e=toMin(it.e);if(e<=s)e=s+10;if(e-s<5)e=s+5;tot++;
 const v=st[it.id];if(v==='done'||v==='min')done++;
-const col=v==='done'?'#55765a':v==='min'?'#d99a3d':'#d4c3ad';
 (e>1440?[[s,1440],[0,e-1440]]:[[s,e]]).forEach(x=>{
 if(x[1]-x[0]<1)return;
-const a1=(x[0]/1440*360-90)*Math.PI/180,a2=(x[1]/1440*360-90)*Math.PI/180;
-p+='<path d="M'+(100+80*Math.cos(a1)).toFixed(1)+' '+(100+80*Math.sin(a1)).toFixed(1)+' A80 80 0 0 1 '+(100+80*Math.cos(a2)).toFixed(1)+' '+(100+80*Math.sin(a2)).toFixed(1)+'" fill="none" stroke="'+col+'" stroke-width="20"/>'})});
+segs.push({a1:x[0]/1440*360-90,a2:x[1]/1440*360-90,v:v||''})})});
+segs.sort((a,b)=>a.a1-b.a1);
+segs.forEach(g=>{if(g.v==='done'||g.v==='min')return;
+liq+='<path class="lq'+pour+' empty" pathLength="100" d="'+arc(g.a1,g.a2,80)+'" fill="none" stroke="#efdfc4" stroke-width="10.5" stroke-linecap="butt" opacity=".9"/>'});
+const runs=[];
+segs.forEach(g=>{if(g.v!=='done'&&g.v!=='min')return;
+const last=runs[runs.length-1];
+if(last&&last.v===g.v&&g.a1-last.a2<.6)last.a2=g.a2;else runs.push({a1:g.a1,a2:g.a2,v:g.v})});
+runs.forEach(r=>{const d0=arc(r.a1,r.a2,80),col=r.v==='done'?'url(#gd)':'url(#gm)';
+liq+='<path class="lq'+pour+'" pathLength="100" d="'+d0+'" fill="none" stroke="'+col+'" stroke-width="13" stroke-linecap="round"/>';
+liq+='<path d="'+arc(r.a1,r.a2,85.8)+'" fill="none" stroke="#ffffff" stroke-width="1.7" stroke-linecap="butt" opacity=".42"/>';
+liq+='<path d="'+arc(r.a1,r.a2,74.2)+'" fill="none" stroke="'+(r.v==='done'?'#33513f':'#8a5714')+'" stroke-width="1.6" stroke-linecap="butt" opacity=".3"/>'});
 const pct=tot?Math.round(done/tot*100):0;
-return '<circle cx="100" cy="100" r="80" fill="none" stroke="#e9dbc6" stroke-width="20" stroke-dasharray="502 502"/>'+p+'<text x="100" y="97" text-anchor="middle" font-size="22" font-weight="700" fill="#2d4035">'+pct+'%</text><text x="100" y="115" text-anchor="middle" font-size="10" fill="#807b70">今天完成</text>'}
+return '<defs>'
++'<linearGradient id="gl" x1="0" y1="0" x2=".22" y2="1"><stop offset="0" stop-color="#fffefb"/><stop offset=".34" stop-color="#fef8ec"/><stop offset=".68" stop-color="#f0dfc6"/><stop offset="1" stop-color="#dcc6a3"/></linearGradient>'
++'<linearGradient id="gs" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#ffffff" stop-opacity="0"/><stop offset=".5" stop-color="#ffffff" stop-opacity=".8"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></linearGradient>'
++'<linearGradient id="gd" x1="0" y1="0" x2=".9" y2="1"><stop offset="0" stop-color="#b4e6cb"/><stop offset=".34" stop-color="#7cba98"/><stop offset=".68" stop-color="#4b8165"/><stop offset="1" stop-color="#335b47"/></linearGradient>'
++'<linearGradient id="gm" x1="0" y1="0" x2=".9" y2="1"><stop offset="0" stop-color="#fdeccb"/><stop offset=".38" stop-color="#f2bf77"/><stop offset=".72" stop-color="#dc933f"/><stop offset="1" stop-color="#b9711f"/></linearGradient>'
++'</defs>'
++'<circle cx="100" cy="100" r="80" fill="none" stroke="#b89b74" stroke-width="23" opacity=".2"/>'
++'<circle cx="100" cy="100" r="80" fill="none" stroke="url(#gl)" stroke-width="19" opacity=".98"/>'
++'<circle cx="100" cy="100" r="89.7" fill="none" stroke="#9d8464" stroke-width="2" opacity=".34"/>'
++'<circle cx="100" cy="100" r="70.3" fill="none" stroke="#9d8464" stroke-width="1.6" opacity=".3"/>'
++'<circle cx="100" cy="100" r="76.2" fill="none" stroke="#ffffff" stroke-width="2.4" opacity=".5"/>'
++ticks+liq
++'<path d="'+arc(-174,-106,84.4)+'" fill="none" stroke="#ffffff" stroke-width="3.4" stroke-linecap="round" opacity=".85"/>'
++'<path d="'+arc(-101,-86,84.4)+'" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" opacity=".45"/>'
++'<path d="'+arc(44,88,75.6)+'" fill="none" stroke="#ffffff" stroke-width="1.4" stroke-linecap="round" opacity=".26"/>'
++'<path d="'+arc(52,132,80)+'" fill="none" stroke="url(#gs)" stroke-width="13" opacity=".18"/>'
++'<text x="100" y="96" text-anchor="middle" font-size="25" font-weight="700" fill="#33513f" font-family="Noto Serif SC,serif">'+pct+'%</text>'
++'<text x="100" y="114" text-anchor="middle" font-size="9.5" letter-spacing="1.5" fill="#7f7a6e">今天完成</text>'}
 function renderToday(){
-const c=calc(view.date),d=parseKey(view.date),r=recOf(view.date);
+const c=calc(view.date),d=parseKey(view.date),r=recOf(view.date),q=dayQuote(view.date);
 $('sm').textContent=c.md+' / '+c.mt;$('sf').textContent=c.fo+' / '+c.ft;
 $('bm').style.width=(c.mt?c.md/c.mt*100:0)+'%';$('bf').style.width=(c.ft?c.fo/c.ft*100:0)+'%';
 $('hn').textContent=view.date!==today()?'看的是别的日子，打卡会存到那天。':r.freeze?'崩溃日：弹性项按最低线算就够，核心照常。':(c.mt&&c.md>=c.mt)?'核心底线全守住了，剩下的时间留给自己。':'核心还差 '+(c.mt-c.md)+' 项，按顺序来，做完一项划一项。';
-$('wx').innerHTML='<div class="hero-kicker"><span class="hero-dot"></span><span>'+(d.getMonth()+1)+'月'+d.getDate()+'日 · '+DAY[d.getDay()]+'</span><span class="hero-weather">'+(wxd?esc(wxd.city)+' · '+esc(wxd.desc)+' '+wxd.t+'℃':(wxFail?'天气暂不可用':'天气加载中'))+'</span></div><h2><span>把今天，</span><br><em>过成喜欢的样子。</em></h2><p class="hero-desc">不必把所有事都做完，先守住最重要的那几件。</p><div class="hero-meta"><span class="hero-page">NO. '+pad(d.getMonth()+1)+pad(d.getDate())+'</span><span>呆呆生活手帐 · 每日一页</span></div>';
+$('wx').innerHTML='<div class="hero-kicker"><span class="hero-dot"></span><span>'+(d.getMonth()+1)+'月'+d.getDate()+'日 · '+DAY[d.getDay()]+'</span><span class="hero-weather">'+(wxd?esc(wxd.city)+' · '+esc(wxd.desc)+' '+wxd.t+'℃':(wxFail?'天气暂不可用':'天气加载中'))+'</span></div><h2><span>把今天，</span><br><em>过成喜欢的样子。</em></h2><p class="hero-desc">不必把所有事都做完，先守住最重要的那几件。</p><p class="hero-quote">「'+esc(q)+'」</p><div class="hero-meta"><span class="hero-page">NO. '+pad(d.getMonth()+1)+pad(d.getDate())+'</span><span>呆呆生活手帐 · 每日一页</span></div>';
+const hq=$('hnote');if(hq)hq.textContent=q;
 const list=planFor(d),st=r.st||{},nb=r.nt||{};
 $('tl').innerHTML=list.map(it=>{const ak=it.k||'flex',ok=live(it,d),v=st[it.id]||'';
 return '<div class="it'+(ok?'':' off')+'"><div class="tt">'+it.s+'<br>'+(it.e!==it.s?it.e:'')+'</div><div class="ii"><div class="row" style="gap:6px"><b data-a="edit" data-id="'+it.id+'">'+esc(it.t)+'</b><span class="tag t-'+ak+'">'+(KIND[ak]||KIND.flex)+'</span></div><div class="sub">'+esc(it.m)+(ok?'':' · 今天不排')+(nb[it.id]?' · '+esc(nb[it.id]):'')+' · 最低：'+esc(getMin(it))+'</div></div><div class="sg">'+['done','min','skip'].map((x,i)=>'<button type="button" data-a="st" data-id="'+it.id+'" data-v="'+x+'" class="'+(v===x?['c','h','x'][i]:'')+'">'+['✓','◐','✕'][i]+'</button>').join('')+'</div></div>'}).join('');
@@ -500,6 +621,7 @@ else if(a==='pick'){$('dp').value=view.date;$('dp').click()}
 else if(a==='st'){setSt(id,el.dataset.v)}
 else if(a==='edit'){openEdit(id)}
 else if(a==='freeze'){const f=!!recOf(view.date).freeze;setFreeze(!f);toast(f?'已取消崩溃日':'已记成崩溃日：弹性项按最低线算')}
+else if(a==='tlmore'){const cd=D.querySelector('.timeline-card'),open=cd.classList.toggle('open');el.textContent=open?'收起':'展开全部'}
 else if(a==='quick'){doQuick()}
 else if(a==='which'){pw=v;renderPlan()}
 else if(a==='pedit'){openEdit(id)}
