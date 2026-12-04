@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>呆呆的生活手帐</title>
 <meta name="description" content="呆呆橘猫陪你安排一天：时间轴、最低线打卡、计划、记录、饮食与周复盘。">
 <link rel="manifest" href="./manifest.json">
@@ -19,7 +19,8 @@
 <style>
 :root{--paper:#f7f0e4;--card:#fffaf1;--ink:#2d4035;--ink-2:#3e5547;--orange:#df7043;--orange-dark:#ad4e2c;--peach:#edb080;--sage:#789078;--muted:#807b70;--line:#ded1bf;--soft:#f0e5d5;--shadow:0 14px 35px rgba(63,47,30,.07)}
 *{box-sizing:border-box}
-html{scroll-behavior:smooth}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%;text-size-adjust:100%;touch-action:pan-x pan-y}
+body{touch-action:pan-x pan-y}
 body{margin:0;min-height:100vh;background:radial-gradient(circle at 1px 1px,rgba(45,64,53,.07) 1px,transparent 0) 0 0/24px 24px,linear-gradient(135deg,#f8f2e8 0%,#f1e7d8 100%);color:var(--ink);font:14px/1.7"Noto Sans SC",system-ui,-apple-system,"Microsoft YaHei",sans-serif}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer;transition:transform .18s,box-shadow .18s,background .18s,border-color .18s}
@@ -231,6 +232,7 @@ main{padding:9px 9px 26px}
 .quick-card .sub{display:none}
 .quick-entry{margin-top:7px}
 .quick-entry input{min-width:0;padding:7px 9px;font-size:12px}
+input[type=text],input[type=time],input[type=date],select,textarea{font-size:16px}
 .quick-entry .btn{padding:6px 11px;min-height:32px;font-size:12px}
 .freeze-card{padding:6px 7px}
 .freeze-card .btn{min-height:30px;font-size:11.5px}
@@ -719,6 +721,15 @@ render();loadWx();setTimeout(()=>{if(!wxd){wxFail=true;if(tab==='today')renderTo
       close = document.getElementById('ibx'),
       KEY = 'dd_install_tip_v1',
       deferred = null;
+
+  /* ===== 锁死缩放：iOS Safari 会忽略 user-scalable=no，这里用双指手势兜底拦截 ===== */
+  ['gesturestart', 'gesturechange', 'gestureend'].forEach(function (n) {
+    document.addEventListener(n, function (e) { e.preventDefault(); }, { passive: false });
+  });
+  document.addEventListener('touchmove', function (e) {
+    if (e.touches && e.touches.length > 1) e.preventDefault();
+  }, { passive: false });
+  document.addEventListener('dblclick', function (e) { e.preventDefault(); }, { passive: false });
 
   function isStandalone() {
     return (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
