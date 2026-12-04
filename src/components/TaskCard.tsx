@@ -15,6 +15,7 @@ interface Props {
   index: number;
   total: number;
   leaving?: boolean;
+  direction?: 'next' | 'prev';
   canPrev: boolean;
   canNext: boolean;
   onStatus?: (status: TaskStatus) => void;
@@ -31,13 +32,14 @@ export function TaskCard({
   index,
   total,
   leaving = false,
+  direction,
   canPrev,
   canNext,
   onStatus,
   onPrev,
   onNext,
 }: Props) {
-  const tag = `task-card${leaving ? ' is-leaving' : ''}${status ? ` is-${status}` : ''}`;
+  const tag = `task-card${leaving ? ` is-leaving is-${direction ?? 'next'}` : ''}${status ? ` is-${status}` : ''}`;
 
   return (
     <article className={tag} aria-hidden={leaving || undefined}>

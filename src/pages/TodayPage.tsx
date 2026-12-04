@@ -12,6 +12,7 @@ interface LeavingCard {
   item: PlanItem;
   status?: TaskStatus;
   index: number;
+  direction: 'next' | 'prev';
 }
 
 export default function TodayPage({ store }: { store: LifeStore }) {
@@ -38,7 +39,12 @@ export default function TodayPage({ store }: { store: LifeStore }) {
   const flipTo = (next: number) => {
     if (!item || next < 0 || next >= items.length || next === index) return;
     window.clearTimeout(timer.current);
-    setLeaving({ item, status: statuses[index], index });
+    setLeaving({
+      item,
+      status: statuses[index],
+      index,
+      direction: next > index ? 'next' : 'prev',
+    });
     setPeek(next);
     timer.current = window.setTimeout(() => setLeaving(null), 560);
   };
@@ -153,6 +159,7 @@ export default function TodayPage({ store }: { store: LifeStore }) {
               index={leaving.index}
               total={items.length}
               leaving
+              direction={leaving.direction}
               canPrev={false}
               canNext={false}
             />
