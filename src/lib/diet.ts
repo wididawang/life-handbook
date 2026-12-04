@@ -47,6 +47,12 @@ export function parseMeal(input: string): Nutrition {
     const m = s.match(re);
     return m ? parseFloat(m[1]) : 0;
   };
+  // 杯 / 碗 / 个 / 块 / 盘 这类家用单位，支持「半」。
+  const q = (re: RegExp): number => {
+    const m = s.match(re);
+    if (!m) return 0;
+    return m[1] === '半' ? 0.5 : parseFloat(m[1]);
+  };
 
   const eggs = n(/(\d+)\s*(?:个)?\s*鸡蛋/) || n(/(\d+)\s*蛋/);
   r.p += eggs * 6;
@@ -101,6 +107,51 @@ export function parseMeal(input: string): Nutrition {
 
   if (/苹果|水果|橙子|香蕉|猕猴桃|梨/.test(s)) r.f++;
 
+  // ---- 家用单位：一杯 / 一碗 / 一个 / 一块 / 一盘 / 一小把 ----
+  const milkCup = q(/(\d+(?:\.\d+)?|半)\s*杯\s*牛奶/);
+  r.p += milkCup * 8;
+  if (milkCup) r.da++;
+
+  const yogurtCup = q(/(\d+(?:\.\d+)?|半)\s*杯\s*(?:无糖)?酸奶/);
+  r.p += yogurtCup * 5;
+  if (yogurtCup) r.da++;
+
+  const soyCup = q(/(\d+(?:\.\d+)?|半)\s*杯\s*(?:无糖)?豆浆/);
+  r.p += soyCup * 7.5;
+  if (soyCup) r.so++;
+
+  r.p += q(/(\d+(?:\.\d+)?|半)\s*碗\s*燕麦/) * 6.5;
+
+  const riceBowl = q(/(\d+(?:\.\d+)?|半)\s*碗\s*米饭/);
+  r.p += riceBowl * 3.9;
+  r.st += riceBowl * 150;
+
+  const chickenBlock = q(/(\d+(?:\.\d+)?|半)\s*块\s*鸡胸/);
+  r.p += chickenBlock * 46.5;
+  r.p += q(/(\d+(?:\.\d+)?|半)\s*块\s*鸡腿/) * 39;
+  r.p += q(/(\d+(?:\.\d+)?|半)\s*块\s*牛肉/) * 25;
+  r.p += q(/(\d+(?:\.\d+)?|半)\s*块\s*猪里脊/) * 24;
+  r.p += q(/(\d+(?:\.\d+)?|半)\s*块\s*鱼/) * 27;
+  r.p += q(/(\d+(?:\.\d+)?|半)\s*块\s*虾仁/) * 18;
+  r.p += q(/(\d+(?:\.\d+)?|半)\s*(?:小)?块\s*鸡末/) * 10;
+
+  const tofuBlock = q(/(\d+(?:\.\d+)?|半)\s*块\s*豆腐/);
+  r.p += tofuBlock * 8;
+  if (tofuBlock) r.so++;
+
+  const vegPlate =
+    /(\d+(?:\.\d+)?|半)\s*盘\s*(?:西兰花|青菜|菠菜|生菜|西葫芦|芹菜|彩椒|混合蔬菜|蔬菜|番茄|黄瓜|胡萝卜|白菜)/g;
+  let plateMatch: RegExpExecArray | null = vegPlate.exec(s);
+  while (plateMatch) {
+    const count = plateMatch[1] === '半' ? 0.5 : parseFloat(plateMatch[1]);
+    r.veg += count * 200;
+    plateMatch = vegPlate.exec(s);
+  }
+
+  const nutsHandful = q(/(\d+(?:\.\d+)?|半)\s*小把\s*坚果/);
+  r.p += nutsHandful * 2;
+  if (nutsHandful) r.nu++;
+
   return r;
 }
 
@@ -115,19 +166,16 @@ export function analyzeDiet(meals: DietDay): { total: Nutrition; tips: DietTip[]
   total.p = Math.round(total.p * 10) / 10;
 
   const tips: DietTip[] = [];
-  if (total.p < 95) tips.push({ x: `蛋白约 ${total.p}g，偏低（目标 100–120g）`, f: 3, a: '250ml 牛奶' });
-  else if (total.p > 135) tips.push({ x: `蛋白约 ${total.p}g，偏高，晚餐肉减 50g`, f: 2, a: '100g 豆腐' });
-  if (total.veg < 350) tips.push({ x: `蔬菜 ${total.veg}g，偏少（目标 400g）`, f: 3, a: '200g 番茄' });
-  if (!total.da) tips.push({ x: '没有奶制品，补一份', f: 0, a: '250ml 牛奶' });
-  if (!total.so) tips.push({ x: '没有豆制品，晚餐加块豆腐', f: 2, a: '100g 豆腐' });
-  if (!total.f) tips.push({ x: '没有水果，加餐补一个', f: 3, a: '1 苹果' });
-  if (!total.nu) tips.push({ x: '坚果缺了，一天 10g', f: 3, a: '10g 坚果' });
-  if (total.st < 250) tips.push({ x: `主食偏少（${total.st}g）`, f: 1, a: '50g 米饭' });
+  if (total.p < 95) tips.push({ x: '蛋白偏少，加一杯牛奶或一个鸡蛋', f: 3, a: '1 杯牛奶' });
+  else if (total.p > 135) tips.push({ x: '蛋白偏多，晚餐的肉减半块就够了', f: -1 });
+  if (total.veg < 350) tips.push({ x: '蔬菜偏少，加一盘青菜', f: 3, a: '1 盘青菜' });
+  if (!total.da) tips.push({ x: '没有奶制品，补一杯牛奶或酸奶', f: 0, a: '1 杯牛奶' });
+  if (!total.so) tips.push({ x: '没有豆制品，加一块豆腐', f: 2, a: '1 块豆腐' });
+  if (!total.f) tips.push({ x: '没有水果，加一个苹果或橙子', f: 3, a: '1 个苹果' });
+  if (!total.nu) tips.push({ x: '坚果缺了，加一小把', f: 3, a: '1 小把坚果' });
+  if (total.st < 250) tips.push({ x: '主食偏少，加半碗米饭', f: 1, a: '半碗米饭' });
   if (!tips.length) {
-    tips.push({
-      x: `结构齐了：蛋白 ${total.p}g、蔬菜 ${total.veg}g、主食 ${total.st}g`,
-      f: -1,
-    });
+    tips.push({ x: '结构齐了：蛋白、蔬菜、主食都够', f: -1 });
   }
 
   return { total, tips };

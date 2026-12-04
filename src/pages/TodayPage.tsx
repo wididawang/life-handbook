@@ -5,6 +5,7 @@ import { resolveIndex } from '../lib/deck';
 import { WEEKDAY_LABELS, addDays, keyOf, parseKey, todayKey } from '../lib/time';
 import type { LifeStore } from '../lib/useLifeState';
 import QuoteCard from '../components/QuoteCard';
+import DatePicker from '../components/DatePicker';
 import TaskCard from '../components/TaskCard';
 import WaterRing from '../components/WaterRing';
 
@@ -20,6 +21,7 @@ export default function TodayPage({ store }: { store: LifeStore }) {
   const [dateKey, setDateKey] = useState(todayKey);
   const [peek, setPeek] = useState<number | null>(null);
   const [leaving, setLeaving] = useState<LeavingCard | null>(null);
+  const [calOpen, setCalOpen] = useState(false);
   const timer = useRef<number | undefined>(undefined);
 
   const date = parseKey(dateKey);
@@ -71,12 +73,15 @@ export default function TodayPage({ store }: { store: LifeStore }) {
     ? Math.round((progress.mustDone / progress.mustTotal) * 100)
     : 0;
 
-  const goDay = (offset: number) => {
+  const goTo = (key: string) => {
     window.clearTimeout(timer.current);
     setLeaving(null);
     setPeek(null);
-    setDateKey(keyOf(addDays(date, offset)));
+    setCalOpen(false);
+    setDateKey(key);
   };
+
+  const goDay = (offset: number) => goTo(keyOf(addDays(date, offset)));
 
   return (
     <>
@@ -84,27 +89,35 @@ export default function TodayPage({ store }: { store: LifeStore }) {
         <button type="button" aria-label="前一天" onClick={() => goDay(-1)}>
           ‹
         </button>
-        <span className="date-label">
+        <button
+          type="button"
+          className="date-label date-pick"
+          aria-haspopup="dialog"
+          aria-expanded={calOpen}
+          onClick={() => setCalOpen(true)}
+        >
           {isToday ? '今天 · ' : ''}
           {dayLabel}
-        </span>
+          <span className="date-pick-mark" aria-hidden="true">
+            ▾
+          </span>
+        </button>
         <button type="button" aria-label="后一天" onClick={() => goDay(1)}>
           ›
         </button>
         {!isToday && (
-          <button
-            type="button"
-            className="today-btn"
-            onClick={() => {
-              setPeek(null);
-              setLeaving(null);
-              setDateKey(todayKey());
-            }}
-          >
+          <button type="button" className="today-btn" onClick={() => goTo(todayKey())}>
             回到今天
           </button>
         )}
       </div>
+
+      <DatePicker
+        open={calOpen}
+        value={dateKey}
+        onPick={goTo}
+        onClose={() => setCalOpen(false)}
+      />
 
       <section className="hero">
         <div className="hero-main">

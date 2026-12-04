@@ -76,9 +76,14 @@ export default function DietPage({ store }: { store: LifeStore }) {
   const { total, tips } = analysis;
 
   const stats = [
-    { label: '蛋白', value: `${total.p}g`, target: '/100g', bad: total.p < 95 || total.p > 135 },
-    { label: '蔬菜', value: `${total.veg}g`, target: '/400g', bad: total.veg < 350 },
-    { label: '主食', value: `${total.st}g`, target: '', bad: total.st < 250 },
+    {
+      label: '蛋白',
+      value: total.p >= 95 ? (total.p > 135 ? '偏多' : '够') : '偏少',
+      target: '',
+      bad: total.p < 95 || total.p > 135,
+    },
+    { label: '蔬菜', value: total.veg >= 350 ? '够' : '偏少', target: '', bad: total.veg < 350 },
+    { label: '主食', value: total.st >= 250 ? '够' : '偏少', target: '', bad: total.st < 250 },
     { label: '奶', value: total.da ? '✓' : '—', target: '', bad: !total.da },
     { label: '豆', value: total.so ? '✓' : '—', target: '', bad: !total.so },
     { label: '水果', value: total.f ? '✓' : '—', target: '', bad: !total.f },
@@ -100,7 +105,7 @@ export default function DietPage({ store }: { store: LifeStore }) {
       <div className="section-head">
         <div>
           <h2>吃得明白，也吃得开心</h2>
-          <p className="hint">看清蛋白、蔬菜与主食，不纠结每一口。</p>
+          <p className="hint">按杯、碗、个、块来记，不用称克重。</p>
         </div>
       </div>
 
@@ -205,8 +210,7 @@ export default function DietPage({ store }: { store: LifeStore }) {
               </div>
               <div className="item-body">
                 <div className="item-meta">
-                  蛋白 {dayAnalysis.total.p}g · 蔬菜 {dayAnalysis.total.veg}g · 主食{' '}
-                  {dayAnalysis.total.st}g
+                  蛋白 {dayAnalysis.total.p >= 95 && dayAnalysis.total.p <= 135 ? '够' : dayAnalysis.total.p < 95 ? '偏少' : '偏多'} · 蔬菜 {dayAnalysis.total.veg >= 350 ? '够' : '偏少'} · 主食 {dayAnalysis.total.st >= 250 ? '够' : '偏少'}
                 </div>
               </div>
               <span className={`tag ${ok ? 'tag-ok' : 'tag-bad'}`}>{ok ? '达标' : '偏少'}</span>
