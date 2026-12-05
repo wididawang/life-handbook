@@ -2,7 +2,7 @@
 // simply fills the cache with new files. Bump CACHE_VERSION when the
 // service worker logic itself changes.
 
-const CACHE_VERSION = 'life-handbook-v6';
+const CACHE_VERSION = 'life-handbook-v7';
 const CORE = [
   './',
   './index.html',
@@ -18,7 +18,14 @@ const CORE = [
 // app can open offline even on the very first visit.
 async function precache() {
   const cache = await caches.open(CACHE_VERSION);
-  await cache.addAll(CORE);
+  // 逐项缓存：某个图标 404 不会让整个安装失败，缺的留给运行时再补。
+  await Promise.allSettled(
+    CORE.map(async (url) => {
+      const response = await fetch(url, { cache: 'no-cache' });
+      if (!response.ok) throw new Error(`${url} ${response.status}`);
+      await cache.put(url, response);
+    }),
+  );
 
   try {
     const response = await fetch('./index.html', { cache: 'no-cache' });
@@ -71,6 +78,8 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       fetch(request)
         .then((response) => {
+          // Pages 偶尔会回 5xx/404；别把错误页当成首页交给浏览器，否则就是一片空白。
+          if (!response.ok) throw new Error(`navigation ${response.status}`);
           const copy = response.clone();
           caches.open(CACHE_VERSION).then((cache) => cache.put(request, copy));
           return response;

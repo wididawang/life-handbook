@@ -1,14 +1,15 @@
-import { useEffect, useState } from 'react';
-import DietPage from './pages/DietPage';
-import NotesPage from './pages/NotesPage';
-import PlanPage from './pages/PlanPage';
-import MorePage from './pages/MorePage';
-import ReviewPage from './pages/ReviewPage';
-import TodayPage from './pages/TodayPage';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import InstallPrompt from './components/InstallPrompt';
 import IntroScreen from './components/IntroScreen';
-import { lockViewportZoom } from './lib/mobile';
+import { markIntroSeen, readIntroSeen, shouldShowIntro } from './lib/intro';
 import { useLifeState } from './lib/useLifeState';
+
+const TodayPage = lazy(() => import('./pages/TodayPage'));
+const PlanPage = lazy(() => import('./pages/PlanPage'));
+const NotesPage = lazy(() => import('./pages/NotesPage'));
+const DietPage = lazy(() => import('./pages/DietPage'));
+const ReviewPage = lazy(() => import('./pages/ReviewPage'));
+const MorePage = lazy(() => import('./pages/MorePage'));
 
 type Tab = 'today' | 'plan' | 'note' | 'diet' | 'review' | 'more';
 
@@ -24,12 +25,18 @@ const TABS: { id: Tab; label: string }[] = [
 export default function App() {
   const store = useLifeState();
   const [tab, setTab] = useState<Tab>('today');
-  const [introOpen, setIntroOpen] = useState(true);
+  const [introOpen, setIntroOpen] = useState(() => shouldShowIntro(readIntroSeen()));
   const { warnings, saveFailed, loaded } = store;
 
-  useEffect(() => lockViewportZoom(), []);
+  useEffect(() => {
+    // 静态开机封面只负责撑住第一帧，React 一挂载就撤，和开场弹层无关。
+    document.getElementById('boot')?.remove();
+  }, []);
 
-  const closeIntro = () => setIntroOpen(false);
+  const closeIntro = () => {
+    setIntroOpen(false);
+    markIntroSeen();
+  };
 
   return (
     <main className="app">
@@ -69,13 +76,15 @@ export default function App() {
         </div>
       )}
 
-      {tab === 'today' && <TodayPage store={store} />}
-      {tab === 'plan' && <PlanPage store={store} />}
-      {tab === 'note' && <NotesPage store={store} />}
-      {tab === 'diet' && <DietPage store={store} />}
-      {tab === 'review' && <ReviewPage store={store} />}
-      {tab === 'more' && <MorePage store={store} />}
-      {!introOpen && <InstallPrompt />}
+      <Suspense fallback={<div className="page-loading">正在翻开这一页…</div>}>
+        {tab === 'today' && <TodayPage store={store} />}
+        {tab === 'plan' && <PlanPage store={store} />}
+        {tab === 'note' && <NotesPage store={store} />}
+        {tab === 'diet' && <DietPage store={store} />}
+        {tab === 'review' && <ReviewPage store={store} />}
+        {tab === 'more' && <MorePage store={store} />}
+      </Suspense>
+      <InstallPrompt />
     </main>
   );
 }

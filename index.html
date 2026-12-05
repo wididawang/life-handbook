@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta
       name="viewport"
-      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover"
     />
     <meta name="theme-color" content="#f6efe3" />
     <meta name="description" content="本地保存的生活计划、打卡、饮食与复盘手帐。" />
@@ -14,7 +14,6 @@
     <link rel="icon" href="%BASE_URL%favicon-32.png" sizes="32x32" type="image/png" />
     <link rel="apple-touch-icon" href="%BASE_URL%icon-180.png" sizes="180x180" />
     <link rel="manifest" href="%BASE_URL%manifest.webmanifest" />
-    <link rel="preload" as="image" href="%BASE_URL%intro-cat.webp" type="image/webp" fetchpriority="high" />
     <title>生活手帐</title>
     <style>
       html,
@@ -55,8 +54,8 @@
       }
       #boot .boot-cat {
         display: block;
-        width: 184px;
-        height: 184px;
+        width: 168px;
+        height: 168px;
         margin: 0 auto 4px;
         border-radius: 24px;
         background: #feefd8;
@@ -76,27 +75,22 @@
         font-size: 12px;
         color: #7a6a55;
       }
-      #boot .boot-btn {
-        margin-top: 4px;
-        padding: 11px 0;
-        border-radius: 999px;
-        background: #33513f;
-        color: #f7fbf8;
-        font-size: 14px;
-        letter-spacing: 1px;
-      }
     </style>
   </head>
   <body>
     <div id="root"></div>
+    <noscript>
+      <div style="padding:24px;font-family:system-ui,sans-serif;color:#3a3128">
+        生活手帐需要开启 JavaScript 才能打开。
+      </div>
+    </noscript>
     <div id="boot" aria-hidden="true">
       <div class="boot-paper">
         <p class="boot-kicker">LIFE LOG</p>
-        <img class="boot-cat" src="%BASE_URL%intro-cat.webp" width="184" height="184" alt="" />
+        <img class="boot-cat" src="%BASE_URL%intro-cat.webp" width="168" height="168" alt="" />
         <h1 class="boot-title">生活手帐</h1>
         <p class="boot-sub">把一天，过成自己喜欢的样子</p>
-        <p class="boot-line">今天 · 翻开这一页</p>
-        <p class="boot-btn">翻开今天</p>
+        <p class="boot-line">正在打开今天…</p>
       </div>
     </div>
     <script type="module" src="/src/main.tsx"></script>

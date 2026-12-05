@@ -1,6 +1,6 @@
 # 生活手帐 (Life Handbook)
 
-用 Vite + React + TypeScript 重建的个人生活手帐。纯前端、数据存在浏览器本地，可部署到 GitHub Pages。
+用 Vite + Preact（React 兼容层）+ TypeScript 构建的个人生活手帐。纯前端、数据存在浏览器本地，可部署到 GitHub Pages。
 
 ## 当前进度
 
@@ -10,7 +10,7 @@
 - 旧数据兼容层：读取浏览器里原有的 `lc_life_v1` 数据，逐字段校验，坏数据跳过而不是整体崩溃（`src/data/schema.ts`）。
 - 计划表、打卡、进度统计的纯函数逻辑（`src/lib/plan.ts`）。
 - 本地存储、备份导出、从备份恢复（`src/lib/storage.ts`）。
-- 「今天」页面：日期切换、时间轴、完成 / 只做最低 / 跳过三种打卡、必做与弹性进度。
+- 「今天」页面：点日期打开月历选任意一天，卡片式时间轴，完成 / 只做最低 / 跳过三种打卡，必做与弹性进度，页脚可直接导出备份。
 - 「计划」页面：工作日/休息日切换、编辑/删除/还原时间块、改最低线、添加自定义任务、冲突检测与自动排进空档。
 - 「记录」页面：标签、随手记、按日期分组展示、删除。
 - 「饮食」页面：按星期查看餐食、营养粗估、缺少项提示、一键微调、七天概览。
@@ -21,10 +21,11 @@
 - 数据变更为纯函数（`src/lib/mutations.ts`），配套测试覆盖迁移与增删改。
 - **AI 生活规划师**：读近 7 天真实打卡，按规则引擎 + 健康作息知识包给建议，可一键写回计划；知识包联网刷新、断网用离线版。
 - **首页玻璃水环**：水位 = 必做完成度，渐变水流 + 水面起伏；每日一句按日期稳定轮换。
-- **首访安装引导**：第一次打开询问是否装到主屏，安卓走系统安装事件，iOS 给「分享 → 添加到主屏幕」图文步骤。
-- **移动端锁定缩放**：viewport + gesture/touch 事件双保险，iOS 也不会再被双指放大。
-- **开场封面**：橘猫封面 + 日期 + 当日一句 + 「翻开今天」，每次打开都出现；`index.html` 里有一份纯 CSS 开机封面，先于 JS 显示，避免白屏；猫图换成 9 KB 的 WebP 并预加载。
-- **卡片式时间表**：今天的时间块改成一叠纸卡，只亮当前一张；定了完成 / 最低 / 跳过才翻开下一张，转场是 3D 纸张翻页（下一张从左往右翻，上一张从右往左翻），可回看已定的卡。
+- **按平台安装引导**：只有浏览器触发 `beforeinstallprompt` 才显示「现在安装」；iOS 只在 Safari 里给「分享 → 添加到主屏幕」步骤，桌面和普通安卓浏览器不再打扰。
+- **可缩放**：viewport 不再锁 `maximum-scale` / `user-scalable`，也不拦手势，系统字号与双指放大都可用。
+- **开场封面**：橘猫封面 + 日期 + 当日一句 + 「翻开今天」，只在首次安装或版本升级后出现一次（`lc_intro_seen_v1`）；`index.html` 的纯 CSS 开机骨架只撑第一帧，React 挂载后立即移除，与开场弹层解耦；猫图 9 KB，尺寸统一 168。
+- **首屏性能**：六个页面全部 `React.lazy` 按需加载；运行时用 Preact 兼容层，入口 JS 34.3 KB（gzip 14.7 KB），首屏 Today 依赖合计约 21 KB（gzip），远低于 70 KB 目标。
+- **卡片式时间表**：今天的时间块改成一叠纸卡，只亮当前一张；定了完成 / 最低 / 跳过才翻开下一张，转场是 3D 纸张翻页（下一张从右往左翻，上一张从左往右翻），可回看已定的卡。
 
 ## 运行
 
@@ -64,7 +65,7 @@ src/
     planner.ts     AI 规划师内核：近 7 天统计 + 建议生成 + 一键应用（纯函数）
     planner.test.ts 统计口径、建议触发、应用结果的测试
     knowledge.ts   知识包缓存（lc_kn_v2）与联网刷新
-    mobile.ts      移动端禁用双指 / 双击缩放
+    intro.ts       开场只出现一次的记忆（lc_intro_seen_v1）
     diet.ts        纯函数：餐食营养粗估、饮食建议、一键微调
     review.ts      纯函数：周复盘聚合、模块统计、30 天热力数据
     anni.ts        纯函数：纪念日倒计时与周年计算
@@ -73,14 +74,14 @@ src/
     download.ts    浏览器下载文本文件的小工具
     mutations.ts   纯函数：增删改计划、任务、最低线
     storage.ts     localStorage 读写、备份、恢复
-    useLifeState.ts React 状态与自动保存
+    useLifeState.ts 状态与自动保存
   components/
     WaterRing.tsx 首页玻璃水环（SVG）
     TaskCard.tsx  时间块卡片（纸张翻页）
     QuoteCard.tsx 每日一句卡片
     AiPlanner.tsx AI 规划师面板（统计 + 建议 + 应用）
-    IntroScreen.tsx   每次打开的开场封面
-    InstallPrompt.tsx 首次打开安装引导
+    IntroScreen.tsx   首次 / 版本升级时出现一次的开场封面
+    InstallPrompt.tsx 按平台展示的安装引导
   pages/
     TodayPage.tsx  「今天」页面
     PlanPage.tsx   「计划」页面（顶部嵌入 AI 规划师）
@@ -88,7 +89,7 @@ src/
     DietPage.tsx   「饮食」页面
     ReviewPage.tsx 「复盘」页面
     MorePage.tsx   「更多」页面
-  App.tsx          顶部标签与页面切换、缩放锁定
+  App.tsx          顶部标签、懒加载页面与开机骨架移除
   styles.css       基础样式
   app-extras.css   水环 / 文案卡 / AI 面板 / 安装弹窗样式
 public/
@@ -149,7 +150,7 @@ npm run preview
 ## 说明
 
 - 数据只存在浏览器的 `localStorage`，不上传服务器。换手机或清浏览器数据前，先在「更多 → 数据」里下载备份。
-- 离线缓存只在生产构建里启用，开发和本地预览默认不受缓存影响。
+- 离线缓存只在生产构建里启用，开发和本地预览默认不受缓存影响；`sw.js` 逐项缓存，单个图标缺失不会让安装整体失败。
 - 想换应用图标，替换 `public/icon-192.png`、`public/icon-512.png`、`public/icon-180.png`、`public/icon-maskable-512.png` 和 `public/favicon-32.png` 即可；底色统一用 `#FEEFD8`。
 
 ## 学习建议

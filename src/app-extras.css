@@ -497,7 +497,7 @@ body {
 .cal-sheet {
   width: 100%;
   max-width: 420px;
-  padding: 16px 16px 14px;
+  padding: 16px 16px calc(14px + env(safe-area-inset-bottom));
   border-radius: 22px 22px 0 0;
   background: linear-gradient(170deg, #fffdf8, #f7efdf);
   border: 1px solid rgba(226, 212, 190, 0.9);
@@ -889,7 +889,7 @@ body {
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  padding: 18px;
+  padding: 18px 18px calc(18px + env(safe-area-inset-bottom));
   background: rgba(38, 30, 22, 0.42);
   backdrop-filter: blur(2px);
 }

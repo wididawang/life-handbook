@@ -1,11 +1,11 @@
 import { defineConfig } from 'vite';
-import react from '@vitejs/plugin-react';
+import preact from '@preact/preset-vite';
 
 // `base: './'` keeps asset paths relative, which works on GitHub Pages,
 // a custom domain, and local preview without rebuilding.
 export default defineConfig({
   base: './',
-  plugins: [react()],
+  plugins: [preact()],
   server: {
     allowedHosts: ['.monkeycode-ai.online'],
   },

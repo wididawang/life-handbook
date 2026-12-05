@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { PlanItem, TaskStatus } from '../data/types';
 import { calc, isLive, isMust, minOf, planFor, statusOf } from '../lib/plan';
 import { resolveIndex } from '../lib/deck';
+import { downloadText } from '../lib/download';
+import { exportBackup } from '../lib/storage';
 import { WEEKDAY_LABELS, addDays, keyOf, parseKey, todayKey } from '../lib/time';
 import type { LifeStore } from '../lib/useLifeState';
 import QuoteCard from '../components/QuoteCard';
@@ -82,6 +84,10 @@ export default function TodayPage({ store }: { store: LifeStore }) {
   };
 
   const goDay = (offset: number) => goTo(keyOf(addDays(date, offset)));
+
+  const backup = () => {
+    downloadText(`生活手帐备份-${todayKey()}.json`, exportBackup(state), 'application/json');
+  };
 
   return (
     <>
@@ -205,7 +211,12 @@ export default function TodayPage({ store }: { store: LifeStore }) {
         <span>
           {items.filter((it) => isMust(it)).length} 条必做 · 共 {items.length} 个时间块
         </span>
-        <span>数据只存在这个浏览器里，记得备份。</span>
+        <span className="foot-safety">
+          数据只存在这个浏览器里
+          <button type="button" className="foot-backup" onClick={backup}>
+            导出备份
+          </button>
+        </span>
       </footer>
     </>
   );

@@ -33,7 +33,11 @@ button {
 .app {
   max-width: 720px;
   margin: 0 auto;
-  padding: 24px 18px 64px;
+  padding:
+    calc(24px + env(safe-area-inset-top))
+    calc(18px + env(safe-area-inset-right))
+    calc(64px + env(safe-area-inset-bottom))
+    calc(18px + env(safe-area-inset-left));
 }
 
 .topbar {
@@ -317,6 +321,30 @@ button {
   color: var(--ink-soft);
 }
 
+.foot-safety {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.foot-backup {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #33513f;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.page-loading {
+  padding: 48px 0;
+  text-align: center;
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+
 @media (max-width: 520px) {
   .hero h1 {
     font-size: 34px;
@@ -346,14 +374,23 @@ button {
   border: 0;
   background: transparent;
   color: var(--ink-soft);
+  flex: 0 0 auto;
   border-radius: 999px;
-  padding: 5px 16px;
+  padding: 5px 10px;
   font-size: 14px;
+  white-space: nowrap;
 }
 
 .tab.on {
   background: var(--core);
   color: #fff;
+}
+
+@media (max-width: 340px) {
+  .tab {
+    padding: 5px 6px;
+    font-size: 13px;
+  }
 }
 
 /* Page header */
@@ -943,7 +980,7 @@ button {
 .toast {
   position: fixed;
   left: 50%;
-  bottom: 28px;
+  bottom: calc(28px + env(safe-area-inset-bottom));
   transform: translateX(-50%);
   z-index: 50;
   padding: 9px 16px;
