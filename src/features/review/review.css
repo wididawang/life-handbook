@@ -1,0 +1,128 @@
+/* 「复盘」页。 */
+
+.review-week {
+  margin-top: 16px;
+}
+
+.review-week .section-head {
+  margin-top: 0;
+}
+
+.review-week h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.week-bars {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 8px;
+  align-items: end;
+  margin: 18px 0 8px;
+}
+
+.week-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+}
+
+.week-pct {
+  font-size: 11px;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.week-track {
+  width: 100%;
+  max-width: 30px;
+  height: 72px;
+  display: flex;
+  align-items: flex-end;
+  background: var(--paper);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.week-fill {
+  width: 100%;
+  border-radius: 6px;
+  background: linear-gradient(180deg, #7cba98, #33513f);
+  transition: height 0.25s ease;
+}
+
+.week-future {
+  background: #e7e5e4;
+}
+
+.week-label {
+  font-size: 11px;
+  color: var(--ink-soft);
+}
+
+.module-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.module-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  margin-bottom: 4px;
+}
+
+.module-head span {
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.progress-good {
+  background: linear-gradient(90deg, #7cba98, #33513f);
+}
+
+.progress-mid {
+  background: linear-gradient(90deg, #f2bf77, #b9711f);
+}
+
+.progress-bad {
+  background: linear-gradient(90deg, #fca5a5, #b3402a);
+}
+
+.heatmap {
+  display: grid;
+  grid-template-columns: repeat(15, 1fr);
+  gap: 5px;
+  max-width: 420px;
+}
+
+.heat {
+  aspect-ratio: 1;
+  border-radius: 3px;
+  background: #f0eeec;
+}
+
+.heat-1 {
+  background: #fecaca;
+}
+
+.heat-2 {
+  background: #fed7aa;
+}
+
+.heat-3 {
+  background: #fde68a;
+}
+
+.heat-4 {
+  background: #86efac;
+}
+
+@media (max-width: 520px) {
+  .heatmap {
+    grid-template-columns: repeat(10, 1fr);
+  }
+}

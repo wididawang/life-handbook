@@ -1,0 +1,157 @@
+/* 「更多」页：纪念日、戒习惯、数据导出。 */
+
+.form-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.form-row input[type='text'],
+.form-row input[type='date'],
+.form-row input[type='month'],
+.quit-method input,
+.data-actions input[type='month'] {
+  font: inherit;
+  font-size: 14px;
+  color: var(--ink);
+  background: #fffdf8;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 7px 9px;
+  min-width: 0;
+  flex: 1;
+}
+
+.form-row input:focus,
+.quit-method input:focus {
+  outline: 2px solid rgba(51, 81, 63, 0.28);
+  outline-offset: 1px;
+}
+
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  color: var(--ink-soft);
+  white-space: nowrap;
+}
+
+.btn-ghost {
+  border-color: transparent;
+  background: transparent;
+  color: var(--ink-soft);
+  padding: 4px 8px;
+}
+
+.btn-on {
+  background: var(--core);
+  border-color: var(--core);
+  color: #fff;
+}
+
+.file-input {
+  display: none;
+}
+
+.anni-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.anni-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #fffdf8;
+  border: 1px solid var(--line);
+}
+
+.anni-days {
+  flex: 0 0 auto;
+  font-size: 14px;
+  font-weight: 700;
+  color: #b45309;
+  font-variant-numeric: tabular-nums;
+}
+
+.anni-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+
+.quit-card {
+  margin-top: 12px;
+  padding: 12px;
+  border-radius: 12px;
+  background: #fffdf8;
+  border: 1px solid var(--line);
+}
+
+.quit-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.quit-head b {
+  font-size: 14px;
+}
+
+.quit-head .hint {
+  flex: 1;
+  margin: 0;
+}
+
+.quit-group {
+  margin-top: 8px;
+}
+
+.quit-label {
+  display: block;
+  font-size: 12px;
+  color: var(--ink-soft);
+  margin-bottom: 4px;
+}
+
+.quit-method {
+  display: flex;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.quit-best {
+  margin: 8px 0 0;
+  font-size: 13px;
+  color: #b45309;
+}
+
+.data-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(28px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  z-index: 50;
+  padding: 9px 16px;
+  border-radius: 999px;
+  background: rgba(51, 81, 63, 0.94);
+  color: #fff;
+  font-size: 13px;
+  box-shadow: 0 10px 24px rgba(45, 64, 53, 0.24);
+}

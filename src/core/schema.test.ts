@@ -1,0 +1,118 @@
+import { describe, expect, it } from 'vitest';
+import { normalizeState } from './schema';
+import type { LifeState } from './types';
+import { calc, isLive, planFor, statusOf } from './plan';
+import { importBackup } from './storage';
+
+// A faithful copy of the shape produced by the original app. If a future
+// refactor changes the schema, this fixture is the contract that must keep
+// loading without losing user data.
+const legacy = {
+  days: {
+    '2026-12-04': {
+      st: { w1: 'done', b1: 'min', x1: 'skip', broken: 'nope' },
+      nt: { w1: '早起了' },
+      freeze: 0,
+    },
+  },
+  min: { w1: '起床' },
+  diet: { '5': { b: '鸡蛋', l: '米饭', d: '鱼', s: '坚果' } },
+  planEdit: {
+    wk: {
+      g1: { s: '19:10', e: '19:35', t: '健身', k: 'core', m: '健身' },
+      n1: { del: 1 },
+    },
+    rest: {},
+  },
+  tasks: [
+    { id: 't1', t: '写周报', s: '09:00', e: '09:30', k: 'flex', m: '工作', min: '5min', days: [5], on: true },
+    { id: 'bad', t: '' },
+  ],
+  notes: {
+    '2026-12-04': [
+      { id: 'n1', hm: '09:00', tag: '想法', text: '记一句' },
+      { id: 'n2', text: '' },
+    ],
+  },
+  anni: [{ id: 'a1', title: '结婚纪念日', date: '2024-05-20', repeat: true, note: '' }],
+  quit: [
+    {
+      id: 'q1',
+      name: '刷短视频',
+      tip: ['', ''],
+      abi: ['', ''],
+      mot: ['', ''],
+      best: null,
+      log: { '2026-12-03': 1 },
+    },
+  ],
+};
+
+describe('normalizeState', () => {
+  it('keeps every field the original app stored', () => {
+    const { state } = normalizeState(legacy);
+
+    expect(state.days['2026-12-04'].st).toEqual({ w1: 'done', b1: 'min', x1: 'skip' });
+    expect(state.days['2026-12-04'].nt).toEqual({ w1: '早起了' });
+    expect(state.min).toEqual({ w1: '起床' });
+    expect(state.diet['5']).toEqual({ b: '鸡蛋', l: '米饭', d: '鱼', s: '坚果' });
+    expect(state.planEdit.wk.g1).toEqual({
+      s: '19:10',
+      e: '19:35',
+      t: '健身',
+      k: 'core',
+      m: '健身',
+    });
+    expect(state.planEdit.wk.n1.del).toBe(1);
+    expect(state.tasks).toHaveLength(1);
+    expect(state.notes['2026-12-04']).toHaveLength(1);
+    expect(state.anni[0].repeat).toBe(true);
+    expect(state.quit[0].log).toEqual({ '2026-12-03': 1 });
+  });
+
+  it('never throws and returns an empty state for junk input', () => {
+    for (const junk of [null, undefined, 42, 'nope', []]) {
+      const { state } = normalizeState(junk);
+      expect(state.tasks).toEqual([]);
+      expect(state.days).toEqual({});
+    }
+  });
+});
+
+describe('planFor / calc', () => {
+  const state: LifeState = normalizeState(legacy).state;
+  const friday = new Date(2026, 11, 4);
+
+  it('applies edits, deletions and custom tasks', () => {
+    const items = planFor(state, friday);
+    const ids = items.map((i) => i.id);
+    expect(ids).toContain('g1');
+    expect(ids).not.toContain('n1');
+    expect(ids).toContain('t1');
+    const g1 = items.find((i) => i.id === 'g1');
+    expect(g1?.s).toBe('19:10');
+    expect(g1?.ed).toBe(1);
+  });
+
+  it('respects rest-day tables and weekday-only items', () => {
+    const sunday = new Date(2026, 11, 6);
+    expect(isLive({ only: [1, 3, 5] }, sunday)).toBe(false);
+    expect(planFor(state, sunday).some((i) => i.id === 'rw1')).toBe(true);
+    expect(statusOf(state, '2026-12-04', 'w1')).toBe('done');
+    const progress = calc(state, '2026-12-04', friday);
+    expect(progress.mustDone).toBeGreaterThanOrEqual(1);
+  });
+});
+
+describe('importBackup', () => {
+  it('rejects non-JSON', () => {
+    const result = importBackup('{not json');
+    expect(result.ok).toBe(false);
+  });
+
+  it('normalizes valid backups', () => {
+    const result = importBackup(JSON.stringify(legacy));
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.state.tasks).toHaveLength(1);
+  });
+});

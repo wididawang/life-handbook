@@ -1,0 +1,118 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import type { LifeStore } from '../../core/store';
+import { todayKey } from '../../core/time';
+import { loadKnowledge, refreshKnowledge, type KnowledgeState } from './knowledge';
+import { analyzeWeek, applyAdvice, buildAdvice, summaryOf, type Advice } from './planner';
+import './plan.css';
+
+interface Props {
+  store: LifeStore;
+  onNotice: (text: string) => void;
+}
+
+/** AI 生活规划师：读近 7 天真实打卡，给出带依据的调整建议。 */
+export function AiPlanner({ store, onNotice }: Props) {
+  const { state, update } = store;
+  const [kb, setKb] = useState<KnowledgeState>(loadKnowledge);
+  const [syncing, setSyncing] = useState(false);
+  const [applied, setApplied] = useState<string[]>([]);
+
+  const endKey = todayKey();
+  const stats = useMemo(() => analyzeWeek(state, endKey), [state, endKey]);
+  const advice = useMemo(() => buildAdvice(stats, kb.pack), [stats, kb.pack]);
+
+  useEffect(() => {
+    // 启动时安静地同步一次，失败不影响离线使用。
+    let alive = true;
+    void refreshKnowledge().then((next) => {
+      if (alive) setKb(next);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const sync = useCallback(async () => {
+    setSyncing(true);
+    const next = await refreshKnowledge();
+    setKb(next);
+    setSyncing(false);
+    onNotice(next.message);
+  }, [onNotice]);
+
+  const use = (item: Advice) => {
+    const result = applyAdvice(state, item);
+    update(() => result.state);
+    setApplied((prev) => [...prev, item.id]);
+    onNotice(`${item.title}：${result.message}`);
+  };
+
+  const sourceLabel =
+    kb.source === 'updated'
+      ? '刚要同步'
+      : kb.source === 'current'
+        ? '已是最新'
+        : kb.source === 'cached'
+          ? '已同步过'
+          : '离线内置';
+
+  return (
+    <section className="ai-card">
+      <div className="ai-head">
+        <div>
+          <span className="ai-badge">AI 生活规划师</span>
+          <h2>这周该怎么排</h2>
+        </div>
+        <button type="button" className="btn btn-sm" onClick={() => void sync()} disabled={syncing}>
+          {syncing ? '同步中…' : '更新知识包'}
+        </button>
+      </div>
+
+      <p className="ai-summary">{summaryOf(stats)}</p>
+
+      <div className="ai-kpis">
+        <span>必做 {stats.mustPct}%</span>
+        <span>跳过 {stats.skipCount} 次</span>
+        <span>健身 {stats.workoutDays}/7</span>
+        <span>崩溃日 {stats.crashDays}</span>
+      </div>
+
+      <ul className="ai-list">
+        {advice.map((item) => {
+          const done = applied.includes(item.id);
+          return (
+            <li key={item.id} className={`ai-item ai-${item.tone}`}>
+              <div className="ai-item-head">
+                <h3>{item.title}</h3>
+                {done && <span className="ai-applied">已应用</span>}
+              </div>
+              <p className="ai-reason">{item.reason}</p>
+              <p className="ai-effect">{item.effect}</p>
+              {item.action && (
+                <div className="ai-actions">
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-primary"
+                    disabled={done}
+                    onClick={() => use(item)}
+                  >
+                    {done ? '已写进计划' : '应用到计划'}
+                  </button>
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+
+      <p className="ai-foot">
+        知识包 v{kb.pack.version} · {sourceLabel}
+        {kb.checkedAt ? ` · 上次同步 ${kb.checkedAt}` : ''}
+        <br />
+        建议由本地规则引擎根据你的真实打卡算出，断网也能用。
+      </p>
+    </section>
+  );
+}
+
+export default AiPlanner;

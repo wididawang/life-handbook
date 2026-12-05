@@ -1,0 +1,133 @@
+/* 开场封面：只在首次安装或版本升级后出现一次。 */
+
+.intro {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 22px;
+  background: var(--paper);
+  animation: intro-in 0.14s ease both;
+}
+
+.intro::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+  radial-gradient(circle at 20% 12%, rgba(255, 255, 255, 0.85), transparent 42%),
+  radial-gradient(circle at 82% 88%, rgba(185, 113, 31, 0.12), transparent 50%);
+  pointer-events: none;
+}
+
+@keyframes intro-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.intro-paper {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 380px;
+  padding: 26px 22px 20px;
+  text-align: center;
+  border-radius: 24px;
+  border: 1px solid rgba(228, 215, 194, 0.9);
+  background: linear-gradient(165deg, #fffdf8, #f7f0e2 70%);
+  box-shadow: 0 22px 46px rgba(83, 65, 44, 0.16);
+  animation: intro-rise 0.22s cubic-bezier(0.2, 0.7, 0.3, 1) both;
+}
+
+@keyframes intro-rise {
+  from {
+    transform: translateY(6px);
+    opacity: 0.9;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+.intro-kicker {
+  margin: 0 0 8px;
+  font-size: 10px;
+  letter-spacing: 4px;
+  color: rgba(138, 87, 20, 0.6);
+}
+
+.intro-cat {
+  width: 184px;
+  height: 184px;
+  margin: 0 auto 4px;
+  display: block;
+  border-radius: 24px;
+  background: #feefd8;
+  animation: cat-float 4s ease-in-out infinite;
+}
+
+@keyframes cat-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-7px);
+  }
+}
+
+.intro-title {
+  margin: 0;
+  font-size: 26px;
+  letter-spacing: 3px;
+}
+
+.intro-sub {
+  margin: 6px 0 14px;
+  font-size: 12.5px;
+  color: var(--ink-soft);
+}
+
+.intro-date {
+  margin: 0;
+  font-size: 12px;
+  color: var(--ink-soft);
+}
+
+.intro-quote {
+  margin: 8px 12px 18px;
+  font-size: 13.5px;
+  line-height: 1.7;
+  color: #6a5a45;
+}
+
+.intro-btn {
+  width: 100%;
+  padding: 11px 0;
+  border-radius: 999px;
+  background: var(--core);
+  color: #f7fbf8;
+  border: 1px solid var(--core);
+}
+
+.intro-hint {
+  margin: 10px 0 0;
+  font-size: 10.5px;
+  color: rgba(122, 106, 85, 0.7);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .intro,
+  .intro-paper,
+  .intro-cat,
+  .ring-wave {
+    animation: none;
+  }
+}

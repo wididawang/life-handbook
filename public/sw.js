@@ -2,7 +2,7 @@
 // simply fills the cache with new files. Bump CACHE_VERSION when the
 // service worker logic itself changes.
 
-const CACHE_VERSION = 'life-handbook-v7';
+const CACHE_VERSION = 'life-handbook-v8';
 const CORE = [
   './',
   './index.html',
@@ -73,6 +73,9 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
+
+  // 知识包要拿到最新版本，直接交给网络，不读也不写缓存。
+  if (url.pathname.endsWith('/plan-kb.json')) return;
 
   if (request.mode === 'navigate') {
     event.respondWith(

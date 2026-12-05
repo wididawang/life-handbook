@@ -1,0 +1,102 @@
+/* 「饮食」页。 */
+
+.status-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: #fffdf8;
+  color: var(--ink-soft);
+  font-size: 14px;
+  line-height: 1;
+}
+
+.status-btn:hover {
+  border-color: var(--ink-soft);
+}
+
+.status-btn.is-done {
+  background: var(--core);
+  border-color: var(--core);
+  color: #fff;
+}
+
+.status-btn.is-min {
+  background: #c98a3c;
+  border-color: #c98a3c;
+  color: #fff;
+}
+
+.status-btn.is-skip {
+  background: #b3402a;
+  border-color: #b3402a;
+  color: #fff;
+}
+
+.weekday-chips {
+  margin-top: 16px;
+}
+
+.diet-hero {
+  margin-top: 16px;
+}
+
+.stat-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.stat {
+  font-size: 12px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #ecfdf5;
+  color: #047857;
+}
+
+.stat-bad {
+  background: #fef2f2;
+  color: #b91c1c;
+}
+
+.tip-list {
+  margin-bottom: 6px;
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--ink-soft);
+}
+
+.tip-list p {
+  margin: 0;
+}
+
+.meal-text {
+  font-size: 14px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+}
+
+.item-click {
+  cursor: pointer;
+}
+
+.item-click:hover {
+  border-color: var(--ink-soft);
+}
+
+.item-current {
+  border-color: var(--core);
+  box-shadow: 0 0 0 1px var(--core) inset;
+}
+
+.tag-ok {
+  color: #047857;
+  background: #ecfdf5;
+}
+
+.tag-bad {
+  color: #b91c1c;
+  background: #fef2f2;
+}

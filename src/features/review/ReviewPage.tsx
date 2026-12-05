@@ -1,0 +1,134 @@
+import { useMemo, useState } from 'react';
+import type { LifeStore } from '../../core/store';
+import { addDays, parseKey, startOfWeek } from '../../core/time';
+import { useTodayKey } from '../../core/useToday';
+import { buildLast30, buildWeeklyReview } from './review';
+import './review.css';
+
+const WEEKDAY_SHORT = ['一', '二', '三', '四', '五', '六', '日'];
+
+const fmt = (d: Date): string => `${d.getMonth() + 1}月${d.getDate()}日`;
+
+export default function ReviewPage({ store }: { store: LifeStore }) {
+  const { state } = store;
+  const [reference, setReference] = useState(() => new Date());
+  const todayKeyValue = useTodayKey();
+  const today = useMemo(() => parseKey(todayKeyValue), [todayKeyValue]);
+
+  const review = useMemo(() => buildWeeklyReview(state, reference), [state, reference]);
+  const heat = useMemo(() => buildLast30(state, today), [state, today]);
+
+  const weekStart = startOfWeek(reference);
+  const weekEnd = addDays(weekStart, 6);
+  const { totalMust, doneMust, ratio, modules, days } = review;
+  const best = modules[0];
+  const worst = modules[modules.length - 1];
+
+  let summary: string;
+  if (totalMust === 0) {
+    summary = '这一周还没有记录，先从今天第一块开始。';
+  } else if (doneMust === 0) {
+    summary = `这一周核心 0 / ${totalMust}，还没开张；今天挑最小的那一块先做掉。`;
+  } else {
+    summary = `这一周核心守住了 ${doneMust} / ${totalMust}，完成度 ${Math.round(ratio * 100)}%。`;
+    // 模块全是 0 时比较“最稳/最掉”没有意义，就不说话了。
+    if (modules.length > 1 && best.p > 0) {
+      summary += `最稳「${best.m}」，最容易掉「${worst.m}」。`;
+    }
+  }
+
+  return (
+    <>
+      <div className="section-head">
+        <div>
+          <h2>看见坚持，不审判自己</h2>
+          <p className="hint">复盘是为了下周过得更顺手。</p>
+        </div>
+      </div>
+
+      <section className="card review-week">
+        <div className="section-head">
+          <div>
+            <h3>这一周（{fmt(weekStart)} → {fmt(weekEnd)}）</h3>
+          </div>
+          <div className="date-nav">
+            <button type="button" aria-label="上一周" onClick={() => setReference(addDays(reference, -7))}>
+              ‹
+            </button>
+            <button type="button" aria-label="下一周" onClick={() => setReference(addDays(reference, 7))}>
+              ›
+            </button>
+          </div>
+        </div>
+
+        <div className="week-bars">
+          {days.map((day, index) => (
+            <div key={day.key} className="week-col">
+              <span className="week-pct">{day.future ? '—' : `${day.pct}%`}</span>
+              <div className="week-track">
+                <div
+                  className={`week-fill${day.future ? ' week-future' : ''}`}
+                  style={{ height: day.future ? '3px' : `${Math.max(3, day.pct)}%` }}
+                />
+              </div>
+              <span className="week-label">{WEEKDAY_SHORT[index]}</span>
+            </div>
+          ))}
+        </div>
+
+        <p className="review-summary">{summary}</p>
+      </section>
+
+      <div className="section-head section-gap">
+        <div>
+          <h2>各模块达标</h2>
+          <p className="hint">这周每天的必做与弹性项都算在内。</p>
+        </div>
+      </div>
+
+      {modules.length === 0 && <p className="hint">这一周还没记录。</p>}
+
+      <div className="module-list">
+        {modules.map((mod) => {
+          const pct = Math.round(mod.p * 100);
+          const tone = mod.p >= 0.75 ? 'good' : mod.p <= 0.34 ? 'bad' : 'mid';
+          return (
+            <div key={mod.m} className="module-row">
+              <div className="module-head">
+                <b>{mod.m}</b>
+                <span>
+                  {mod.o} / {mod.t}
+                </span>
+              </div>
+              <div className="progress">
+                <div className={`progress-fill progress-${tone}`} style={{ width: `${pct}%` }} />
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      <div className="section-head section-gap">
+        <div>
+          <h2>最近 30 天</h2>
+          <p className="hint">浅 → 深：当天核心底线完成度</p>
+        </div>
+      </div>
+
+      <div className="heatmap">
+        {heat.map((day) => (
+          <span
+            key={day.key}
+            className={`heat heat-${day.level}`}
+            title={`${day.key}${day.has ? ` · ${Math.round(day.ratio * 100)}%` : ' · 未记录'}`}
+          />
+        ))}
+      </div>
+
+      <footer className="foot">
+        <span>完成度按必做项计算。</span>
+        <span>空白格子是没有记录的日子。</span>
+      </footer>
+    </>
+  );
+}

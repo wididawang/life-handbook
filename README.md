@@ -6,10 +6,10 @@
 
 重写已完成：六个页面、旧数据兼容、离线可用的 PWA，以及 GitHub Pages 自动部署。
 
-- 从原项目 `app.js` 中还原出完整数据结构（`src/data/types.ts`）。
-- 旧数据兼容层：读取浏览器里原有的 `lc_life_v1` 数据，逐字段校验，坏数据跳过而不是整体崩溃（`src/data/schema.ts`）。
-- 计划表、打卡、进度统计的纯函数逻辑（`src/lib/plan.ts`）。
-- 本地存储、备份导出、从备份恢复（`src/lib/storage.ts`）。
+- 从原项目 `app.js` 中还原出完整数据结构（`src/core/types.ts`）。
+- 旧数据兼容层：读取浏览器里原有的 `lc_life_v1` 数据，逐字段校验，坏数据跳过而不是整体崩溃（`src/core/schema.ts`）。
+- 计划表、打卡、进度统计的纯函数逻辑（`src/core/plan.ts`）。
+- 本地存储、备份导出、从备份恢复（`src/core/storage.ts`）。
 - 「今天」页面：点日期打开月历选任意一天，卡片式时间轴，完成 / 只做最低 / 跳过三种打卡，必做与弹性进度，页脚可直接导出备份。
 - 「计划」页面：工作日/休息日切换、编辑/删除/还原时间块、改最低线、添加自定义任务、冲突检测与自动排进空档。
 - 「记录」页面：标签、随手记、按日期分组展示、删除。
@@ -18,13 +18,14 @@
 - 「更多」页面：纪念日倒计时、戒习惯打卡与连续天数、环习惯三环方法、下载/导入备份、按月导出汇总与明细 CSV。
 - PWA：应用图标、`manifest.webmanifest`、`sw.js` 离线缓存，可安装到手机主屏。
 - GitHub Actions：推送后自动跑测试、构建并发布到 GitHub Pages（`.github/workflows/deploy.yml`）。
-- 数据变更为纯函数（`src/lib/mutations.ts`），配套测试覆盖迁移与增删改。
+- 数据变更为纯函数（`src/core/mutations.ts`），配套测试覆盖迁移与增删改。
 - **AI 生活规划师**：读近 7 天真实打卡，按规则引擎 + 健康作息知识包给建议，可一键写回计划；知识包联网刷新、断网用离线版。
 - **首页玻璃水环**：水位 = 必做完成度，渐变水流 + 水面起伏；每日一句按日期稳定轮换。
 - **按平台安装引导**：只有浏览器触发 `beforeinstallprompt` 才显示「现在安装」；iOS 只在 Safari 里给「分享 → 添加到主屏幕」步骤，桌面和普通安卓浏览器不再打扰。
 - **可缩放**：viewport 不再锁 `maximum-scale` / `user-scalable`，也不拦手势，系统字号与双指放大都可用。
 - **开场封面**：橘猫封面 + 日期 + 当日一句 + 「翻开今天」，只在首次安装或版本升级后出现一次（`lc_intro_seen_v1`）；`index.html` 的纯 CSS 开机骨架只撑第一帧，React 挂载后立即移除，与开场弹层解耦；猫图 9 KB，尺寸统一 168。
 - **首屏性能**：六个页面全部 `React.lazy` 按需加载；运行时用 Preact 兼容层，入口 JS 34.3 KB（gzip 14.7 KB），首屏 Today 依赖合计约 21 KB（gzip），远低于 70 KB 目标。
+- **到点自动补勾**：今天某个时间块过了结束时间还没勾，自动记为「完成」，牌堆自己往下翻；只补今天，昨天及更早的空白保持原样，事后手动改成「只做最低 / 跳过」不会被改回去。
 - **卡片式时间表**：今天的时间块改成一叠纸卡，只亮当前一张；定了完成 / 最低 / 跳过才翻开下一张，转场是 3D 纸张翻页（下一张从右往左翻，上一张从左往右翻），可回看已定的卡。
 
 ## 运行
@@ -48,58 +49,60 @@ npm run build
 
 ## 目录结构
 
+按「一个界面一个文件夹」组织：想改哪一屏，就只进那一屏的文件夹。
+
 ```
 src/
-  data/
-    types.ts       数据结构的唯一来源，先读这个
-    builtin.ts     内置的工作日 / 休息日计划表、饮食模板（从原项目导出）
-    schema.ts      旧数据校验与迁移，normalizeState 永不抛错
-    planKnowledge.ts 健康作息知识包（离线内置版，每条建议都有出处）
-    quotes.ts      每日一句文案
-    data.test.ts   迁移契约测试
-    quotes.test.ts 文案轮换测试
-  lib/
-    time.ts        日期与时间的小工具
-    plan.ts        纯函数：生成某天的计划、计算完成度、找空档与冲突分析
-    deck.ts        卡片牌堆索引：当前该翻到哪张（纯函数）
-    planner.ts     AI 规划师内核：近 7 天统计 + 建议生成 + 一键应用（纯函数）
-    planner.test.ts 统计口径、建议触发、应用结果的测试
-    knowledge.ts   知识包缓存（lc_kn_v2）与联网刷新
-    intro.ts       开场只出现一次的记忆（lc_intro_seen_v1）
-    diet.ts        纯函数：餐食营养粗估、饮食建议、一键微调
-    review.ts      纯函数：周复盘聚合、模块统计、30 天热力数据
-    anni.ts        纯函数：纪念日倒计时与周年计算
-    quit.ts        纯函数：戒习惯总天数与连续天数
-    exportCsv.ts   纯函数：按月生成汇总 / 明细 CSV
-    download.ts    浏览器下载文本文件的小工具
-    mutations.ts   纯函数：增删改计划、任务、最低线
-    storage.ts     localStorage 读写、备份、恢复
-    useLifeState.ts 状态与自动保存
-  components/
-    WaterRing.tsx 首页玻璃水环（SVG）
-    TaskCard.tsx  时间块卡片（纸张翻页）
-    QuoteCard.tsx 每日一句卡片
-    AiPlanner.tsx AI 规划师面板（统计 + 建议 + 应用）
-    IntroScreen.tsx   首次 / 版本升级时出现一次的开场封面
-    InstallPrompt.tsx 按平台展示的安装引导
-  pages/
-    TodayPage.tsx  「今天」页面
-    PlanPage.tsx   「计划」页面（顶部嵌入 AI 规划师）
-    NotesPage.tsx  「记录」页面
-    DietPage.tsx   「饮食」页面
-    ReviewPage.tsx 「复盘」页面
-    MorePage.tsx   「更多」页面
-  App.tsx          顶部标签、懒加载页面与开机骨架移除
-  styles.css       基础样式
-  app-extras.css   水环 / 文案卡 / AI 面板 / 安装弹窗样式
-public/
-  manifest.webmanifest  PWA 清单
-  sw.js                 离线缓存脚本
-  plan-kb.json          在线知识包（每次打开尝试拉取，失败走离线版）
-  icon-*.png / favicon-32.png  橘猫应用图标（统一奶纸底：#FEEFD8）
-.github/workflows/
-  deploy.yml            自动测试、构建、发布到 GitHub Pages
+  main.tsx              挂载入口，只引入基础样式
+  app/                  应用外壳（不属于任何一屏）
+    App.tsx             顶部标签、懒加载页面、全局提示
+    IntroScreen.tsx     开场封面
+    InstallPrompt.tsx   按平台安装引导
+    intro.ts            开场只出现一次的记忆（lc_intro_seen_v1）
+    base.css            设计变量 + 布局骨架 + 通用按钮/卡片/列表/表单
+    intro.css / install.css
+  core/                 六屏共用的数据层，界面代码不写在这里
+    types.ts            数据结构的唯一来源，先读这个
+    schema.ts           旧数据校验与迁移，normalizeState 永不抛错
+    storage.ts          localStorage 读写、备份、恢复（隐私模式不崩）
+    store.ts            状态与自动保存（useLifeState）
+    plan.ts             纯函数：某天的计划、完成度、找空档、冲突分析
+    mutations.ts        纯函数：改计划、任务、最低线、记录、饮食、纪念日、习惯
+    time.ts / ids.ts / download.ts / useToday.ts
+    autoDone.ts         到点没勾的块该补成完成（纯函数）
+    useAutoDone.ts      今天页里每分钟 / 回前台时执行补勾
+  ui/                   跨屏复用的小组件
+    DatePicker.tsx      月历弹层（今天页在用）
+    calendar.ts         月历格子计算（纯函数）
+    date-picker.css
+  data/                 内置内容（文案、模板、知识包），只读不改逻辑
+    builtin.ts          工作日 / 休息日计划表、饮食模板、标签、方法库
+    quotes.ts           每日一句
+    planKnowledge.ts    健康作息知识包（离线版）
+  features/              ← 六个界面，各自独立
+    today/    TodayPage / TaskCard / WaterRing / QuoteCard / deck / today.css
+    plan/     PlanPage / AiPlanner / planner / knowledge / plan.css
+    notes/    NotesPage / notes.css
+    diet/     DietPage / diet / diet.css
+    review/   ReviewPage / review / review.css
+    more/     MorePage / anni / quit / exportCsv / more.css
 ```
+
+### 改一个界面，只动一个文件夹
+
+| 想改的东西 | 去哪 |
+| --- | --- |
+| 今天页的卡片、水环、文案卡、翻页 | `src/features/today/` |
+| 计划表、AI 规划师、加任务/改任务 | `src/features/plan/` |
+| 随手记 | `src/features/notes/` |
+| 饮食页与营养估算 | `src/features/diet/` |
+| 周复盘、30 天热力图 | `src/features/review/` |
+| 纪念日、戒习惯、备份与 CSV | `src/features/more/` |
+| 顶部标签、开场、安装提示 | `src/app/` |
+| 按钮/卡片/表单这类通用样式 | `src/app/base.css` |
+| 数据结构或存储 | `src/core/`（改完记得补测试） |
+
+每个页面的样式就放在自己文件夹里，由页面自己 `import './xxx.css'`，构建时按页拆成独立 CSS，改一屏不会碰到别的屏。`core/` 只放跨屏共用的纯逻辑，任何界面都能删掉而不影响其他界面编译。
 
 ## AI 规划师怎么算的
 
@@ -155,7 +158,7 @@ npm run preview
 
 ## 学习建议
 
-按这个顺序读代码：`types.ts` → `builtin.ts` → `plan.ts` → `storage.ts` → `schema.ts` → `App.tsx`。
+按这个顺序读代码：`core/types.ts` → `data/builtin.ts` → `core/plan.ts` → `core/storage.ts` → `core/schema.ts` → `app/App.tsx` → `features/today/`。
 先弄清「数据长什么样」，再看「怎么算」，最后看「怎么显示」。
 
 

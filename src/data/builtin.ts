@@ -1,5 +1,5 @@
 // AUTO-GENERATED from the original lc_life_v1 app.js. Do not hand-edit values.
-import type { ScheduleItem, TaskKind, TaskStatus, DietDay, QuitGroup } from './types';
+import type { ScheduleItem, TaskKind, TaskStatus, DietDay, QuitGroup } from '../core/types';
 
 export const KIND: Record<TaskKind, string> = {
   "core": "必做",

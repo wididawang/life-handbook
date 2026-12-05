@@ -1,0 +1,76 @@
+/* 安装引导弹层。 */
+
+.install-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 18px 18px calc(18px + env(safe-area-inset-bottom));
+  background: rgba(38, 30, 22, 0.42);
+  backdrop-filter: blur(2px);
+}
+
+.install-card {
+  width: 100%;
+  max-width: 420px;
+  padding: 20px 18px 16px;
+  border-radius: 22px;
+  background: var(--paper-soft);
+  box-shadow: 0 18px 40px rgba(38, 30, 22, 0.28);
+  animation: install-rise 0.28s ease;
+}
+
+@keyframes install-rise {
+  from {
+    transform: translateY(18px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+.install-cat {
+  font-size: 30px;
+  line-height: 1;
+  margin-bottom: 6px;
+}
+
+.install-card h2 {
+  margin: 0 0 6px;
+  font-size: 18px;
+}
+
+.install-sub {
+  margin: 0 0 10px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--ink-soft);
+}
+
+.install-steps {
+  margin: 0 0 12px;
+  padding-left: 18px;
+  font-size: 13px;
+  line-height: 1.8;
+  color: var(--ink-soft);
+}
+
+.install-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.install-actions .btn {
+  flex: 1;
+}
+
+.install-actions .btn-primary {
+  background: var(--core);
+  color: #f7fbf8;
+  border-color: var(--core);
+}
