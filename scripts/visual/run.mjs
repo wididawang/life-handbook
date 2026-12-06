@@ -5,7 +5,8 @@
  *
  * 用法：
  *   node scripts/visual/run.mjs            # 比对（CI 用这个）
- *   node scripts/visual/run.mjs --update   # 重新生成基线（只在 Linux/CI 上做）
+ *   node scripts/visual/run.mjs --update   # 只补缺的基线，已有的不碰（只在 Linux/CI 上做）
+ *   node scripts/visual/run.mjs --rebuild  # 连已有的基线一起重写，环境真变了才用
  *   node scripts/visual/run.mjs --shots    # 只截图，不比对（本地看效果用）
  *   node scripts/visual/run.mjs --only=review   # 只跑文件名里带 review 的
  *
@@ -47,6 +48,20 @@ const THEMES = ['light', 'dark'];
  */
 const DATASETS = ['empty', 'full'];
 
+/**
+ * 专项用例：只有 1 张，专门照那些「偶尔才出现、但一出现就难看」的状态。
+ * empty/full 矩阵测不到它们，因为要改的是运行环境本身。
+ */
+const SPECIAL = [
+  // 停在旧版本的人会看到「有新版本」横条，它压在内容上面，得确认不挡字。
+  { name: 'today-320x568-light-update', tab: 'today', w: 320, h: 568, theme: 'light', data: 'full', prep: 'update' },
+  // Safari 无痕 / 关掉 Cookie：localStorage 不可用，引导页每次都出现，只能截视口——
+  // 引导是全屏 fixed 层，整页截图会把它只画在上半屏，下面透出内容，看着像布局塌了。
+  { name: 'today-320x568-light-privacy', tab: 'today', w: 320, h: 568, theme: 'light', data: 'empty', prep: 'nostorage', flat: true },
+  // 系统开了「减少动效」：进场动画被关掉，元素该在的位置不能变。
+  { name: 'today-320x568-light-calm', tab: 'today', w: 320, h: 568, theme: 'light', data: 'full', prep: 'calm' },
+];
+
 /** 小于这个占比当没变：字体抗锯齿总会有几十个像素的抖动。 */
 const NOISE_RATIO = 0.001;
 /**
@@ -59,7 +74,10 @@ const FAIL_RATIO = 0.005;
 const PIXEL_THRESHOLD = 0.12;
 
 const args = new Set(process.argv.slice(2));
+/** 只补缺的基线，已有的一个都不碰。 */
 const UPDATE = args.has('--update');
+/** 连已有的基线一起重写。环境真的变了才该用这个。 */
+const REBUILD = args.has('--rebuild');
 const SHOTS_ONLY = args.has('--shots');
 const ONLY = [...args].find((a) => a.startsWith('--only='))?.slice('--only='.length);
 
@@ -94,6 +112,10 @@ function cases(withFilter = true) {
         }
       }
     }
+  }
+  for (const item of SPECIAL) {
+    if (withFilter && ONLY && !item.name.includes(ONLY)) continue;
+    list.push(item);
   }
   return list;
 }
@@ -184,6 +206,9 @@ function auditPage() {
   // 那会把每个卡片都算成有问题。
   const clipped = [];
   for (const box of document.querySelectorAll('body *')) {
+    // SVG 里的 path/g 边界是几何边界，描边和变换会伸到 viewBox 外面，量它没有意义；
+    // 圆环进度条就属于这种，跟着动画状态还会飘。
+    if (box.ownerSVGElement) continue;
     const style = getComputedStyle(box);
     const clipsX = /hidden|clip/.test(style.overflowX);
     const clipsY = /hidden|clip/.test(style.overflowY);
@@ -208,6 +233,7 @@ function auditPage() {
 
     // 先看元素。纯元素越界多半是「整个块被推出去了」。
     for (const el of box.querySelectorAll('*')) {
+      if (el.ownerSVGElement) continue;
       const rect = el.getBoundingClientRect();
       if (rect.width <= 0 || rect.height <= 0) continue;
       const dir = eaten(rect, el);
@@ -244,14 +270,35 @@ async function shoot(browser, base, item) {
     deviceScaleFactor: 1,
     locale: 'zh-CN',
     timezoneId: 'Asia/Shanghai',
+    reducedMotion: item.prep === 'calm' ? 'reduce' : 'no-preference',
   });
   const page = await context.newPage();
 
   // 离线缓存和「有新版本」横条都会让截图忽有忽无，这里直接断掉，测的是界面本身。
   await page.route('**/sw.js', (route) => route.abort());
+  if (item.prep === 'update') {
+    // 线上入口引用了一个本地没有的资源名，更新检测就会判成「有新版本」。
+    await page.route('**/index.html*', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'text/html; charset=utf-8',
+        body: '<!doctype html><html><head><script src="./assets/index-freshlook.js"></script></head></html>',
+      }),
+    );
+  }
 
   await page.addInitScript(
-    ([theme, seed]) => {
+    ([theme, seed, prep]) => {
+      if (prep === 'nostorage') {
+        // 模拟隐私模式：读 localStorage 直接抛 SecurityError。
+        Object.defineProperty(window, 'localStorage', {
+          configurable: true,
+          get() {
+            throw new DOMException('denied', 'SecurityError');
+          },
+        });
+        return;
+      }
       try {
         localStorage.setItem('lc_intro_seen_v1', 'v1');
         localStorage.setItem('lc_install_asked_v1', '9999999999999');
@@ -261,7 +308,7 @@ async function shoot(browser, base, item) {
         // 存不下也不影响这次截图，主题还有 index.html 的兜底。
       }
     },
-    [item.theme, item.data === 'full' ? SEED : null],
+    [item.theme, item.data === 'full' ? SEED : null, item.prep ?? null],
   );
 
   await page.clock.setFixedTime(new Date(FIXED_TIME));
@@ -277,7 +324,8 @@ async function shoot(browser, base, item) {
 
   await fs.mkdir(CUR_DIR, { recursive: true });
   const file = path.join(CUR_DIR, `${item.name}.png`);
-  await page.screenshot({ path: file, fullPage: true, animations: 'disabled' });
+  // 全屏浮层（引导页、新版本横条那种）只截视口，整页截图会把 fixed 层画在上半屏。
+  await page.screenshot({ path: file, fullPage: !item.flat, animations: 'disabled' });
 
   await context.close();
   return { file, audit };
@@ -373,7 +421,7 @@ async function main() {
 
   // 第一次接入时仓库里还一张基线都没有：这次的结果就当成基线，别让 main 直接变红。
   const known = (await fs.readdir(BASE_DIR).catch(() => [])).filter((file) => file.endsWith('.png'));
-  const bootstrap = !UPDATE && !SHOTS_ONLY && known.length === 0;
+  const bootstrap = !UPDATE && !REBUILD && !SHOTS_ONLY && known.length === 0;
   if (bootstrap) console.warn('基线还是空的，先把这次的结果写成基线');
 
   const { server, port } = await serve();
@@ -387,6 +435,7 @@ async function main() {
   const failures = [];
   const warnings = [];
   const rows = [];
+  let wrote = 0;
 
   try {
     for (const item of items) {
@@ -406,9 +455,17 @@ async function main() {
       if (layout.length) failures.push({ name: item.name, why: layout.join('；') });
 
       let verdict = '—';
-      if (UPDATE || bootstrap) {
+      const hasBaseline = await fs
+        .stat(path.join(BASE_DIR, `${item.name}.png`))
+        .then(() => true)
+        .catch(() => false);
+
+      // --update 只补缺的那几张；已经有基线还想改，必须显式 --rebuild。
+      // 这样换了 Chromium 版本导致整屏微移时，不会有人顺手 --update 把基准悄悄改掉。
+      if (REBUILD || bootstrap || (UPDATE && !hasBaseline)) {
         await saveBaseline(item);
-        verdict = '已写入基线';
+        wrote += 1;
+        verdict = REBUILD || bootstrap ? '已写入基线' : '已补基线';
       } else if (!SHOTS_ONLY) {
         const result = await compare(item);
         if (result.status === 'missing') {
@@ -418,7 +475,10 @@ async function main() {
           failures.push({ name: item.name, why: verdict });
         } else if (result.status === 'diff') {
           verdict = `像素差 ${pct(result.ratio)}（${result.pixels} 点）`;
-          failures.push({ name: item.name, why: verdict });
+          failures.push({
+            name: item.name,
+            why: UPDATE ? `${verdict}；确认这是有意改的再跑 --rebuild` : verdict,
+          });
         } else if (result.status === 'warn') {
           // 轻微变化只记下来，不判红：多半是渲染环境挪了一两像素。
           verdict = `轻微差异 ${pct(result.ratio)}（${result.pixels} 点）`;
@@ -431,8 +491,8 @@ async function main() {
       console.log(`${item.name.padEnd(26)} ${verdict}${layout.length ? ' · ' + layout.join('；') : ''}`);
     }
 
-    // 删基线永远按完整用例来算：`--only=review --update` 只该动 review 那几张。
-    if (UPDATE || bootstrap) await pruneBaseline(cases(false));
+    // 删旧基线只在全量重建时做；补缺的时候不碰已有文件。
+    if (REBUILD || bootstrap) await pruneBaseline(cases(false));
   } finally {
     await browser.close();
     await new Promise((resolve) => server.close(resolve));
@@ -441,6 +501,7 @@ async function main() {
   const missing = rows.filter((row) => row.verdict === '缺基线').length;
   console.log('');
   console.log(`${rows.length} 个用例，${failures.length} 处待处理，${warnings.length} 处轻微`);
+  if (wrote) console.log(`这次写下 ${wrote} 张基线`);
   if (missing) {
     console.log(`有 ${missing} 张基线还没有：用 --update 生成一次，再一起提交。`);
   }
@@ -448,9 +509,9 @@ async function main() {
     console.log('轻微差异（不判红，先看看是不是渲染环境变了）：');
     for (const warning of warnings) console.log(`  ${warning.name}: ${warning.why}`);
   }
-  if (UPDATE || bootstrap) {
-    console.log(`基线已写入 visual/baseline（${rows.length} 张）`);
-  } else if (!SHOTS_ONLY) {
+  if (SHOTS_ONLY) {
+    console.log('只截图，没比对（--shots）');
+  } else if (!wrote) {
     console.log('当前图在 visual/current，差异图在 visual/diff');
   }
 
@@ -471,7 +532,10 @@ async function main() {
 
   // workflow 靠这个决定要不要把新基线提交回来。
   if (process.env.GITHUB_OUTPUT) {
-    await fs.appendFile(process.env.GITHUB_OUTPUT, `bootstrapped=${bootstrap || UPDATE ? 1 : 0}\n`);
+    await fs.appendFile(
+      process.env.GITHUB_OUTPUT,
+      `bootstrapped=${bootstrap ? 1 : 0}\nwrote=${wrote > 0 ? 1 : 0}\n`,
+    );
   }
 
   // 缺基线算「提醒」不算失败：第一次接入时不该把 main 打红。

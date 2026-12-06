@@ -11,7 +11,8 @@
     "test": "vitest run",
     "visual": "npm run build && node scripts/visual/run.mjs",
     "visual:shots": "npm run build && node scripts/visual/run.mjs --shots",
-    "visual:update": "npm run build && node scripts/visual/run.mjs --update"
+    "visual:update": "npm run build && node scripts/visual/run.mjs --update",
+    "visual:rebuild": "npm run build && node scripts/visual/run.mjs --rebuild"
   },
   "dependencies": {
     "preact": "^11.2.0"
