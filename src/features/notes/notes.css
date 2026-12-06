@@ -12,6 +12,12 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* 快写满时把计数换成醒目的赭色，不用等到输不进去才发现。 */
+.note-count-near {
+  color: #a2601b;
+  font-weight: 600;
+}
+
 .note-group {
   margin-top: 18px;
 }

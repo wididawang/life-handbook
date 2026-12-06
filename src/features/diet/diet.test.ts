@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { emptyState } from '../../core/schema';
-import { analyzeDiet, applyDietTips, dietOf, parseMeal } from './diet';
+import { analyzeDiet, applyDietTips, dietOf, isDietBalanced, parseMeal } from './diet';
 
 describe('parseMeal', () => {
   it('estimates protein, dairy and fruit from a breakfast', () => {
@@ -64,6 +64,22 @@ describe('applyDietTips', () => {
 
     const twice = applyDietTips(once.diet, tips);
     expect(twice.added).toBe(0);
+  });
+});
+
+describe('isDietBalanced', () => {
+  const balanced = { p: 110, veg: 400, st: 300, f: 1, da: 1, so: 1, nu: 1 };
+
+  it('accepts a day with macros and all four side groups', () => {
+    expect(isDietBalanced(balanced)).toBe(true);
+  });
+
+  it('does not call a day balanced when nuts are missing', () => {
+    expect(isDietBalanced({ ...balanced, nu: 0 })).toBe(false);
+  });
+
+  it('does not call a day balanced when protein is over the ceiling', () => {
+    expect(isDietBalanced({ ...balanced, p: 160 })).toBe(false);
   });
 });
 

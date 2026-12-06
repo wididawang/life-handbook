@@ -3,13 +3,7 @@
 
 import type { LifeState } from '../../core/types';
 import { calc, isLive, planFor, recordOf } from '../../core/plan';
-import { addDays, keyOf, startOfWeek } from '../../core/time';
-
-const startOfDay = (d: Date): Date => {
-  const next = new Date(d.getTime());
-  next.setHours(0, 0, 0, 0);
-  return next;
-};
+import { addDays, keyOf, pct, startOfDay, startOfWeek } from '../../core/time';
 
 export interface ReviewDay {
   key: string;
@@ -55,10 +49,8 @@ export function buildWeeklyReview(
     const key = keyOf(date);
     const future = date.getTime() > today.getTime();
     const progress = calc(state, key, date);
-    const pct = progress.mustTotal
-      ? Math.round((progress.mustDone / progress.mustTotal) * 100)
-      : 0;
-    days.push({ key, date, pct, future });
+    const pctValue = pct(progress.mustDone, progress.mustTotal);
+    days.push({ key, date, pct: pctValue, future });
 
     if (future) continue;
     totalMust += progress.mustTotal;

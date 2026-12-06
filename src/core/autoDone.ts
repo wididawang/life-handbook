@@ -2,13 +2,13 @@
 // 只补「今天」：昨天及更早的空白保持原样，否则一打开应用过去的记录就全变成 100%，复盘没法看。
 
 import { isLive, planFor, statusOf } from './plan';
-import { keyOf, toMin } from './time';
+import { keyOf, nowMinutes, toMin } from './time';
 import type { LifeState } from './types';
 
 /** 今天已过结束时间、还没勾、且今天有效的块 id。 */
 export function dueForAutoDone(state: LifeState, now: Date): string[] {
   const key = keyOf(now);
-  const minutes = now.getHours() * 60 + now.getMinutes();
+  const minutes = nowMinutes(now);
   const due: string[] = [];
 
   for (const item of planFor(state, now)) {

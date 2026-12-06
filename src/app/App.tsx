@@ -4,6 +4,7 @@ import InstallPrompt from './InstallPrompt';
 import IntroScreen from './IntroScreen';
 import { markIntroSeen, readIntroSeen, shouldShowIntro } from './intro';
 import { useLifeState } from '../core/store';
+import { useAutoDone } from '../core/useAutoDone';
 
 const TodayPage = lazy(() => import('../features/today/TodayPage'));
 const PlanPage = lazy(() => import('../features/plan/PlanPage'));
@@ -23,9 +24,18 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'more', label: '更多' },
 ];
 
+/** 开发时可以用 `?tab=plan` 直接落到某一页，方便逐页核对样式；正式构建一律从「今天」进。 */
+function initialTab(): Tab {
+  if (!import.meta.env.DEV) return 'today';
+  const wanted = new URLSearchParams(window.location.search).get('tab');
+  return TABS.some((item) => item.id === wanted) ? (wanted as Tab) : 'today';
+}
+
 export default function App() {
   const store = useLifeState();
-  const [tab, setTab] = useState<Tab>('today');
+  // 自动补勾挂在应用层：不只「今天」页开着时才跑，在计划/饮食页停着也能到点记上。
+  useAutoDone(store);
+  const [tab, setTab] = useState<Tab>(initialTab);
   const [introOpen, setIntroOpen] = useState(() => shouldShowIntro(readIntroSeen()));
   const { warnings, saveFailed, loaded, state } = store;
   // 只在「本来就没数据、也还没开始记」时提示，打上第一张卡就收起来。
@@ -35,6 +45,14 @@ export default function App() {
     // 静态开机封面只负责撑住第一帧，React 一挂载就撤，和开场弹层无关。
     document.getElementById('boot')?.remove();
   }, []);
+
+  // 换页时回到页首：在「计划」翻到底再点「今天」，不该还停在半截。
+  // 点当前这一页不动，免得手滑把正在看的位置弄丢。
+  const goTab = (next: Tab): void => {
+    if (next === tab) return;
+    setTab(next);
+    window.scrollTo({ top: 0 });
+  };
 
   const closeIntro = () => {
     setIntroOpen(false);
@@ -56,7 +74,7 @@ export default function App() {
               type="button"
               className={`tab${tab === item.id ? ' on' : ''}`}
               aria-current={tab === item.id ? 'page' : undefined}
-              onClick={() => setTab(item.id)}
+              onClick={() => goTab(item.id)}
             >
               {item.label}
             </button>

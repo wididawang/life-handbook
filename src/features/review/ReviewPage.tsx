@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react';
 import type { LifeStore } from '../../core/store';
-import { addDays, parseKey, startOfWeek } from '../../core/time';
+import { addDays, pct, parseKey, startOfWeek } from '../../core/time';
 import { useTodayKey } from '../../core/useToday';
 import { buildLast30, buildWeeklyReview } from './review';
 import './review.css';
 
-const WEEKDAY_SHORT = ['一', '二', '三', '四', '五', '六', '日'];
+const WEEK_LABELS = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
 
 const fmt = (d: Date): string => `${d.getMonth() + 1}月${d.getDate()}日`;
 
@@ -22,7 +22,7 @@ export default function ReviewPage({ store }: { store: LifeStore }) {
 
   const weekStart = startOfWeek(reference);
   const weekEnd = addDays(weekStart, 6);
-  const { totalMust, doneMust, ratio, modules, days } = review;
+  const { totalMust, doneMust, modules, days } = review;
   const best = modules[0];
   const worst = modules[modules.length - 1];
 
@@ -32,7 +32,7 @@ export default function ReviewPage({ store }: { store: LifeStore }) {
   } else if (doneMust === 0) {
     summary = `这一周核心 0 / ${totalMust}，还没开张；今天挑最小的那一块先做掉。`;
   } else {
-    summary = `这一周核心守住了 ${doneMust} / ${totalMust}，完成度 ${Math.round(ratio * 100)}%。`;
+    summary = `这一周核心守住了 ${doneMust} / ${totalMust}，完成度 ${pct(doneMust, totalMust)}%。`;
     // 模块全是 0，或者几个模块并列，比「最稳 / 最掉」没有意义，就不说话了。
     if (modules.length > 1 && best.p > 0 && best.p > worst.p) {
       summary += `最稳「${best.m}」，最容易掉「${worst.m}」。`;
@@ -77,7 +77,7 @@ export default function ReviewPage({ store }: { store: LifeStore }) {
               key={day.key}
               className={`week-col${day.key === todayKeyValue ? ' is-today' : ''}`}
             >
-              <span className="week-label">{WEEKDAY_SHORT[index]}</span>
+              <span className="week-label">{WEEK_LABELS[index]}</span>
               <div className="week-track">
                 <div
                   className={`week-fill${day.future ? ' week-future' : ''}`}
@@ -101,27 +101,29 @@ export default function ReviewPage({ store }: { store: LifeStore }) {
         </div>
       </div>
 
-      {modules.length === 0 && <p className="empty">这一周还没记录，今天记一天就有数据了。</p>}
-
-      <div className="module-list">
-        {modules.map((mod) => {
-          const pct = Math.round(mod.p * 100);
-          const tone = mod.p >= 0.75 ? 'good' : mod.p <= 0.34 ? 'bad' : 'mid';
-          return (
-            <div key={mod.m} className="module-row">
-              <div className="module-head">
-                <b>{mod.m}</b>
-                <span>
-                  {mod.o} / {mod.t}
-                </span>
+      {modules.length === 0 ? (
+        <p className="empty">这一周还没记录，今天记一天就有数据了。</p>
+      ) : (
+        <div className="card module-list">
+          {modules.map((mod) => {
+            const pctValue = pct(mod.o, mod.t);
+            const tone = mod.p >= 0.75 ? 'good' : mod.p <= 0.34 ? 'bad' : 'mid';
+            return (
+              <div key={mod.m} className="module-row">
+                <div className="module-head">
+                  <b>{mod.m}</b>
+                  <span>
+                    {mod.o} / {mod.t}
+                  </span>
+                </div>
+                <div className="progress">
+                  <div className={`progress-fill progress-${tone}`} style={{ width: `${pctValue}%` }} />
+                </div>
               </div>
-              <div className="progress">
-                <div className={`progress-fill progress-${tone}`} style={{ width: `${pct}%` }} />
-              </div>
-            </div>
-          );
-        })}
-      </div>
+            );
+          })}
+        </div>
+      )}
 
       <div className="section-head section-gap">
         <div>
@@ -131,13 +133,18 @@ export default function ReviewPage({ store }: { store: LifeStore }) {
       </div>
 
       <div className="heatmap">
-        {heat.map((day) => (
-          <span
-            key={day.key}
-            className={`heat heat-${day.level}`}
-            title={`${day.key}${day.has ? ` · ${Math.round(day.ratio * 100)}%` : ' · 未记录'}`}
-          />
-        ))}
+        {heat.map((day) => {
+          const label = `${day.key}${day.has ? ` · ${Math.round(day.ratio * 100)}%` : ' · 未记录'}`;
+          return (
+            <span
+              key={day.key}
+              className={`heat heat-${day.level}`}
+              role="img"
+              aria-label={label}
+              title={label}
+            />
+          );
+        })}
       </div>
 
       <footer className="foot">

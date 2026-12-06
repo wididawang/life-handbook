@@ -2,7 +2,7 @@
 // date edge cases can be tested directly.
 
 import type { Anniversary } from '../../core/types';
-import { parseKey } from '../../core/time';
+import { parseKey, startOfDay } from '../../core/time';
 
 const DAY_MS = 86_400_000;
 
@@ -15,12 +15,6 @@ export interface AnniInfo {
   days: number;
 }
 
-const midnight = (d: Date): Date => {
-  const copy = new Date(d.getTime());
-  copy.setHours(0, 0, 0, 0);
-  return copy;
-};
-
 /** 每年同一天；2 月 29 日遇到平年就落到 2 月 28 日，别滑到 3 月 1 日。 */
 const annualDate = (year: number, base: Date): Date => {
   const date = new Date(year, base.getMonth(), base.getDate());
@@ -32,7 +26,7 @@ const annualDate = (year: number, base: Date): Date => {
 
 export function anniInfo(a: Anniversary, now: Date = new Date()): AnniInfo {
   const base = parseKey(a.date);
-  const today = midnight(now);
+  const today = startOfDay(now);
 
   if (Number.isNaN(base.getTime())) {
     return { value: '日期有误', note: '改一下日期', days: 0 };

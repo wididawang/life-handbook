@@ -135,6 +135,16 @@ describe('normalizeState hardening', () => {
     expect(Object.keys(state.diet)).toEqual(['5']);
     expect(state.notes['2026-12-04'][0].hm).toBe('09:05');
   });
+
+  it('cleans empty day records without calling them broken', () => {
+    const { state, warnings } = normalizeState({
+      days: { '2026-12-04': {}, '2026-12-05': 'nope' },
+    });
+    expect(state.days).toEqual({});
+    // 空 `{}` 只是删任务留下的壳，不该弹「数据格式不对」；真的坏数据才提醒。
+    expect(warnings.some((w) => w.includes('打卡记录'))).toBe(true);
+    expect(normalizeState({ days: { '2026-12-04': {} } }).warnings).toHaveLength(0);
+  });
 });
 
 describe('importBackup', () => {

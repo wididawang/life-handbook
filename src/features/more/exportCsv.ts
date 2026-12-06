@@ -4,7 +4,7 @@
 import { KIND, ST } from '../../data/builtin';
 import type { LifeState } from '../../core/types';
 import { calc, isLive, planFor, recordOf } from '../../core/plan';
-import { pad2, todayKey, WEEKDAY_LABELS } from '../../core/time';
+import { isRestDay, pad2, pct, todayKey, WEEKDAY_LABELS } from '../../core/time';
 
 type Cell = string | number;
 
@@ -63,10 +63,10 @@ export function buildMonthSummaryCsv(state: LifeState, date: Date): MonthExport 
     rows.push([
       key,
       WEEKDAY_LABELS[day.getDay()],
-      day.getDay() === 0 || day.getDay() === 6 ? '休息日' : '工作日',
+      isRestDay(day) ? '休息日' : '工作日',
       progress.mustDone,
       progress.mustTotal,
-      future ? '—' : `${progress.mustTotal ? Math.round((progress.mustDone / progress.mustTotal) * 100) : 0}%`,
+      future ? '—' : `${pct(progress.mustDone, progress.mustTotal)}%`,
       progress.flexDone,
       progress.flexTotal,
       record.freeze === 1 ? '是' : '',

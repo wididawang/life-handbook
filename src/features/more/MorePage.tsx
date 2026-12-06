@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { downloadText } from '../../core/download';
 import { newId } from '../../core/ids';
 import {
@@ -15,6 +15,7 @@ import { exportBackup, importBackup, MAX_IMPORT_BYTES } from '../../core/storage
 import { pad2, parseKey, todayKey } from '../../core/time';
 import type { Anniversary, LifeState, QuitGroup } from '../../core/types';
 import { useTodayKey } from '../../core/useToday';
+import { useFlash } from '../../ui/useFlash';
 import { QG } from '../../data/builtin';
 import { anniInfo } from './anni';
 import { buildMonthDetailCsv, buildMonthSummaryCsv } from './exportCsv';
@@ -34,20 +35,11 @@ export default function MorePage({ store }: { store: LifeStore }) {
   const [repeat, setRepeat] = useState(true);
   const [quitName, setQuitName] = useState('');
   const [month, setMonth] = useState(thisMonth);
-  const [message, setMessage] = useState('');
+  const { message, say } = useFlash();
   const fileRef = useRef<HTMLInputElement>(null);
-  const toastTimer = useRef<number | undefined>(undefined);
   /** 导入前的数据快照：万一选错文件，还能一键退回去。 */
   const undoRef = useRef<LifeState | null>(null);
   const [canUndo, setCanUndo] = useState(false);
-
-  useEffect(() => () => window.clearTimeout(toastTimer.current), []);
-
-  const say = (text: string): void => {
-    setMessage(text);
-    window.clearTimeout(toastTimer.current);
-    toastTimer.current = window.setTimeout(() => setMessage(''), 4000);
-  };
 
   const addAnni = (): void => {
     const name = title.trim();
@@ -169,7 +161,10 @@ export default function MorePage({ store }: { store: LifeStore }) {
                 <button
                   type="button"
                   className="btn btn-ghost"
-                  onClick={() => update((s) => removeAnniversary(s, a.id))}
+                  onClick={() => {
+                    if (!window.confirm(`删掉「${a.title}」？`)) return;
+                    update((s) => removeAnniversary(s, a.id));
+                  }}
                 >
                   删
                 </button>

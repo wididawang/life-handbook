@@ -3,10 +3,9 @@ import { downloadText } from '../../core/download';
 import { calc, isLive, isMust, minOf, planFor, statusOf } from '../../core/plan';
 import { exportBackup } from '../../core/storage';
 import type { LifeStore } from '../../core/store';
-import { WEEKDAY_LABELS, addDays, keyOf, parseKey } from '../../core/time';
+import { WEEKDAY_LABELS, addDays, keyOf, pct, parseKey } from '../../core/time';
 import type { PlanItem, TaskStatus } from '../../core/types';
 import { useTodayKey } from '../../core/useToday';
-import { useAutoDone } from '../../core/useAutoDone';
 import DatePicker from '../../ui/DatePicker';
 import { resolveIndex } from './deck';
 import QuoteCard from './QuoteCard';
@@ -24,8 +23,6 @@ interface LeavingCard {
 export default function TodayPage({ store }: { store: LifeStore }) {
   const { state, setStatus } = store;
   const today = useTodayKey();
-  // 今天到点还没勾的块，自动补成完成（只在这页挂着的时候跑）。
-  useAutoDone(store);
   const [dateKey, setDateKey] = useState(today);
   const [peek, setPeek] = useState<number | null>(null);
   const [leaving, setLeaving] = useState<LeavingCard | null>(null);
@@ -57,9 +54,8 @@ export default function TodayPage({ store }: { store: LifeStore }) {
   const index = resolveIndex(statuses, peek);
   const item = index >= 0 ? items[index] : undefined;
   const allDone = items.length > 0 && statuses.every((status) => status !== undefined);
-  const mustPct = progress.mustTotal
-    ? Math.round((progress.mustDone / progress.mustTotal) * 100)
-    : 0;
+  const mustPct = pct(progress.mustDone, progress.mustTotal);
+  const flexPct = pct(progress.flexDone, progress.flexTotal);
 
   useEffect(() => () => window.clearTimeout(timer.current), []);
 
@@ -159,13 +155,7 @@ export default function TodayPage({ store }: { store: LifeStore }) {
               <div className="progress">
                 <div
                   className="progress-fill progress-flex"
-                  style={{
-                    width: `${
-                      progress.flexTotal
-                        ? Math.round((progress.flexDone / progress.flexTotal) * 100)
-                        : 0
-                    }%`,
-                  }}
+                  style={{ width: `${flexPct}%` }}
                 />
               </div>
             </div>

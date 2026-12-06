@@ -26,7 +26,7 @@
 
 .week-col {
   display: grid;
-  grid-template-columns: 26px minmax(0, 1fr) 42px;
+  grid-template-columns: 34px minmax(0, 1fr) 44px;
   align-items: center;
   gap: 10px;
   padding: 5px 7px;
@@ -87,7 +87,7 @@
 
 .week-label {
   font-size: 10.5px;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.02em;
   line-height: 1;
   color: var(--ink-faint);
 }
@@ -98,19 +98,21 @@
   font-weight: 600;
 }
 
+/* 各模块合成一张卡：十几个模块不再各自一个框，扫起来更整体。
+   卡片底色/边框直接复用 `.card`，这里只把行距收紧凑一些。 */
 .module-list {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  margin-top: 14px;
+  padding: 4px 15px;
 }
 
 .module-row {
-  padding: 11px 13px;
-  border-radius: 12px;
-  background: linear-gradient(180deg, #fdfbf5, #fbf6ec);
-  border: 1px solid #ece0cc;
-  box-shadow: var(--shadow-xs);
+  padding: 11px 0;
+  border-top: 1px solid var(--line-soft);
+}
+
+.module-row:first-child {
+  border-top: 0;
 }
 
 .module-head {
@@ -191,8 +193,13 @@
     grid-template-columns: repeat(10, 1fr);
   }
 
+  /* 手机上一周从 7 行缩成 7 行细条本来就够看，别再把它拉成柱状。 */
   .week-track {
-    height: 78px;
+    height: 9px;
+  }
+
+  .module-list {
+    padding: 2px 13px;
   }
 }
 

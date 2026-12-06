@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { markStatus } from './mutations';
 import { normalizeState } from './schema';
 import { loadState, saveState } from './storage';
 import { STORAGE_KEYS, type DateKey, type LifeState, type TaskStatus } from './types';
@@ -39,7 +40,11 @@ export function useLifeState(): LifeStore {
     pending.current = null;
     if (!next) return;
     writing.current = true;
-    setSaveFailed(!saveState(next));
+    const ok = saveState(next);
+    // 写失败（配额满、隐私模式）时把这份留回去：下一次改动或关页还会再试一次，
+    // 不至于「这一笔已经丢了但界面只闪一下提示」。
+    if (!ok) pending.current = next;
+    setSaveFailed(!ok);
     writing.current = false;
   }, []);
 
@@ -99,14 +104,7 @@ export function useLifeState(): LifeStore {
 
   const setStatus = useCallback((dayKey: DateKey, itemId: string, status: TaskStatus) => {
     skipNextSave.current = false;
-    setState((prev) => {
-      const day = prev.days[dayKey] ?? {};
-      if (day.st?.[itemId] === status) return prev;
-
-      const st = { ...(day.st ?? {}), [itemId]: status };
-      const nextDay = { ...day, st };
-      return { ...prev, days: { ...prev.days, [dayKey]: nextDay } };
-    });
+    setState((prev) => markStatus(prev, dayKey, itemId, status));
   }, []);
 
   const update = useCallback((producer: (state: LifeState) => LifeState) => {

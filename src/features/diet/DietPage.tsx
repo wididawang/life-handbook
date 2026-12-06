@@ -1,18 +1,26 @@
 import { useMemo, useState } from 'react';
 import { resetDiet, setDiet } from '../../core/mutations';
 import type { LifeStore } from '../../core/store';
-import { WEEKDAY_LABELS, parseKey } from '../../core/time';
+import { WEEK_ORDER, WEEKDAY_LABELS, parseKey } from '../../core/time';
 import type { DietDay, Weekday } from '../../core/types';
 import { useTodayKey } from '../../core/useToday';
-import { analyzeDiet, applyDietTips, dietOf, isDietBalanced, MEAL_LABELS, mealsOf } from './diet';
+import { useFlash } from '../../ui/useFlash';
+import {
+  DIET_LIMITS,
+  analyzeDiet,
+  applyDietTips,
+  dietOf,
+  isDietBalanced,
+  MEAL_LABELS,
+  mealsOf,
+} from './diet';
 import type { Nutrition } from './diet';
 import './diet.css';
 
-const DAYS = [1, 2, 3, 4, 5, 6, 0] as const;
-
-const proteinLabel = (p: number): string => (p < 95 ? '偏少' : p > 135 ? '偏多' : '够');
-const vegLabel = (v: number): string => (v >= 350 ? '够' : '偏少');
-const stapleLabel = (st: number): string => (st >= 250 ? '够' : '偏少');
+const proteinLabel = (p: number): string =>
+  p < DIET_LIMITS.proteinLow ? '偏少' : p > DIET_LIMITS.proteinHigh ? '偏多' : '够';
+const vegLabel = (v: number): string => (v >= DIET_LIMITS.veg ? '够' : '偏少');
+const stapleLabel = (st: number): string => (st >= DIET_LIMITS.staple ? '够' : '偏少');
 
 function DietEditForm({
   diet,
@@ -40,7 +48,12 @@ function DietEditForm({
       {MEAL_LABELS.map((label, index) => (
         <label key={label} className="field field-wide">
           <span>{label}</span>
-          <textarea rows={2} value={meals[index]} onChange={(e) => setAt(index, e.target.value)} />
+          <textarea
+            rows={2}
+            maxLength={80}
+            value={meals[index]}
+            onChange={(e) => setAt(index, e.target.value)}
+          />
         </label>
       ))}
       <div className="form-actions">
@@ -69,16 +82,22 @@ export default function DietPage({ store }: { store: LifeStore }) {
   const [picked, setPicked] = useState<Weekday | null>(null);
   const weekday = picked ?? todayWeekday;
   const [editing, setEditing] = useState(false);
-  const [notice, setNotice] = useState('');
+  const { message: notice, say: setNotice } = useFlash();
   const isToday = weekday === todayWeekday;
 
   const diet = dietOf(state, weekday);
+  const meals = mealsOf(diet);
   const { total, tips } = useMemo(() => analyzeDiet(diet), [diet]);
 
+  // 和 proteinLabel 用同一组阈值，改上限时这里不用再改一遍。
   const stats = [
-    { label: '蛋白', value: proteinLabel(total.p), bad: total.p < 95 || total.p > 135 },
-    { label: '蔬菜', value: vegLabel(total.veg), bad: total.veg < 350 },
-    { label: '主食', value: stapleLabel(total.st), bad: total.st < 250 },
+    {
+      label: '蛋白',
+      value: proteinLabel(total.p),
+      bad: total.p < DIET_LIMITS.proteinLow || total.p > DIET_LIMITS.proteinHigh,
+    },
+    { label: '蔬菜', value: vegLabel(total.veg), bad: total.veg < DIET_LIMITS.veg },
+    { label: '主食', value: stapleLabel(total.st), bad: total.st < DIET_LIMITS.staple },
     { label: '奶', value: total.da ? '✓' : '—', bad: !total.da },
     { label: '豆', value: total.so ? '✓' : '—', bad: !total.so },
     { label: '水果', value: total.f ? '✓' : '—', bad: !total.f },
@@ -108,11 +127,12 @@ export default function DietPage({ store }: { store: LifeStore }) {
 
       <section className="hero diet-hero">
         <div className="day-chips weekday-chips">
-          {DAYS.map((d) => (
+          {WEEK_ORDER.map((d) => (
             <button
               key={d}
               type="button"
               className={`chip${weekday === d ? ' on' : ''}`}
+              aria-pressed={weekday === d}
               onClick={() => {
                 setPicked(d);
                 setEditing(false);
@@ -169,7 +189,7 @@ export default function DietPage({ store }: { store: LifeStore }) {
             <li key={label} className="item">
               <div className="item-time meal-label">{label}</div>
               <div className="item-body">
-                <div className="meal-text">{mealsOf(diet)[index] || '还没写'}</div>
+                <div className="meal-text">{meals[index] || '还没写'}</div>
               </div>
             </li>
           ))}
@@ -184,7 +204,7 @@ export default function DietPage({ store }: { store: LifeStore }) {
       </div>
 
       <ul className="list">
-        {DAYS.map((d) => {
+        {WEEK_ORDER.map((d) => {
           const dayTotal: Nutrition = analyzeDiet(dietOf(state, d)).total;
           const ok = isDietBalanced(dayTotal);
           return (
@@ -215,7 +235,7 @@ export default function DietPage({ store }: { store: LifeStore }) {
                   {stapleLabel(dayTotal.st)}
                 </div>
               </div>
-              <span className={`tag ${ok ? 'tag-ok' : 'tag-bad'}`}>{ok ? '达标' : '偏少'}</span>
+              <span className={`tag ${ok ? 'tag-ok' : 'tag-bad'}`}>{ok ? '达标' : '未达标'}</span>
             </li>
           );
         })}

@@ -12,12 +12,22 @@ import type {
   TaskStatus,
   Weekday,
 } from './types';
-import { isRestDay, toMin, weekdayOf } from './time';
+import { hm, isRestDay, toMin, weekdayOf } from './time';
 
 export const baseTable = (table: PlanTable): ScheduleItem[] =>
   table === 'rest' ? RS : WK;
 
 export const tableFor = (d: Date): PlanTable => (isRestDay(d) ? 'rest' : 'wk');
+
+/**
+ * 结束不晚于开始时，补成「开始后 30 分钟」；开始太晚就贴着 23:59，
+ * 免得补出 `24:20` 这种转天的时间。返回新结束时间与是否补过。
+ */
+export function fixEnd(s: string, e: string): { e: string; fixed: boolean } {
+  const start = toMin(s);
+  if (toMin(e) > start) return { e, fixed: false };
+  return { e: hm(Math.min(start + 30, 1439)), fixed: true };
+}
 
 export const isLive = (item: { only?: Weekday[] }, d: Date): boolean =>
   !item.only || item.only.includes(weekdayOf(d));
@@ -27,6 +37,14 @@ export const isMust = (item: { k?: TaskKind }): boolean =>
 
 const byStart = (a: { s: string }, b: { s: string }): number =>
   toMin(a.s) - toMin(b.s);
+
+/** [start, start+duration) 是否压到这一块上；跨零点的块按「接着排到次日」算。 */
+const overlaps = (item: { s: string; e: string }, start: number, duration: number): boolean => {
+  let a = toMin(item.s);
+  let b = toMin(item.e);
+  if (b < a) b += 1440;
+  return start < b && a < start + duration;
+};
 
 /** Apply a user's per-item edits on top of one built-in table. */
 export function build(state: LifeState, table: PlanTable): PlanItem[] {
@@ -65,8 +83,8 @@ export function planFor(state: LifeState, d: Date): PlanItem[] {
       e: task.e,
       t: task.t,
       k: task.k ?? 'flex',
-      m: task.m ?? '自定义',
-      min: task.min ?? '—',
+      m: task.m || '自定义',
+      min: task.min || '—',
       cu: 1,
     });
   }
@@ -102,13 +120,7 @@ export function findFree(
   const list = planFor(state, d).filter((item) => isLive(item, d) && item.id !== ignoreId);
   // 结束时间必须落在当天之内：1440 会被格式化成 00:00，看起来像跨了一天。
   for (let start = Math.max(0, from); start + duration < 1440; start += 5) {
-    const overlaps = list.some((item) => {
-      let a = toMin(item.s);
-      let b = toMin(item.e);
-      if (b < a) b += 1440;
-      return start < b && a < start + duration;
-    });
-    if (!overlaps) return start;
+    if (!list.some((item) => overlaps(item, start, duration))) return start;
   }
   return null;
 }
@@ -140,12 +152,7 @@ export function analyzeTask(
   }
   if (duration < 10) tips.push(`只有 ${duration} 分钟，太碎`);
 
-  const hit = list.filter((item) => {
-    let a = toMin(item.s);
-    let b = toMin(item.e);
-    if (b < a) b += 1440;
-    return start < b && a < start + duration;
-  });
+  const hit = list.filter((item) => overlaps(item, start, duration));
   if (hit.length) tips.push(`跟「${hit[0].t}」撞了`);
 
   const same = list.filter((item) => String(item.m) === String(module)).length;

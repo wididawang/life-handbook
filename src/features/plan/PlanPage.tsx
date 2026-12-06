@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { newId } from '../../core/ids';
 import {
   addTask,
@@ -10,18 +10,17 @@ import {
   updatePlanEdit,
   updateTask,
 } from '../../core/mutations';
-import { analyzeTask, baseTable, build, findFree, isMust, minOf } from '../../core/plan';
+import { analyzeTask, baseTable, build, findFree, fixEnd, isMust, minOf } from '../../core/plan';
 import type { LifeStore } from '../../core/store';
-import { WEEKDAY_LABELS, hm, nowMinutes, parseKey, toMin } from '../../core/time';
+import { WEEK_ORDER, WEEKDAY_LABELS, hm, nowMinutes, parseKey, toMin } from '../../core/time';
 import type { PlanEdit, PlanItem, PlanTable, Task, TaskKind, Weekday } from '../../core/types';
 import { useTodayKey } from '../../core/useToday';
+import { useFlash } from '../../ui/useFlash';
 import { KIND } from '../../data/builtin';
 import AiPlanner from './AiPlanner';
 import './plan.css';
 
 const KIND_KEYS = Object.keys(KIND) as TaskKind[];
-const SHORT_DAYS = ['日', '一', '二', '三', '四', '五', '六'];
-const DAY_ORDER: Weekday[] = [1, 2, 3, 4, 5, 6, 0];
 
 interface Draft {
   t: string;
@@ -36,7 +35,42 @@ interface Draft {
 const daysLabel = (days: Weekday[]): string =>
   days.length === 0 || days.length === 7
     ? '每天'
-    : [...days].sort((a, b) => a - b).map((d) => `周${SHORT_DAYS[d]}`).join(' ');
+    : [...days].sort((a, b) => a - b).map((d) => WEEKDAY_LABELS[d]).join(' ');
+
+/** 时间表里的一行。三种列表（模板、已删、自定义）结构完全一样，只有内容和按钮不同。 */
+function PlanRow({
+  times,
+  title,
+  tags,
+  meta,
+  actions,
+  off = false,
+}: {
+  times: string[];
+  title: string;
+  tags?: ReactNode;
+  meta: string;
+  actions?: ReactNode;
+  off?: boolean;
+}) {
+  return (
+    <li className={`item${off ? ' item-off' : ''}`}>
+      <div className="item-time">
+        {times.map((time, index) => (
+          <span key={index}>{time}</span>
+        ))}
+      </div>
+      <div className="item-body">
+        <div className="item-title">
+          <span>{title}</span>
+          {tags}
+        </div>
+        <div className="item-meta">{meta}</div>
+      </div>
+      {actions && <div className="item-actions">{actions}</div>}
+    </li>
+  );
+}
 
 /**
  * 编辑模板块、编辑自定义任务、新增任务共用一个表单，
@@ -53,7 +87,6 @@ function TaskForm({
   onReset,
   onSubmit,
   onInvalid,
-  onNotice,
   onCancel,
 }: {
   initial: Draft;
@@ -64,9 +97,8 @@ function TaskForm({
   autoReset?: boolean;
   asCard?: boolean;
   onReset?: () => void;
-  onSubmit: (draft: Draft) => void;
+  onSubmit: (draft: Draft, fixed: boolean) => void;
   onInvalid?: () => void;
-  onNotice?: (text: string) => void;
   onCancel?: () => void;
 }) {
   const [draft, setDraft] = useState<Draft>(initial);
@@ -80,13 +112,10 @@ function TaskForm({
       onInvalid?.();
       return;
     }
-    // 结束早于开始会让这块在时间表里倒着排，而且到点自动补勾也认不出它，直接补成 30 分钟。
-    let { s, e } = draft;
-    if (toMin(e) <= toMin(s)) {
-      e = hm(toMin(s) + 30);
-      onNotice?.(`结束早于开始，已按 ${s} 起 30 分钟补上`);
-    }
-    onSubmit({ ...draft, t: title, m: draft.m.trim(), min: draft.min.trim(), s, e });
+    // 结束早于开始会让这块在时间表里倒着排，而且到点自动补勾也认不出它；
+    // 补齐规则放在 plan.ts，连同 23:30 之后的边界一起测。
+    const { e, fixed } = fixEnd(draft.s, draft.e);
+    onSubmit({ ...draft, t: title, m: draft.m.trim(), min: draft.min.trim(), e }, fixed);
     if (autoReset) setDraft({ ...draft, t: '', min: '' });
   };
 
@@ -96,6 +125,7 @@ function TaskForm({
         <span>做什么</span>
         <input
           value={draft.t}
+          maxLength={30}
           onChange={(e) => set('t', e.target.value)}
           placeholder="比如 英语听力 15 分钟"
         />
@@ -122,6 +152,7 @@ function TaskForm({
         <span>模块</span>
         <input
           value={draft.m}
+          maxLength={10}
           onChange={(e) => set('m', e.target.value)}
           placeholder="自定义"
         />
@@ -130,6 +161,7 @@ function TaskForm({
         <span>最低线</span>
         <input
           value={draft.min}
+          maxLength={25}
           onChange={(e) => set('min', e.target.value)}
           placeholder={asCard ? '做到多少也算' : '留空表示用默认'}
         />
@@ -138,11 +170,12 @@ function TaskForm({
         <div className="field field-wide">
           <span>哪天</span>
           <div className="day-chips">
-            {DAY_ORDER.map((d) => (
+            {WEEK_ORDER.map((d) => (
               <button
                 key={d}
                 type="button"
                 className={`chip${draft.days.includes(d) ? ' on' : ''}`}
+                aria-pressed={draft.days.includes(d)}
                 onClick={() =>
                   set(
                     'days',
@@ -199,7 +232,7 @@ export default function PlanPage({ store }: { store: LifeStore }) {
   const [table, setTable] = useState<PlanTable>('wk');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingTaskId, setEditingTaskId] = useState<string | null>(null);
-  const [notice, setNotice] = useState('');
+  const { message: notice, say: setNotice } = useFlash();
 
   // 页面开着跨过零点时，「排进今天」要排到新的今天，而不是昨天。
   const today = parseKey(useTodayKey());
@@ -208,7 +241,7 @@ export default function PlanPage({ store }: { store: LifeStore }) {
   const deletedIds = Object.keys(edits).filter((id) => edits[id]?.del);
   const mustCount = items.filter((it) => isMust(it)).length;
 
-  const handleAdd = (draft: Draft) => {
+  const handleAdd = (draft: Draft, fixed: boolean) => {
     const analysis = analyzeTask(state, today, draft.s, draft.e, draft.m || '自定义');
     let { s, e } = draft;
     let on = true;
@@ -246,11 +279,15 @@ export default function PlanPage({ store }: { store: LifeStore }) {
       on,
     };
     update((prev) => addTask(prev, task));
-    setNotice(message + (analysis.tips.length ? `（${analysis.tips[0]}）` : ''));
+    const tail = [
+      fixed ? '结束时间已补齐' : '',
+      analysis.tips[0] ?? '',
+    ].filter(Boolean);
+    setNotice(tail.length ? `${message}（${tail.join('；')}）` : message);
   };
 
   /** 只提交真正改过的字段，避免「点开再保存」也留下一条修改记录。 */
-  const saveTemplate = (item: PlanItem, draft: Draft) => {
+  const saveTemplate = (item: PlanItem, draft: Draft, fixed: boolean) => {
     const patch: PlanEdit = {};
     if (draft.s !== item.s) patch.s = draft.s;
     if (draft.e !== item.e) patch.e = draft.e;
@@ -267,7 +304,7 @@ export default function PlanPage({ store }: { store: LifeStore }) {
           Object.keys(patch).length > 0 ? updatePlanEdit(prev, table, item.id, patch) : prev;
         return minChanged ? setMin(next, item.id, draft.min) : next;
       });
-      setNotice('改好了');
+      setNotice(fixed ? '改好了，结束时间已补齐' : '改好了');
     }
     setEditingId(null);
   };
@@ -331,55 +368,52 @@ export default function PlanPage({ store }: { store: LifeStore }) {
               }}
               submitLabel="保存"
               onInvalid={() => setNotice('内容不能为空')}
-              onNotice={setNotice}
               onCancel={() => setEditingId(null)}
-              onSubmit={(draft) => saveTemplate(item, draft)}
+              onSubmit={(draft, fixed) => saveTemplate(item, draft, fixed)}
             />
           ) : (
-            <li key={item.id} className="item">
-              <div className="item-time">
-                <span>{item.s}</span>
-                {item.e !== item.s && <span>{item.e}</span>}
-              </div>
-              <div className="item-body">
-                <div className="item-title">
-                  <span>{item.t}</span>
+            <PlanRow
+              key={item.id}
+              times={item.e !== item.s ? [item.s, item.e] : [item.s]}
+              title={item.t}
+              tags={
+                <>
                   <span className={`tag tag-${item.k}`}>{KIND[item.k]}</span>
                   {item.only && <span className="tag tag-custom">{daysLabel(item.only)}</span>}
                   {item.ed && <span className="tag tag-custom">已改</span>}
-                </div>
-                <div className="item-meta">
-                  {item.m} · 最低：{minOf(state, item)}
-                </div>
-              </div>
-              <div className="item-actions">
-                <button type="button" className="btn btn-sm" onClick={() => setEditingId(item.id)}>
-                  改
-                </button>
-                {item.ed && (
+                </>
+              }
+              meta={`${item.m} · 最低：${minOf(state, item)}`}
+              actions={
+                <>
+                  <button type="button" className="btn btn-sm" onClick={() => setEditingId(item.id)}>
+                    改
+                  </button>
+                  {item.ed && (
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      onClick={() => {
+                        update((prev) => resetPlanItem(prev, table, item.id));
+                        setNotice('已还原成默认');
+                      }}
+                    >
+                      还原
+                    </button>
+                  )}
                   <button
                     type="button"
                     className="btn btn-sm"
                     onClick={() => {
-                      update((prev) => resetPlanItem(prev, table, item.id));
-                      setNotice('已还原成默认');
+                      update((prev) => deletePlanItem(prev, table, item.id));
+                      setNotice('已删掉这块，可在下方还原');
                     }}
                   >
-                    还原
+                    删
                   </button>
-                )}
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  onClick={() => {
-                    update((prev) => deletePlanItem(prev, table, item.id));
-                    setNotice('已删掉这块，可在下方还原');
-                  }}
-                >
-                  删
-                </button>
-              </div>
-            </li>
+                </>
+              }
+            />
           ),
         )}
       </ul>
@@ -392,15 +426,13 @@ export default function PlanPage({ store }: { store: LifeStore }) {
               const base = baseTable(table).find((x) => x.id === id);
               if (!base) return null;
               return (
-                <li key={id} className="item item-off">
-                  <div className="item-time">{base.s}</div>
-                  <div className="item-body">
-                    <div className="item-title">
-                      <span>{base.t}</span>
-                    </div>
-                    <div className="item-meta">已替换</div>
-                  </div>
-                  <div className="item-actions">
+                <PlanRow
+                  key={id}
+                  off
+                  times={[base.s]}
+                  title={base.t}
+                  meta="已替换"
+                  actions={
                     <button
                       type="button"
                       className="btn btn-sm"
@@ -411,8 +443,8 @@ export default function PlanPage({ store }: { store: LifeStore }) {
                     >
                       还原
                     </button>
-                  </div>
-                </li>
+                  }
+                />
               );
             })}
           </ul>
@@ -443,9 +475,8 @@ export default function PlanPage({ store }: { store: LifeStore }) {
               }}
               submitLabel="保存"
               onInvalid={() => setNotice('内容不能为空')}
-              onNotice={setNotice}
               onCancel={() => setEditingTaskId(null)}
-              onSubmit={(draft) => {
+              onSubmit={(draft, fixed) => {
                 update((prev) =>
                   updateTask(prev, task.id, {
                     t: draft.t,
@@ -458,48 +489,50 @@ export default function PlanPage({ store }: { store: LifeStore }) {
                   }),
                 );
                 setEditingTaskId(null);
-                setNotice('改好了');
+                setNotice(fixed ? '改好了，结束时间已补齐' : '改好了');
               }}
             />
           ) : (
-            <li key={task.id} className="item">
-              <div className="item-time">
-                <span>{task.s}</span>
-                <span>{task.e}</span>
-              </div>
-              <div className="item-body">
-                <div className="item-title">
-                  <span>{task.t}</span>
+            <PlanRow
+              key={task.id}
+              times={[task.s, task.e]}
+              title={task.t}
+              tags={
+                <>
                   <span className={`tag tag-${task.k ?? 'flex'}`}>{KIND[task.k ?? 'flex']}</span>
                   {task.on === false && <span className="tag tag-custom">待排</span>}
-                </div>
-                <div className="item-meta">
-                  {task.m || '自定义'} · {daysLabel(task.days ?? [])} · 最低：{task.min || '—'}
-                </div>
-              </div>
-              <div className="item-actions">
-                <button type="button" className="btn btn-sm" onClick={() => handlePlace(task.id)}>
-                  排进今天
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  onClick={() => setEditingTaskId(task.id)}
-                >
-                  改
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  onClick={() => {
-                    update((prev) => removeTask(prev, task.id));
-                    setNotice('任务已删');
-                  }}
-                >
-                  删
-                </button>
-              </div>
-            </li>
+                </>
+              }
+              meta={`${task.m || '自定义'} · ${daysLabel(task.days ?? [])} · 最低：${task.min || '—'}`}
+              actions={
+                <>
+                  <button type="button" className="btn btn-sm" onClick={() => handlePlace(task.id)}>
+                    排进今天
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={() => setEditingTaskId(task.id)}
+                  >
+                    改
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={() => {
+                      if (
+                        !window.confirm(`删掉「${task.t}」？这条任务在打卡记录里的痕迹也会一起清掉。`)
+                      )
+                        return;
+                      update((prev) => removeTask(prev, task.id));
+                      setNotice('任务已删');
+                    }}
+                  >
+                    删
+                  </button>
+                </>
+              }
+            />
           ),
         )}
       </ul>
@@ -511,10 +544,17 @@ export default function PlanPage({ store }: { store: LifeStore }) {
         hint="一天都不选等于每天都排。"
         showDays
         autoReset
-        initial={{ t: '', s: '09:00', e: '09:30', k: 'flex', m: '', min: '', days: DAY_ORDER }}
+        initial={{
+          t: '',
+          s: '09:00',
+          e: '09:30',
+          k: 'flex',
+          m: '',
+          min: '',
+          days: [...WEEK_ORDER],
+        }}
         onSubmit={handleAdd}
         onInvalid={() => setNotice('先写一句要做什么')}
-        onNotice={setNotice}
       />
 
       <footer className="foot">

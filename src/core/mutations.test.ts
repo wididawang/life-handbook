@@ -104,6 +104,15 @@ describe('task removal cleanup', () => {
     const after = removeTask(checkIns, 't1');
     expect(after.days[day].st).toEqual({ w1: 'done' });
   });
+
+  it('drops the whole day record when the removed task was its only content', () => {
+    const withTask = addTask(emptyState(), sample);
+    const day = '2026-12-04';
+    const onlyThatTask = { ...withTask, days: { [day]: { st: { t1: 'done' as const } } } };
+    const after = removeTask(onlyThatTask, 't1');
+    // 只剩空壳的 `{ st: {} }` 会让「N 天记录」虚增，也占存储，直接删整条。
+    expect(after.days[day]).toBeUndefined();
+  });
 });
 
 describe('note mutations', () => {

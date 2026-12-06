@@ -36,6 +36,11 @@
   box-shadow: 0 0 0 3px rgba(47, 81, 61, 0.1);
 }
 
+/* 输入框 38px 高，旁边的按钮跟着对齐，不然一行里高低不齐。 */
+.form-row .btn {
+  min-height: 38px;
+}
+
 .check {
   display: inline-flex;
   align-items: center;

@@ -11,7 +11,7 @@ import type { KnowledgePack } from '../../data/planKnowledge';
 import type { DateKey, LifeState, PlanItem, Task } from '../../core/types';
 import { addTask, setMin } from '../../core/mutations';
 import { findFree, isLive, isMust, planFor } from '../../core/plan';
-import { addDays, hm, keyOf, nowMinutes, parseKey, toMin, todayKey } from '../../core/time';
+import { addDays, hm, keyOf, nowMinutes, pct, parseKey, toMin, todayKey } from '../../core/time';
 
 export interface ItemStat {
   id: string;
@@ -96,34 +96,6 @@ interface Tally {
   skip: number;
 }
 
-/** 统计某一天的排表完成情况，累加进 tally。 */
-function tallyDay(state: LifeState, dayKey: DateKey, tally: Map<string, Tally>): void {
-  const date = parseKey(dayKey);
-  const record = state.days[dayKey];
-  for (const item of planFor(state, date)) {
-    if (!isLive(item, date)) continue;
-    const entry = tally.get(item.id) ?? { item, total: 0, done: 0, min: 0, skip: 0 };
-    entry.total += 1;
-    const status = record?.st?.[item.id];
-    if (status === 'done') entry.done += 1;
-    else if (status === 'min') entry.min += 1;
-    else if (status === 'skip') entry.skip += 1;
-    tally.set(item.id, entry);
-  }
-}
-
-/** 某一天是否动过（健身模块有 done/min 即算）。 */
-function dayHasWorkout(state: LifeState, dayKey: DateKey): boolean {
-  const date = parseKey(dayKey);
-  const record = state.days[dayKey];
-  if (!record?.st) return false;
-  return planFor(state, date).some((item) => {
-    if (item.m !== MODULE_WORKOUT) return false;
-    const status = record.st?.[item.id];
-    return status === 'done' || status === 'min';
-  });
-}
-
 /** 近 span 天的真实数据 + 上一个 span 天的对照。 */
 export function analyzeWeek(state: LifeState, endKey: DateKey = todayKey(), span = 7): WeekStats {
   const end = parseKey(endKey);
@@ -131,14 +103,29 @@ export function analyzeWeek(state: LifeState, endKey: DateKey = todayKey(), span
 
   const tally = new Map<string, Tally>();
   for (let i = 0; i < span; i += 1) {
-    const key = keyOf(addDays(end, -i));
+    const date = addDays(end, -i);
+    const key = keyOf(date);
     const record = state.days[key];
     if (record && ((record.st && Object.keys(record.st).length > 0) || record.freeze)) {
       stats.recordedDays += 1;
     }
-    tallyDay(state, key, tally);
     if (record?.freeze) stats.crashDays += 1;
-    if (dayHasWorkout(state, key)) stats.workoutDays += 1;
+
+    // 一天只排一次表：之前 tally和健身判断各排一遍，白算一次。
+    const list = planFor(state, date).filter((item) => isLive(item, date));
+    let workedOut = false;
+    for (const item of list) {
+      const status = record?.st?.[item.id];
+      const entry = tally.get(item.id) ?? { item, total: 0, done: 0, min: 0, skip: 0 };
+      entry.total += 1;
+      if (status === 'done') entry.done += 1;
+      else if (status === 'min') entry.min += 1;
+      else if (status === 'skip') entry.skip += 1;
+      tally.set(item.id, entry);
+
+      if (item.m === MODULE_WORKOUT && (status === 'done' || status === 'min')) workedOut = true;
+    }
+    if (workedOut) stats.workoutDays += 1;
   }
 
   const items: ItemStat[] = [];
@@ -170,17 +157,16 @@ export function analyzeWeek(state: LifeState, endKey: DateKey = todayKey(), span
   }
   stats.items = items;
 
-  stats.mustPct = stats.mustTotal ? Math.round((stats.mustDone / stats.mustTotal) * 100) : 0;
+  stats.mustPct = pct(stats.mustDone, stats.mustTotal);
 
   // 上一周：只用来算趋势，不参与其他指标。
   let prevDone = 0;
   let prevTotal = 0;
   const prevStart = addDays(end, -(span * 2 - 1));
   for (let i = 0; i < span; i += 1) {
-    const key = keyOf(addDays(prevStart, i));
-    const record = state.days[key];
+    const date = addDays(prevStart, i);
+    const record = state.days[keyOf(date)];
     if (!record?.st) continue;
-    const date = parseKey(key);
     for (const item of planFor(state, date)) {
       if (!isLive(item, date) || !isMust(item)) continue;
       prevTotal += 1;
@@ -189,7 +175,7 @@ export function analyzeWeek(state: LifeState, endKey: DateKey = todayKey(), span
     }
   }
   if (prevTotal > 0) {
-    stats.trendPct = stats.mustPct - Math.round((prevDone / prevTotal) * 100);
+    stats.trendPct = stats.mustPct - pct(prevDone, prevTotal);
   }
 
   return stats;

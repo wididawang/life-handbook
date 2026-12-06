@@ -5,6 +5,7 @@ import type {
   Anniversary,
   Clock,
   DateKey,
+  DayRecord,
   DietDay,
   LifeState,
   Note,
@@ -13,6 +14,7 @@ import type {
   QuitGroup,
   QuitHabit,
   Task,
+  TaskStatus,
   Weekday,
 } from './types';
 import { newId } from './ids';
@@ -25,6 +27,14 @@ function withPlanTable(
   edits: Record<string, PlanEdit>,
 ): LifeState {
   return { ...state, planEdit: { ...state.planEdit, [table]: edits } };
+}
+
+/** 删掉某个条目的自定义最低线；本来没有就原样返回，不做多余的拷贝。 */
+function dropMin(state: LifeState, id: string): Pick<LifeState, 'min'> {
+  if (!(id in state.min)) return { min: state.min };
+  const min = { ...state.min };
+  delete min[id];
+  return { min };
 }
 
 /** Merge an edit onto a template item. */
@@ -43,18 +53,14 @@ export function updatePlanEdit(
 export function resetPlanItem(state: LifeState, table: PlanTable, id: string): LifeState {
   const edits = { ...state.planEdit[table] };
   delete edits[id];
-  const min = { ...state.min };
-  delete min[id];
-  return { ...withPlanTable(state, table, edits), min };
+  return { ...withPlanTable(state, table, edits), ...dropMin(state, id) };
 }
 
 /** Mark a template item as deleted (still restorable). */
 export function deletePlanItem(state: LifeState, table: PlanTable, id: string): LifeState {
   const edits = { ...state.planEdit[table] };
   edits[id] = { ...(edits[id] ?? {}), del: 1 };
-  const min = { ...state.min };
-  delete min[id];
-  return { ...withPlanTable(state, table, edits), min };
+  return { ...withPlanTable(state, table, edits), ...dropMin(state, id) };
 }
 
 /** Set or clear a custom minimum line for one item. */
@@ -81,23 +87,27 @@ export function updateTask(state: LifeState, id: string, patch: Partial<Task>): 
 }
 
 export function removeTask(state: LifeState, id: string): LifeState {
-  const min = { ...state.min };
-  delete min[id];
-
-  // 打卡记录里还留着这个任务 id 的话，会一直存在浏览器里，顺手清干净。
+  // 打卡记录里还留着这个任务 id 的话，会一直存在浏览器里，顺手清干净；
+  // 某天只剩这一条打卡时，整条记录一起删掉，不留空壳。
   let days = state.days;
   for (const [key, day] of Object.entries(state.days)) {
     if (!day.st?.[id]) continue;
     if (days === state.days) days = { ...days };
     const st = { ...day.st };
     delete st[id];
-    const nextDay = { ...day };
-    if (Object.keys(st).length) nextDay.st = st;
-    else delete nextDay.st;
-    days[key] = nextDay;
+    const next: DayRecord = { ...day };
+    if (Object.keys(st).length) next.st = st;
+    else delete next.st;
+    if (Object.keys(next).length) days[key] = next;
+    else delete days[key];
   }
 
-  return { ...state, tasks: state.tasks.filter((task) => task.id !== id), min, days };
+  return {
+    ...state,
+    tasks: state.tasks.filter((task) => task.id !== id),
+    ...dropMin(state, id),
+    days,
+  };
 }
 
 export interface PlaceResult {
@@ -149,6 +159,19 @@ export function addNote(
     ...state,
     notes: { ...state.notes, [dayKey]: [...(state.notes[dayKey] ?? []), note] },
   };
+}
+
+/** 给某天某一块打卡；状态没变就原样返回，不触发多余的渲染与写盘。 */
+export function markStatus(
+  state: LifeState,
+  dayKey: DateKey,
+  id: string,
+  status: TaskStatus,
+): LifeState {
+  const day = state.days[dayKey] ?? {};
+  if (day.st?.[id] === status) return state;
+  const st = { ...(day.st ?? {}), [id]: status };
+  return { ...state, days: { ...state.days, [dayKey]: { ...day, st } } };
 }
 
 /** 批量把某天的几块记为完成（到点自动补勾用，一次写完只触发一次保存）。 */

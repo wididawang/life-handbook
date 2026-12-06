@@ -13,6 +13,9 @@ export function safeStorage(): Storage | null {
 /** 备份文件体积上限：超过多半是选错了文件，也可能是恶意构造的超大 JSON。 */
 export const MAX_IMPORT_BYTES = 8 * 1024 * 1024;
 
+/** `exportBackup` 会写出的字段；用来认出「这确实是一份手帐备份」。 */
+const BACKUP_KEYS = ['days', 'min', 'diet', 'planEdit', 'tasks', 'notes', 'anni', 'quit'] as const;
+
 export interface LoadResult extends NormalizeResult {
   existed: boolean;
 }
@@ -76,6 +79,11 @@ export function importBackup(text: string): ImportResult {
   }
   if (!isObj(parsed)) {
     return { ok: false, error: '备份内容应该是一个对象。' };
+  }
+  // 手帐备份一定有这几个字段里的至少一个；别的 JSON（比如配置文件）
+  // 也能过 normalizeState，但会把现有数据清空，所以先挡在门外。
+  if (!BACKUP_KEYS.some((key) => key in parsed)) {
+    return { ok: false, error: '这份文件里没有手帐数据，先确认选对了文件。' };
   }
   const { state, warnings } = normalizeState(parsed);
   return { ok: true, state, warnings };

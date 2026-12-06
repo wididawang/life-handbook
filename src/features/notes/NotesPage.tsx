@@ -5,6 +5,7 @@ import { addNote, removeNote } from '../../core/mutations';
 import { WEEKDAY_LABELS, nowClock, parseKey } from '../../core/time';
 import type { LifeStore } from '../../core/store';
 import { useTodayKey } from '../../core/useToday';
+import { useFlash } from '../../ui/useFlash';
 import './notes.css';
 
 /** 一条记录的字数上限：够写清楚一天，又不至于把 localStorage 撑爆。 */
@@ -21,7 +22,7 @@ export default function NotesPage({ store }: { store: LifeStore }) {
   const today = useTodayKey();
   const [tag, setTag] = useState('');
   const [text, setText] = useState('');
-  const [notice, setNotice] = useState('');
+  const { message: notice, say: setNotice } = useFlash();
 
   const groups = useMemo(
     () =>
@@ -61,6 +62,7 @@ export default function NotesPage({ store }: { store: LifeStore }) {
               key={item}
               type="button"
               className={`chip${tag === item ? ' on' : ''}`}
+              aria-pressed={tag === item}
               onClick={() => setTag(tag === item ? '' : item)}
             >
               {item}
@@ -82,7 +84,10 @@ export default function NotesPage({ store }: { store: LifeStore }) {
             记下来
           </button>
           {notice && <span className="hint">{notice}</span>}
-          <span className="note-count" aria-live="off">
+          <span
+            className={`note-count${text.length >= MAX_NOTE - 50 ? ' note-count-near' : ''}`}
+            aria-live="off"
+          >
             {text.length}/{MAX_NOTE}
           </span>
         </div>
@@ -113,6 +118,7 @@ export default function NotesPage({ store }: { store: LifeStore }) {
                     type="button"
                     className="btn btn-sm"
                     onClick={() => {
+                      if (!window.confirm('删掉这条记录？删了就找不回来。')) return;
                       update((prev) => removeNote(prev, group.key, note.id));
                       setNotice('已删');
                     }}

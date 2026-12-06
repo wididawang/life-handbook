@@ -401,6 +401,7 @@ button:disabled {
 .item:hover {
   border-color: #dccbab;
   box-shadow: 0 8px 18px rgba(88, 68, 44, 0.08);
+  transform: translateY(-1px);
 }
 
 .item-off {
@@ -655,6 +656,7 @@ button:disabled {
   box-shadow:
   inset 0 1px 0 #fff,
   0 5px 12px rgba(88, 68, 44, 0.08);
+  transform: translateY(-1px);
 }
 
 .btn:active {
@@ -672,6 +674,11 @@ button:disabled {
   padding: 4px 10px;
   font-size: 12px;
   border-radius: 9px;
+}
+
+/* 列表里的小按钮不做上浮，避免整行跟着跳。 */
+.btn-sm:hover {
+  transform: none;
 }
 
 .btn-primary {
@@ -697,15 +704,18 @@ button:disabled {
   border-radius: var(--r-lg);
   background: linear-gradient(180deg, #fdfaf3, #faf4e8);
   border: 1px solid var(--line);
-  box-shadow: var(--shadow-xs);
+  box-shadow:
+  inset 0 1px 0 rgba(255, 255, 255, 0.75),
+  var(--shadow-xs);
 }
 
-.form-card h3 {
-  margin: 0 0 12px;
-  font-size: 15px;
-  letter-spacing: 0.02em;
+.card h3 {
+  margin: 0 0 10px;
+  font-size: 15.5px;
+  letter-spacing: 0.03em;
 }
 
+/* 行内编辑表单：整格铺满，不按列表的三栏网格排。 */
 .item-form {
   display: block;
 }
@@ -815,11 +825,6 @@ button:disabled {
   font-size: 13.5px;
   color: var(--ink-soft);
   line-height: 1.7;
-}
-
-.card h3 {
-  margin: 0 0 6px;
-  font-size: 15px;
 }
 
 html,

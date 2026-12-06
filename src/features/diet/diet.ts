@@ -35,6 +35,14 @@ const EMPTY: Nutrition = { p: 0, veg: 0, st: 0, f: 0, da: 0, so: 0, nu: 0 };
 export const MEAL_KEYS = ['b', 'l', 'd', 's'] as const;
 export const MEAL_LABELS = ['早餐', '午餐', '晚餐', '加餐'];
 
+/** 一天的营养参考线；提示语和「达标」判定都从这里取值，别各写一份。 */
+export const DIET_LIMITS = {
+  proteinLow: 95,
+  proteinHigh: 135,
+  veg: 350,
+  staple: 250,
+} as const;
+
 export function mealsOf(diet: DietDay): [string, string, string, string] {
   return [diet.b, diet.l, diet.d, diet.s];
 }
@@ -166,14 +174,16 @@ export function analyzeDiet(meals: DietDay): { total: Nutrition; tips: DietTip[]
   total.p = Math.round(total.p * 10) / 10;
 
   const tips: DietTip[] = [];
-  if (total.p < 95) tips.push({ x: '蛋白偏少，加一杯牛奶或一个鸡蛋', f: 3, a: '1 杯牛奶' });
-  else if (total.p > 135) tips.push({ x: '蛋白偏多，晚餐的肉减半块就够了', f: -1 });
-  if (total.veg < 350) tips.push({ x: '蔬菜偏少，加一盘青菜', f: 3, a: '1 盘青菜' });
+  if (total.p < DIET_LIMITS.proteinLow)
+    tips.push({ x: '蛋白偏少，加一杯牛奶或一个鸡蛋', f: 3, a: '1 杯牛奶' });
+  else if (total.p > DIET_LIMITS.proteinHigh)
+    tips.push({ x: '蛋白偏多，晚餐的肉减半块就够了', f: -1 });
+  if (total.veg < DIET_LIMITS.veg) tips.push({ x: '蔬菜偏少，加一盘青菜', f: 3, a: '1 盘青菜' });
   if (!total.da) tips.push({ x: '没有奶制品，补一杯牛奶或酸奶', f: 0, a: '1 杯牛奶' });
   if (!total.so) tips.push({ x: '没有豆制品，加一块豆腐', f: 2, a: '1 块豆腐' });
   if (!total.f) tips.push({ x: '没有水果，加一个苹果或橙子', f: 3, a: '1 个苹果' });
   if (!total.nu) tips.push({ x: '坚果缺了，加一小把', f: 3, a: '1 小把坚果' });
-  if (total.st < 250) tips.push({ x: '主食偏少，加半碗米饭', f: 1, a: '半碗米饭' });
+  if (total.st < DIET_LIMITS.staple) tips.push({ x: '主食偏少，加半碗米饭', f: 1, a: '半碗米饭' });
   if (!tips.length) {
     tips.push({ x: '结构齐了：蛋白、蔬菜、主食都够', f: -1 });
   }
@@ -206,5 +216,16 @@ export function dietOf(state: LifeState, weekday: number): DietDay {
 }
 
 export function isDietBalanced(total: Nutrition): boolean {
-  return total.p >= 95 && total.p <= 135 && total.veg >= 350 && total.st >= 250;
+  // 和「结构齐了」那句提示用同一套标准：三大项够量，奶/豆/果/坚果也都有着落，
+  // 否则概览里写「达标」、当天提示却说「没有奶制品」，自己打自己。
+  return (
+    total.p >= DIET_LIMITS.proteinLow &&
+    total.p <= DIET_LIMITS.proteinHigh &&
+    total.veg >= DIET_LIMITS.veg &&
+    total.st >= DIET_LIMITS.staple &&
+    total.da > 0 &&
+    total.so > 0 &&
+    total.f > 0 &&
+    total.nu > 0
+  );
 }

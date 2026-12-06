@@ -76,11 +76,15 @@ const asStringRecord = (v: unknown): Record<string, string> => {
   return out;
 };
 
-function normalizeDays(raw: unknown): Record<DateKey, DayRecord> {
+function normalizeDays(raw: unknown): { days: Record<DateKey, DayRecord>; dropped: number } {
   const out: Record<DateKey, DayRecord> = {};
-  if (!isObj(raw)) return out;
+  let dropped = 0;
+  if (!isObj(raw)) return { days: out, dropped };
   for (const [key, value] of Object.entries(raw)) {
-    if (!isObj(value) || !asDateKey(key)) continue;
+    if (!isObj(value) || !asDateKey(key)) {
+      dropped += 1;
+      continue;
+    }
     const st: Record<string, TaskStatus> = {};
     if (isObj(value.st)) {
       for (const [id, s] of Object.entries(value.st)) {
@@ -93,8 +97,9 @@ function normalizeDays(raw: unknown): Record<DateKey, DayRecord> {
     if (Object.keys(nt).length) day.nt = nt;
     if (value.freeze === 1 || value.freeze === 0) day.freeze = value.freeze;
     if (Object.keys(day).length) out[key] = day;
+    // 空的 `{}` 不算坏数据：删任务时可能留下空壳，清洗掉就好，不必吓用户一跳。
   }
-  return out;
+  return { days: out, dropped };
 }
 
 function normalizePlanEdit(raw: unknown): Record<string, PlanEdit> {
@@ -260,8 +265,9 @@ export function normalizeState(raw: unknown): NormalizeResult {
     .map(normalizeQuit)
     .filter((q): q is QuitHabit => q !== null);
 
+  const days = normalizeDays(source.days);
   const state: LifeState = {
-    days: normalizeDays(source.days),
+    days: days.days,
     min: asStringRecord(source.min),
     diet: normalizeDiet(source.diet),
     planEdit: normalizePlanEditTable(source.planEdit),
@@ -271,7 +277,7 @@ export function normalizeState(raw: unknown): NormalizeResult {
     quit,
   };
 
-  if (isObj(source.days) && Object.keys(source.days).length !== Object.keys(state.days).length) {
+  if (days.dropped > 0) {
     warnings.push('有部分打卡记录格式不对，已跳过。');
   }
   if (asArr(source.tasks).length !== tasks.length) {
