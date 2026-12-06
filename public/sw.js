@@ -2,7 +2,7 @@
 // simply fills the cache with new files. Bump CACHE_VERSION when the
 // service worker logic itself changes.
 
-const CACHE_VERSION = 'life-handbook-v17';
+const CACHE_VERSION = 'life-handbook-v18';
 const CORE = [
   './',
   './index.html',
@@ -130,6 +130,7 @@ self.addEventListener('fetch', (event) => {
     }),
   );
 });
+
 
 
 

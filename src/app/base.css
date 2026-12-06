@@ -933,6 +933,20 @@ body {
     justify-content: flex-end;
   }
 
+  /* 饮食页的七天概览是「星期 + 三项 + 达标」，够宽时达标标签留在右边，别掉到星期下面；
+     320 这种宽度再挤就不划算，让它回到下一行，三项才能排成一行。 */
+  @media (min-width: 361px) {
+    .item-diet {
+      grid-template-columns: 50px 1fr auto;
+    }
+
+    .item-diet > .tag {
+      grid-column: auto;
+      justify-self: end;
+      align-self: center;
+    }
+  }
+
   .item-actions {
     grid-column: 2;
   }

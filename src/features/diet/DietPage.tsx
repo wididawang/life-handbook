@@ -218,7 +218,7 @@ export default function DietPage({ store }: { store: LifeStore }) {
               role="button"
               tabIndex={0}
               aria-label={`查看${WEEKDAY_LABELS[d]}的吃法`}
-              className={`item item-click${weekday === d ? ' item-current' : ''}`}
+              className={`item item-click item-diet${weekday === d ? ' item-current' : ''}`}
               onClick={() => {
                 setPicked(d);
                 setEditing(false);
