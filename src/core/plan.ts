@@ -97,8 +97,9 @@ export function findFree(
   d: Date,
   from: number,
   duration: number,
+  ignoreId?: string,
 ): number | null {
-  const list = planFor(state, d).filter((item) => isLive(item, d));
+  const list = planFor(state, d).filter((item) => isLive(item, d) && item.id !== ignoreId);
   for (let start = Math.max(0, from); start <= 1440 - duration; start += 5) {
     const overlaps = list.some((item) => {
       let a = toMin(item.s);

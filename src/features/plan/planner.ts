@@ -11,7 +11,7 @@ import type { KnowledgePack } from '../../data/planKnowledge';
 import type { DateKey, LifeState, PlanItem, Task } from '../../core/types';
 import { addTask, setMin } from '../../core/mutations';
 import { findFree, isLive, isMust, planFor } from '../../core/plan';
-import { addDays, hm, keyOf, parseKey, toMin, todayKey } from '../../core/time';
+import { addDays, hm, keyOf, nowMinutes, parseKey, toMin, todayKey } from '../../core/time';
 
 export interface ItemStat {
   id: string;
@@ -344,14 +344,23 @@ export function applyAdvice(
   let duration = toMin(task.e) - toMin(task.s);
   if (duration <= 0) duration = 10;
 
-  const start = findFree(state, d, toMin(task.s), duration);
+  // 建议里的时间点今天已经过了，就往后找空档，免得一加进来就被到点自动补勾记成完成。
+  const passed = toMin(task.e) <= nowMinutes();
+  const start = findFree(state, d, passed ? nowMinutes() : toMin(task.s), duration);
   if (start === null) {
-    const pending = addTask(state, { ...task, e: '', on: false });
-    return { state: pending, message: '今天排满，已存为待排任务。' };
+    return {
+      state: addTask(state, { ...task, on: false }),
+      message: '今天排满了，已存为待排任务。',
+    };
   }
 
   const next = addTask(state, { ...task, s: hm(start), e: hm(start + duration), on: true });
-  return { state: next, message: `已排到 ${hm(start)}–${hm(start + duration)}` };
+  return {
+    state: next,
+    message: passed
+      ? `这个点今天过了，已排到 ${hm(start)}–${hm(start + duration)}`
+      : `已排到 ${hm(start)}–${hm(start + duration)}`,
+  };
 }
 
 /** 首页/计划页用的一句摘要。 */

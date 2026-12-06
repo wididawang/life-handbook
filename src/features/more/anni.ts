@@ -21,6 +21,15 @@ const midnight = (d: Date): Date => {
   return copy;
 };
 
+/** 每年同一天；2 月 29 日遇到平年就落到 2 月 28 日，别滑到 3 月 1 日。 */
+const annualDate = (year: number, base: Date): Date => {
+  const date = new Date(year, base.getMonth(), base.getDate());
+  if (date.getMonth() !== base.getMonth()) {
+    return new Date(year, base.getMonth() + 1, 0);
+  }
+  return date;
+};
+
 export function anniInfo(a: Anniversary, now: Date = new Date()): AnniInfo {
   const base = parseKey(a.date);
   const today = midnight(now);
@@ -30,9 +39,9 @@ export function anniInfo(a: Anniversary, now: Date = new Date()): AnniInfo {
   }
 
   if (a.repeat) {
-    let next = new Date(today.getFullYear(), base.getMonth(), base.getDate());
+    let next = annualDate(today.getFullYear(), base);
     if (next < today) {
-      next = new Date(today.getFullYear() + 1, base.getMonth(), base.getDate());
+      next = annualDate(today.getFullYear() + 1, base);
     }
     const days = Math.round((next.getTime() - today.getTime()) / DAY_MS);
     const yearNo = next.getFullYear() - base.getFullYear();

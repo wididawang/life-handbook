@@ -12,7 +12,7 @@ import {
 } from '../../core/mutations';
 import { analyzeTask, baseTable, build, findFree, isMust, minOf } from '../../core/plan';
 import type { LifeStore } from '../../core/store';
-import { WEEKDAY_LABELS, hm, parseKey, toMin, todayKey } from '../../core/time';
+import { WEEKDAY_LABELS, hm, nowMinutes, parseKey, toMin, todayKey } from '../../core/time';
 import type { PlanEdit, PlanItem, PlanTable, Task, TaskKind, Weekday } from '../../core/types';
 import { KIND } from '../../data/builtin';
 import AiPlanner from './AiPlanner';
@@ -52,6 +52,7 @@ function TaskForm({
   onReset,
   onSubmit,
   onInvalid,
+  onNotice,
   onCancel,
 }: {
   initial: Draft;
@@ -64,6 +65,7 @@ function TaskForm({
   onReset?: () => void;
   onSubmit: (draft: Draft) => void;
   onInvalid?: () => void;
+  onNotice?: (text: string) => void;
   onCancel?: () => void;
 }) {
   const [draft, setDraft] = useState<Draft>(initial);
@@ -72,11 +74,18 @@ function TaskForm({
     setDraft((prev) => ({ ...prev, [key]: value }));
 
   const submit = () => {
-    if (!draft.t.trim()) {
+    const title = draft.t.trim();
+    if (!title) {
       onInvalid?.();
       return;
     }
-    onSubmit({ ...draft, t: draft.t.trim(), m: draft.m.trim() });
+    // 结束早于开始会让这块在时间表里倒着排，而且到点自动补勾也认不出它，直接补成 30 分钟。
+    let { s, e } = draft;
+    if (toMin(e) <= toMin(s)) {
+      e = hm(toMin(s) + 30);
+      onNotice?.(`结束早于开始，已按 ${s} 起 30 分钟补上`);
+    }
+    onSubmit({ ...draft, t: title, m: draft.m.trim(), s, e });
     if (autoReset) setDraft({ ...draft, t: '', min: '' });
   };
 
@@ -203,15 +212,23 @@ export default function PlanPage({ store }: { store: LifeStore }) {
     let on = true;
     let message = '已排进时间表';
 
-    if (analysis.hit.length) {
-      const start = findFree(state, today, toMin(draft.s), analysis.duration);
+    // 加进来的块如果今天已经过了，到点自动补勾会马上把它记成完成，等于白送一个勾。
+    // 这种情况直接排到今天的下一个空档；排不下就先存成待排。
+    const countsToday =
+      draft.days.length === 0 || draft.days.includes(today.getDay() as Weekday);
+    const passed = countsToday && toMin(draft.e) <= nowMinutes();
+
+    if (passed || analysis.hit.length) {
+      const start = findFree(state, today, passed ? nowMinutes() : toMin(draft.s), analysis.duration);
       if (start === null) {
         on = false;
-        message = '今天排满了，先存成待排';
+        message = passed ? '今天剩下的时间不够了，先存成待排' : '今天排满了，先存成待排';
       } else {
         s = hm(start);
         e = hm(start + analysis.duration);
-        message = `原定冲突，已排到 ${s}–${e}`;
+        message = passed
+          ? `这个点今天已经过了，已排到 ${s}–${e}`
+          : `原定冲突，已排到 ${s}–${e}`;
       }
     }
 
@@ -312,6 +329,7 @@ export default function PlanPage({ store }: { store: LifeStore }) {
               }}
               submitLabel="保存"
               onInvalid={() => setNotice('内容不能为空')}
+              onNotice={setNotice}
               onCancel={() => setEditingId(null)}
               onSubmit={(draft) => saveTemplate(item, draft)}
             />
@@ -325,11 +343,7 @@ export default function PlanPage({ store }: { store: LifeStore }) {
                 <div className="item-title">
                   <span>{item.t}</span>
                   <span className={`tag tag-${item.k}`}>{KIND[item.k]}</span>
-                  {item.only && (
-                    <span className="tag tag-custom">
-                      {item.only.includes(1) ? '周一/三/五' : '周二/四'}
-                    </span>
-                  )}
+                  {item.only && <span className="tag tag-custom">{daysLabel(item.only)}</span>}
                   {item.ed && <span className="tag tag-custom">已改</span>}
                 </div>
                 <div className="item-meta">
@@ -427,6 +441,7 @@ export default function PlanPage({ store }: { store: LifeStore }) {
               }}
               submitLabel="保存"
               onInvalid={() => setNotice('内容不能为空')}
+              onNotice={setNotice}
               onCancel={() => setEditingTaskId(null)}
               onSubmit={(draft) => {
                 update((prev) =>
@@ -497,6 +512,7 @@ export default function PlanPage({ store }: { store: LifeStore }) {
         initial={{ t: '', s: '09:00', e: '09:30', k: 'flex', m: '', min: '', days: DAY_ORDER }}
         onSubmit={handleAdd}
         onInvalid={() => setNotice('先写一句要做什么')}
+        onNotice={setNotice}
       />
 
       <footer className="foot">

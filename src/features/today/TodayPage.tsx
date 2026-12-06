@@ -31,6 +31,20 @@ export default function TodayPage({ store }: { store: LifeStore }) {
   const [leaving, setLeaving] = useState<LeavingCard | null>(null);
   const [calOpen, setCalOpen] = useState(false);
   const timer = useRef<number | undefined>(undefined);
+  const seenToday = useRef(today);
+
+  // 页面开着跨过零点：只要没手动翻到别的日子，就跟着新的一天走，
+  // 不然会一直停在昨天的牌堆上，而自动补勾已经按新的一天在写。
+  useEffect(() => {
+    if (seenToday.current === today) return;
+    const following = dateKey === seenToday.current;
+    seenToday.current = today;
+    if (following) {
+      setPeek(null);
+      setLeaving(null);
+      setDateKey(today);
+    }
+  }, [today, dateKey]);
 
   const date = parseKey(dateKey);
   const items = useMemo(() => planFor(state, date), [state, dateKey]);
@@ -87,6 +101,7 @@ export default function TodayPage({ store }: { store: LifeStore }) {
   const isToday = dateKey === today;
   const dayLabel = `${date.getMonth() + 1}月${date.getDate()}日 ${WEEKDAY_LABELS[date.getDay()]}`;
   const mustCount = items.filter((it) => isMust(it)).length;
+  const dayWord = isToday ? '今天' : '这天';
 
   return (
     <>
@@ -122,7 +137,9 @@ export default function TodayPage({ store }: { store: LifeStore }) {
       <section className="hero">
         <div className="hero-main">
           <div className="hero-copy">
-            <p className="hero-kicker">今天这一圈</p>
+            <p className="hero-kicker">
+              {isToday ? '今天这一圈' : `${date.getMonth() + 1} 月 ${date.getDate()} 日这一圈`}
+            </p>
             <h1>
               {progress.mustDone} / {progress.mustTotal}
               <span> 件必做</span>
@@ -198,7 +215,9 @@ export default function TodayPage({ store }: { store: LifeStore }) {
           />
 
           {allDone && (
-            <p className="deck-done">今天 {items.length} 张都定完了。剩下的时间，留给生活。</p>
+            <p className="deck-done">
+              {dayWord} {items.length} 张都定完了。剩下的时间，留给生活。
+            </p>
           )}
         </section>
       ) : null}

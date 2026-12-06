@@ -79,6 +79,24 @@ describe('conflict + placement', () => {
     expect(result.state.tasks[0].on).toBe(true);
     expect(result.message).toContain('已排到');
   });
+
+  it('does not push an already placed task out of its own slot', () => {
+    const state = addTask(emptyState(), { ...sample, s: '03:00', e: '03:10', on: true, days: [5] });
+    expect(placeTask(state, 't1', friday).state.tasks[0].s).toBe('03:00');
+  });
+});
+
+describe('task removal cleanup', () => {
+  it('drops check-ins that point at the removed task', () => {
+    const withTask = addTask(emptyState(), sample);
+    const day = '2026-12-04';
+    const checkIns = {
+      ...withTask,
+      days: { [day]: { st: { t1: 'done', w1: 'done' } as const } },
+    };
+    const after = removeTask(checkIns, 't1');
+    expect(after.days[day].st).toEqual({ w1: 'done' });
+  });
 });
 
 describe('note mutations', () => {

@@ -40,6 +40,11 @@ describe('anniInfo', () => {
     const info = anniInfo(anni({ date: '2026-12-14', repeat: false }), now);
     expect(info.value).toBe('还有 10 天');
   });
+
+  it('keeps a Feb 29 anniversary on Feb 28 in a non-leap year', () => {
+    const info = anniInfo(anni({ date: '2020-02-29' }), new Date(2027, 1, 27));
+    expect(info.value).toBe('还有 1 天');
+  });
 });
 
 const habit = (log: Record<string, 1>): QuitHabit => ({
@@ -93,6 +98,10 @@ describe('quit mutations', () => {
 describe('CSV export', () => {
   it('escapes commas and quotes', () => {
     expect(toCsv([['a,b', 'say "hi"']])).toBe('"a,b","say ""hi"""');
+  });
+
+  it('stops formula-looking text from running in Excel', () => {
+    expect(toCsv([['=1+1', '-5', '@cmd', '正常标题']])).toBe("'=1+1,'-5,'@cmd,正常标题");
   });
 
   it('builds one summary row per day of the month', () => {

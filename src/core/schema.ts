@@ -40,12 +40,24 @@ const asBool = (v: unknown, fallback = false): boolean =>
 
 const asArr = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 
-const asClock = (v: unknown, fallback: Clock): Clock =>
-  typeof v === 'string' && /^\d{1,2}:\d{2}$/.test(v) ? v : fallback;
+/** `HH:mm`，顺带把「9:00」补成「09:00」；看不懂或越界就返回 null，交给调用方决定兜底。 */
+const asClock = (v: unknown): Clock | null => {
+  if (typeof v !== 'string') return null;
+  const m = /^(\d{1,2}):(\d{2})$/.exec(v);
+  if (!m) return null;
+  const h = Number(m[1]);
+  const mi = Number(m[2]);
+  if (h > 23 || mi > 59) return null;
+  return `${h < 10 ? `0${h}` : h}:${m[2]}`;
+};
 
-/** 只认 `YYYY-MM-DD`，避免把「明天」这类字符串写进日期计算。 */
-const asDateKey = (v: unknown): DateKey | null =>
-  typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null;
+/** 只认真实存在的 `YYYY-MM-DD`，避免把「明天」「2026-13-45」写进日期计算。 */
+const asDateKey = (v: unknown): DateKey | null => {
+  if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return null;
+  const [y, m, d] = v.split('-').map(Number);
+  const date = new Date(y, m - 1, d);
+  return date.getFullYear() === y && date.getMonth() === m - 1 && date.getDate() === d ? v : null;
+};
 
 const asKind = (v: unknown, fallback: TaskKind = 'flex'): TaskKind =>
   TASK_KINDS.includes(v as TaskKind) ? (v as TaskKind) : fallback;
@@ -92,8 +104,14 @@ function normalizePlanEdit(raw: unknown): Record<string, PlanEdit> {
     if (!isObj(value)) continue;
     const edit: PlanEdit = {};
     if (value.del === 1) edit.del = 1;
-    if (typeof value.s === 'string') edit.s = asClock(value.s, '00:00');
-    if (typeof value.e === 'string') edit.e = asClock(value.e, '00:00');
+    if (typeof value.s === 'string') {
+      const clock = asClock(value.s);
+      if (clock) edit.s = clock;
+    }
+    if (typeof value.e === 'string') {
+      const clock = asClock(value.e);
+      if (clock) edit.e = clock;
+    }
     if (typeof value.t === 'string') edit.t = value.t;
     if (value.k !== undefined) edit.k = asKind(value.k);
     if (typeof value.m === 'string') edit.m = value.m;
@@ -133,14 +151,16 @@ function normalizeTask(raw: unknown): Task | null {
   const task: Task = {
     id,
     t,
-    s: asClock(raw.s, '00:00'),
-    e: asClock(raw.e, '00:00'),
+    s: asClock(raw.s) ?? '00:00',
+    e: asClock(raw.e) ?? '00:00',
   };
   if (raw.k !== undefined) task.k = asKind(raw.k);
   if (typeof raw.m === 'string') task.m = raw.m;
   if (typeof raw.min === 'string') task.min = raw.min;
   if (Array.isArray(raw.days)) {
-    const days = raw.days.map(asWeekday).filter((d): d is Weekday => d !== null);
+    const days = [
+      ...new Set(raw.days.map(asWeekday).filter((d): d is Weekday => d !== null)),
+    ];
     if (days.length) task.days = days;
   }
   if (typeof raw.on === 'boolean') task.on = raw.on;

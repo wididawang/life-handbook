@@ -2,7 +2,7 @@ import { emptyState, isObj, normalizeState, type NormalizeResult } from './schem
 import { STORAGE_KEYS, type LifeState } from './types';
 
 /** localStorage 在隐私模式 / 禁用 Cookie 时会直接抛错，所以每次访问都包一层。 */
-function storage(): Storage | null {
+export function safeStorage(): Storage | null {
   try {
     return typeof window === 'undefined' ? null : window.localStorage;
   } catch {
@@ -10,12 +10,15 @@ function storage(): Storage | null {
   }
 }
 
+/** 备份文件体积上限：超过多半是选错了文件，也可能是恶意构造的超大 JSON。 */
+export const MAX_IMPORT_BYTES = 8 * 1024 * 1024;
+
 export interface LoadResult extends NormalizeResult {
   existed: boolean;
 }
 
 export function loadState(): LoadResult {
-  const store = storage();
+  const store = safeStorage();
   if (!store) return { state: emptyState(), warnings: [], existed: false };
 
   let raw: string | null;
@@ -42,7 +45,7 @@ export function loadState(): LoadResult {
 }
 
 export function saveState(state: LifeState): boolean {
-  const store = storage();
+  const store = safeStorage();
   if (!store) return false;
   try {
     store.setItem(STORAGE_KEYS.life, JSON.stringify(state));
@@ -62,6 +65,9 @@ export type ImportResult =
   | { ok: false; error: string };
 
 export function importBackup(text: string): ImportResult {
+  if (text.length > MAX_IMPORT_BYTES) {
+    return { ok: false, error: '这个文件超过 8 MB，多半不是手帐备份，先确认选对了文件。' };
+  }
   let parsed: unknown;
   try {
     parsed = JSON.parse(text);

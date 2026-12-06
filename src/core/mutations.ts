@@ -83,7 +83,21 @@ export function updateTask(state: LifeState, id: string, patch: Partial<Task>): 
 export function removeTask(state: LifeState, id: string): LifeState {
   const min = { ...state.min };
   delete min[id];
-  return { ...state, tasks: state.tasks.filter((task) => task.id !== id), min };
+
+  // 打卡记录里还留着这个任务 id 的话，会一直存在浏览器里，顺手清干净。
+  let days = state.days;
+  for (const [key, day] of Object.entries(state.days)) {
+    if (!day.st?.[id]) continue;
+    if (days === state.days) days = { ...days };
+    const st = { ...day.st };
+    delete st[id];
+    const nextDay = { ...day };
+    if (Object.keys(st).length) nextDay.st = st;
+    else delete nextDay.st;
+    days[key] = nextDay;
+  }
+
+  return { ...state, tasks: state.tasks.filter((task) => task.id !== id), min, days };
 }
 
 export interface PlaceResult {
@@ -99,7 +113,8 @@ export function placeTask(state: LifeState, id: string, d: Date): PlaceResult {
   let duration = toMin(task.e) - toMin(task.s);
   if (duration < 15) duration = 15;
 
-  const start = findFree(state, d, toMin(task.s), duration);
+  // 已经排着的任务不能跟自己抢位置，否则每次点「排进今天」都会往后挪。
+  const start = findFree(state, d, toMin(task.s), duration, id);
   if (start === null) {
     return { state, message: `今天没有连续 ${duration} 分钟的空白` };
   }

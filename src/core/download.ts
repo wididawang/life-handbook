@@ -8,8 +8,10 @@ export function downloadText(fileName: string, text: string, mime = 'text/plain'
   const link = document.createElement('a');
   link.href = url;
   link.download = fileName;
+  link.rel = 'noopener';
   document.body.appendChild(link);
   link.click();
   link.remove();
-  URL.revokeObjectURL(url);
+  // Safari 里同步 revoke 会把刚点的下载直接掐掉，等一格再回收。
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

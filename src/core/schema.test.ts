@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { normalizeState } from './schema';
 import type { LifeState } from './types';
 import { calc, isLive, planFor, statusOf } from './plan';
-import { importBackup } from './storage';
+import { importBackup, MAX_IMPORT_BYTES } from './storage';
 
 // A faithful copy of the shape produced by the original app. If a future
 // refactor changes the schema, this fixture is the contract that must keep
@@ -104,10 +104,40 @@ describe('planFor / calc', () => {
   });
 });
 
+describe('normalizeState hardening', () => {
+  it('pads clocks and throws away impossible times', () => {
+    const { state } = normalizeState({
+      planEdit: { wk: { g1: { s: '9:00', e: '99:99' } } },
+      tasks: [{ id: 't1', t: '写周报', s: '24:00', e: '09:30' }],
+    });
+    expect(state.planEdit.wk.g1.s).toBe('09:00');
+    expect(state.planEdit.wk.g1.e).toBeUndefined();
+    expect(state.tasks[0].s).toBe('00:00');
+  });
+
+  it('drops impossible dates and duplicate weekday entries', () => {
+    const { state } = normalizeState({
+      days: {
+        '2026-02-30': { st: { w1: 'done' } },
+        '2026-12-04': { st: { w1: 'done' } },
+      },
+      tasks: [{ id: 't1', t: '写周报', s: '09:00', e: '09:30', days: [5, 5, 9] }],
+    });
+    expect(Object.keys(state.days)).toEqual(['2026-12-04']);
+    expect(state.tasks[0].days).toEqual([5]);
+  });
+});
+
 describe('importBackup', () => {
   it('rejects non-JSON', () => {
     const result = importBackup('{not json');
     expect(result.ok).toBe(false);
+  });
+
+  it('rejects a file far larger than any real backup', () => {
+    const result = importBackup('x'.repeat(MAX_IMPORT_BYTES + 1));
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error).toContain('8 MB');
   });
 
   it('normalizes valid backups', () => {

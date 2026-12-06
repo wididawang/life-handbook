@@ -4,6 +4,7 @@
 
 import { OFFLINE_KB, normalizePack } from '../../data/planKnowledge';
 import type { KnowledgePack } from '../../data/planKnowledge';
+import { safeStorage } from '../../core/storage';
 import { pad2 } from '../../core/time';
 import { STORAGE_KEYS } from '../../core/types';
 
@@ -21,9 +22,10 @@ interface CachedShape {
 }
 
 function readCache(): CachedShape | null {
-  if (typeof window === 'undefined' || !window.localStorage) return null;
+  const store = safeStorage();
+  if (!store) return null;
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEYS.knowledge);
+    const raw = store.getItem(STORAGE_KEYS.knowledge);
     if (!raw) return null;
     const parsed: unknown = JSON.parse(raw);
     if (!parsed || typeof parsed !== 'object') return null;
@@ -41,9 +43,10 @@ function writeCache(pack: KnowledgePack): string {
   const checkedAt = `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())} ${pad2(
     now.getHours(),
   )}:${pad2(now.getMinutes())}`;
-  if (typeof window !== 'undefined' && window.localStorage) {
+  const store = safeStorage();
+  if (store) {
     try {
-      window.localStorage.setItem(
+      store.setItem(
         STORAGE_KEYS.knowledge,
         JSON.stringify({ pack, checkedAt } satisfies CachedShape),
       );

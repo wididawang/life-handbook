@@ -31,8 +31,8 @@ export default function ReviewPage({ store }: { store: LifeStore }) {
     summary = `这一周核心 0 / ${totalMust}，还没开张；今天挑最小的那一块先做掉。`;
   } else {
     summary = `这一周核心守住了 ${doneMust} / ${totalMust}，完成度 ${Math.round(ratio * 100)}%。`;
-    // 模块全是 0 时比较“最稳/最掉”没有意义，就不说话了。
-    if (modules.length > 1 && best.p > 0) {
+    // 模块全是 0，或者几个模块并列，比「最稳 / 最掉」没有意义，就不说话了。
+    if (modules.length > 1 && best.p > 0 && best.p > worst.p) {
       summary += `最稳「${best.m}」，最容易掉「${worst.m}」。`;
     }
   }

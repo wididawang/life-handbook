@@ -11,7 +11,7 @@ import {
   toggleQuitLog,
 } from '../../core/mutations';
 import type { LifeStore } from '../../core/store';
-import { exportBackup, importBackup } from '../../core/storage';
+import { exportBackup, importBackup, MAX_IMPORT_BYTES } from '../../core/storage';
 import { pad2, todayKey } from '../../core/time';
 import type { Anniversary, QuitGroup } from '../../core/types';
 import { QG } from '../../data/builtin';
@@ -74,20 +74,35 @@ export default function MorePage({ store }: { store: LifeStore }) {
 
   const restore = async (file: File | undefined): Promise<void> => {
     if (!file) return;
-    const text = await file.text();
+    const reset = (): void => {
+      if (fileRef.current) fileRef.current.value = '';
+    };
+    if (file.size > MAX_IMPORT_BYTES) {
+      say('这个文件超过 8 MB，多半不是手帐备份，先确认选对了文件');
+      reset();
+      return;
+    }
+    let text: string;
+    try {
+      text = await file.text();
+    } catch {
+      say('这个文件读不出来，换个文件试试');
+      reset();
+      return;
+    }
     const result = importBackup(text);
     if (!result.ok) {
       say(`导入失败：${result.error}`);
-      if (fileRef.current) fileRef.current.value = '';
+      reset();
       return;
     }
     if (!window.confirm('导入会用备份覆盖当前数据，确定继续？')) {
-      if (fileRef.current) fileRef.current.value = '';
+      reset();
       return;
     }
     replaceState(result.state);
     say(result.warnings.length ? `已恢复，修正了 ${result.warnings.length} 处` : '备份已恢复');
-    if (fileRef.current) fileRef.current.value = '';
+    reset();
   };
 
   const exportCsv = (kind: 'summary' | 'detail'): void => {

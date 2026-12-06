@@ -8,12 +8,17 @@ import { pad2, WEEKDAY_LABELS } from '../../core/time';
 
 type Cell = string | number;
 
+/**
+ * Excel / WPS 会把 =、+、-、@ 开头的单元格当公式执行。
+ * 用户给任务起的名字进了 CSV，所以统一在前面垫一个单引号，让它老实当文本。
+ */
 const escapeCell = (value: Cell): string => {
   const text = String(value ?? '');
-  if (/[",\n\r]/.test(text)) {
-    return `"${text.replace(/"/g, '""')}"`;
+  const guarded = /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
+  if (/[",\n\r]/.test(guarded)) {
+    return `"${guarded.replace(/"/g, '""')}"`;
   }
-  return text;
+  return guarded;
 };
 
 export const toCsv = (rows: Cell[][]): string =>
