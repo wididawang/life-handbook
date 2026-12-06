@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { resetDiet, setDiet } from '../../core/mutations';
 import type { LifeStore } from '../../core/store';
 import { WEEKDAY_LABELS, parseKey } from '../../core/time';
-import type { DietDay } from '../../core/types';
+import type { DietDay, Weekday } from '../../core/types';
 import { useTodayKey } from '../../core/useToday';
 import { analyzeDiet, applyDietTips, dietOf, isDietBalanced, MEAL_LABELS, mealsOf } from './diet';
 import type { Nutrition } from './diet';
@@ -64,10 +64,13 @@ function DietEditForm({
 
 export default function DietPage({ store }: { store: LifeStore }) {
   const { state, update } = store;
-  const todayWeekday = parseKey(useTodayKey()).getDay();
-  const [weekday, setWeekday] = useState(todayWeekday);
+  const todayWeekday = parseKey(useTodayKey()).getDay() as Weekday;
+  // 没手动挑星期几时跟着「今天」走：跨过零点（或页面一直开着）不会停在昨天的星期。
+  const [picked, setPicked] = useState<Weekday | null>(null);
+  const weekday = picked ?? todayWeekday;
   const [editing, setEditing] = useState(false);
   const [notice, setNotice] = useState('');
+  const isToday = weekday === todayWeekday;
 
   const diet = dietOf(state, weekday);
   const { total, tips } = useMemo(() => analyzeDiet(diet), [diet]);
@@ -108,7 +111,7 @@ export default function DietPage({ store }: { store: LifeStore }) {
             type="button"
             className={`chip${weekday === d ? ' on' : ''}`}
             onClick={() => {
-              setWeekday(d);
+              setPicked(d);
               setEditing(false);
             }}
           >
@@ -120,7 +123,9 @@ export default function DietPage({ store }: { store: LifeStore }) {
       {notice && <p className="notice">{notice}</p>}
 
       <section className="hero diet-hero">
-        <p className="hero-kicker">今天（{WEEKDAY_LABELS[weekday]}）的吃法</p>
+        <p className="hero-kicker">
+          {isToday ? `今天（${WEEKDAY_LABELS[weekday]}）的吃法` : `${WEEKDAY_LABELS[weekday]}的吃法`}
+        </p>
         <div className="stat-row">
           {stats.map((stat) => (
             <span key={stat.label} className={`stat${stat.bad ? ' stat-bad' : ''}`}>
@@ -188,7 +193,7 @@ export default function DietPage({ store }: { store: LifeStore }) {
               key={d}
               className={`item item-click${weekday === d ? ' item-current' : ''}`}
               onClick={() => {
-                setWeekday(d);
+                setPicked(d);
                 setEditing(false);
               }}
             >

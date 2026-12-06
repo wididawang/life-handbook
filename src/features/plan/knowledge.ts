@@ -66,14 +66,24 @@ export function loadKnowledge(): KnowledgeState {
   return { pack: OFFLINE_KB, source: 'offline', checkedAt: '' };
 }
 
+/** 上次同步的毫秒时间戳；`checkedAt` 是「2026-12-06 08:01」这种本地时间。 */
+export function checkedAtMs(checkedAt: string): number {
+  if (!checkedAt) return 0;
+  const ms = new Date(checkedAt.replace(' ', 'T')).getTime();
+  return Number.isNaN(ms) ? 0 : ms;
+}
+
 /** 联网刷新；失败时保留当前可用版本。 */
 export async function refreshKnowledge(
   url = './plan-kb.json',
 ): Promise<KnowledgeState & { message: string }> {
   const current = loadKnowledge();
+  // 网络卡住时 fetch 会一直挂着，按钮也就一直「同步中…」，给它一个上限。
+  const controller = typeof AbortController === 'function' ? new AbortController() : null;
+  const timer = setTimeout(() => controller?.abort(), 8000);
   try {
     // 知识包不走缓存：sw.js 对 plan-kb.json 直接放行到网络。
-    const response = await fetch(url, { cache: 'no-store' });
+    const response = await fetch(url, { cache: 'no-store', signal: controller?.signal });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const data: unknown = await response.json();
     const pack = normalizePack(data);
@@ -89,5 +99,7 @@ export async function refreshKnowledge(
       ...current,
       message: current.source === 'offline' ? '没有网络，正在用离线知识包' : '没连上，继续用上次同步的版本',
     };
+  } finally {
+    clearTimeout(timer);
   }
 }

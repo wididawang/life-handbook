@@ -2,7 +2,7 @@
 // simply fills the cache with new files. Bump CACHE_VERSION when the
 // service worker logic itself changes.
 
-const CACHE_VERSION = 'life-handbook-v8';
+const CACHE_VERSION = 'life-handbook-v9';
 const CORE = [
   './',
   './index.html',
@@ -47,6 +47,16 @@ async function precache() {
         }
       }),
     );
+
+    // 每次部署都会生成新的哈希文件名，旧文件永远不会再被请求。
+    // 不按「index.html 有没有引用」来删（懒加载分包本来就不在里面），
+    // 改成按数量兜底：assets 缓存超过 80 个就从最早进缓存的开始删。
+    const assets = (await cache.keys()).filter((request) =>
+      new URL(request.url).pathname.includes('/assets/'),
+    );
+    if (assets.length > 80) {
+      await Promise.all(assets.slice(0, assets.length - 80).map((request) => cache.delete(request)));
+    }
   } catch {
     // Offline during install: core shell is already cached.
   }

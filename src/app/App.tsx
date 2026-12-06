@@ -1,4 +1,5 @@
 import { Suspense, lazy, useEffect, useState } from 'react';
+import ErrorBoundary from './ErrorBoundary';
 import InstallPrompt from './InstallPrompt';
 import IntroScreen from './IntroScreen';
 import { markIntroSeen, readIntroSeen, shouldShowIntro } from './intro';
@@ -79,14 +80,17 @@ export default function App() {
         </div>
       )}
 
-      <Suspense fallback={<div className="page-loading">正在翻开这一页…</div>}>
-        {tab === 'today' && <TodayPage store={store} />}
-        {tab === 'plan' && <PlanPage store={store} />}
-        {tab === 'note' && <NotesPage store={store} />}
-        {tab === 'diet' && <DietPage store={store} />}
-        {tab === 'review' && <ReviewPage store={store} />}
-        {tab === 'more' && <MorePage store={store} />}
-      </Suspense>
+      {/* 用 tab 当 key：换一页就换一个新的兜底实例，坏掉的那页的报错状态不会跟着走。 */}
+      <ErrorBoundary key={tab}>
+        <Suspense fallback={<div className="page-loading">正在翻开这一页…</div>}>
+          {tab === 'today' && <TodayPage store={store} />}
+          {tab === 'plan' && <PlanPage store={store} />}
+          {tab === 'note' && <NotesPage store={store} />}
+          {tab === 'diet' && <DietPage store={store} />}
+          {tab === 'review' && <ReviewPage store={store} />}
+          {tab === 'more' && <MorePage store={store} />}
+        </Suspense>
+      </ErrorBoundary>
       <InstallPrompt />
     </main>
   );

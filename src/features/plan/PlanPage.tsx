@@ -12,8 +12,9 @@ import {
 } from '../../core/mutations';
 import { analyzeTask, baseTable, build, findFree, isMust, minOf } from '../../core/plan';
 import type { LifeStore } from '../../core/store';
-import { WEEKDAY_LABELS, hm, nowMinutes, parseKey, toMin, todayKey } from '../../core/time';
+import { WEEKDAY_LABELS, hm, nowMinutes, parseKey, toMin } from '../../core/time';
 import type { PlanEdit, PlanItem, PlanTable, Task, TaskKind, Weekday } from '../../core/types';
+import { useTodayKey } from '../../core/useToday';
 import { KIND } from '../../data/builtin';
 import AiPlanner from './AiPlanner';
 import './plan.css';
@@ -85,7 +86,7 @@ function TaskForm({
       e = hm(toMin(s) + 30);
       onNotice?.(`结束早于开始，已按 ${s} 起 30 分钟补上`);
     }
-    onSubmit({ ...draft, t: title, m: draft.m.trim(), s, e });
+    onSubmit({ ...draft, t: title, m: draft.m.trim(), min: draft.min.trim(), s, e });
     if (autoReset) setDraft({ ...draft, t: '', min: '' });
   };
 
@@ -200,7 +201,8 @@ export default function PlanPage({ store }: { store: LifeStore }) {
   const [editingTaskId, setEditingTaskId] = useState<string | null>(null);
   const [notice, setNotice] = useState('');
 
-  const today = parseKey(todayKey());
+  // 页面开着跨过零点时，「排进今天」要排到新的今天，而不是昨天。
+  const today = parseKey(useTodayKey());
   const items = build(state, table);
   const edits = state.planEdit[table] ?? {};
   const deletedIds = Object.keys(edits).filter((id) => edits[id]?.del);

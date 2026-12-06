@@ -2,18 +2,23 @@ import { useMemo, useState } from 'react';
 import { TAGS } from '../../data/builtin';
 import type { DateKey } from '../../core/types';
 import { addNote, removeNote } from '../../core/mutations';
-import { WEEKDAY_LABELS, nowClock, parseKey, todayKey } from '../../core/time';
+import { WEEKDAY_LABELS, nowClock, parseKey } from '../../core/time';
 import type { LifeStore } from '../../core/store';
+import { useTodayKey } from '../../core/useToday';
 import './notes.css';
 
-function formatDay(key: DateKey): string {
+/** 一条记录的字数上限：够写清楚一天，又不至于把 localStorage 撑爆。 */
+const MAX_NOTE = 500;
+
+function formatDay(key: DateKey, today: DateKey): string {
   const date = parseKey(key);
-  const prefix = key === todayKey() ? '今天 · ' : '';
+  const prefix = key === today ? '今天 · ' : '';
   return `${prefix}${date.getMonth() + 1}月${date.getDate()}日 ${WEEKDAY_LABELS[date.getDay()]}`;
 }
 
 export default function NotesPage({ store }: { store: LifeStore }) {
   const { state, update } = store;
+  const today = useTodayKey();
   const [tag, setTag] = useState('');
   const [text, setText] = useState('');
   const [notice, setNotice] = useState('');
@@ -35,7 +40,7 @@ export default function NotesPage({ store }: { store: LifeStore }) {
       setNotice('先写一句');
       return;
     }
-    update((prev) => addNote(prev, todayKey(), value, tag, nowClock()));
+    update((prev) => addNote(prev, today, value.slice(0, MAX_NOTE), tag, nowClock()));
     setText('');
     setNotice('记下了');
   };
@@ -66,6 +71,7 @@ export default function NotesPage({ store }: { store: LifeStore }) {
           <span>今天想记点什么</span>
           <textarea
             value={text}
+            maxLength={MAX_NOTE}
             onChange={(e) => setText(e.target.value)}
             rows={3}
             placeholder="一句话就好"
@@ -90,7 +96,7 @@ export default function NotesPage({ store }: { store: LifeStore }) {
 
       {groups.map((group) => (
         <div key={group.key} className="note-group">
-          <p className="note-group-title">{formatDay(group.key)}</p>
+          <p className="note-group-title">{formatDay(group.key, today)}</p>
           <ul className="list">
             {group.notes.map((note) => (
               <li key={note.id} className="item">

@@ -4,7 +4,7 @@
 import { KIND, ST } from '../../data/builtin';
 import type { LifeState } from '../../core/types';
 import { calc, isLive, planFor, recordOf } from '../../core/plan';
-import { pad2, WEEKDAY_LABELS } from '../../core/time';
+import { pad2, todayKey, WEEKDAY_LABELS } from '../../core/time';
 
 type Cell = string | number;
 
@@ -50,6 +50,7 @@ const monthDays = (date: Date): { key: string; day: Date }[] => {
 
 export function buildMonthSummaryCsv(state: LifeState, date: Date): MonthExport {
   const { y, m } = monthParts(date);
+  const today = todayKey();
   const rows: Cell[][] = [
     ['日期', '星期', '表', '核心完成', '核心应做', '完成度', '弹性达标', '弹性应做', '崩溃日'],
   ];
@@ -57,13 +58,15 @@ export function buildMonthSummaryCsv(state: LifeState, date: Date): MonthExport 
   for (const { key, day } of monthDays(date)) {
     const progress = calc(state, key, day);
     const record = recordOf(state, key);
+    // 还没到的日子不出完成度：0% 看着像「那天全没做」，其实是还没发生。
+    const future = key > today;
     rows.push([
       key,
       WEEKDAY_LABELS[day.getDay()],
       day.getDay() === 0 || day.getDay() === 6 ? '休息日' : '工作日',
       progress.mustDone,
       progress.mustTotal,
-      `${progress.mustTotal ? Math.round((progress.mustDone / progress.mustTotal) * 100) : 0}%`,
+      future ? '—' : `${progress.mustTotal ? Math.round((progress.mustDone / progress.mustTotal) * 100) : 0}%`,
       progress.flexDone,
       progress.flexTotal,
       record.freeze === 1 ? '是' : '',

@@ -132,7 +132,8 @@ function normalizeDiet(raw: unknown): Record<string, DietDay> {
   const out: Record<string, DietDay> = {};
   if (!isObj(raw)) return out;
   for (const [key, value] of Object.entries(raw)) {
-    if (!isObj(value)) continue;
+    // 只认 0-6 这七个星期键，别的键写进去也永远不会被读到，只会让存储越存越大。
+    if (!/^[0-6]$/.test(key) || !isObj(value)) continue;
     out[key] = {
       b: asStr(value.b),
       l: asStr(value.l),
@@ -177,7 +178,7 @@ function normalizeNotes(raw: unknown): Record<DateKey, Note[]> {
       const id = asStr(n.id);
       const text = asStr(n.text);
       if (!id || !text) return null;
-      return { id, hm: asStr(n.hm), tag: asStr(n.tag), text };
+      return { id, hm: asClock(n.hm) ?? '', tag: asStr(n.tag), text };
     }).filter((n): n is Note => n !== null);
     if (notes.length) out[key] = notes;
   }

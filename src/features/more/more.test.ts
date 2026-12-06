@@ -124,4 +124,12 @@ describe('CSV export', () => {
     expect(data.csv).toContain('已完成');
     expect(data.csv).toContain('未记录');
   });
+
+  it('leaves the score blank for days that have not happened yet', () => {
+    const future = new Date(new Date().getFullYear() + 30, 0, 1);
+    const data = buildMonthSummaryCsv(emptyState(), future);
+    const rows = data.csv.split('\r\n').slice(1);
+    expect(rows.length).toBeGreaterThan(27);
+    expect(rows.every((row) => row.includes('—'))).toBe(true);
+  });
 });

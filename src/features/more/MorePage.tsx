@@ -12,8 +12,9 @@ import {
 } from '../../core/mutations';
 import type { LifeStore } from '../../core/store';
 import { exportBackup, importBackup, MAX_IMPORT_BYTES } from '../../core/storage';
-import { pad2, todayKey } from '../../core/time';
-import type { Anniversary, QuitGroup } from '../../core/types';
+import { pad2, parseKey, todayKey } from '../../core/time';
+import type { Anniversary, LifeState, QuitGroup } from '../../core/types';
+import { useTodayKey } from '../../core/useToday';
 import { QG } from '../../data/builtin';
 import { anniInfo } from './anni';
 import { buildMonthDetailCsv, buildMonthSummaryCsv } from './exportCsv';
@@ -27,14 +28,18 @@ const thisMonth = (): string => {
 
 export default function MorePage({ store }: { store: LifeStore }) {
   const { state, update, replaceState } = store;
+  const todayKeyValue = useTodayKey();
   const [title, setTitle] = useState('');
-  const [date, setDate] = useState(todayKey());
+  const [date, setDate] = useState(todayKey);
   const [repeat, setRepeat] = useState(true);
   const [quitName, setQuitName] = useState('');
   const [month, setMonth] = useState(thisMonth);
   const [message, setMessage] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
   const toastTimer = useRef<number | undefined>(undefined);
+  /** 导入前的数据快照：万一选错文件，还能一键退回去。 */
+  const undoRef = useRef<LifeState | null>(null);
+  const [canUndo, setCanUndo] = useState(false);
 
   useEffect(() => () => window.clearTimeout(toastTimer.current), []);
 
@@ -68,8 +73,17 @@ export default function MorePage({ store }: { store: LifeStore }) {
   };
 
   const backup = (): void => {
-    downloadText(`生活手帐备份-${todayKey()}.json`, exportBackup(state), 'application/json');
+    downloadText(`生活手帐备份-${todayKeyValue}.json`, exportBackup(state), 'application/json');
     say('备份已下载');
+  };
+
+  const undoImport = (): void => {
+    const snapshot = undoRef.current;
+    if (!snapshot) return;
+    replaceState(snapshot);
+    undoRef.current = null;
+    setCanUndo(false);
+    say('已退回导入前的数据');
   };
 
   const restore = async (file: File | undefined): Promise<void> => {
@@ -100,8 +114,14 @@ export default function MorePage({ store }: { store: LifeStore }) {
       reset();
       return;
     }
+    undoRef.current = state;
+    setCanUndo(true);
     replaceState(result.state);
-    say(result.warnings.length ? `已恢复，修正了 ${result.warnings.length} 处` : '备份已恢复');
+    say(
+      result.warnings.length
+        ? `已恢复，修正了 ${result.warnings.length} 处，点「撤回导入」可以退回去`
+        : '备份已恢复，点「撤回导入」可以退回去',
+    );
     reset();
   };
 
@@ -162,6 +182,7 @@ export default function MorePage({ store }: { store: LifeStore }) {
           <input
             type="text"
             placeholder="比如：结婚纪念日"
+            maxLength={20}
             value={title}
             onChange={(e) => setTitle(e.target.value)}
           />
@@ -184,7 +205,8 @@ export default function MorePage({ store }: { store: LifeStore }) {
         {state.quit.length === 0 && <p className="hint">还没有要停的习惯。</p>}
 
         {state.quit.map((q) => {
-          const stats = quitStats(q);
+          // 用今天这个 key 算，跨过零点后「今天守住了」不会还停在昨天。
+          const stats = quitStats(q, parseKey(todayKeyValue));
           return (
             <div key={q.id} className="quit-card">
               <div className="quit-head">
@@ -195,7 +217,7 @@ export default function MorePage({ store }: { store: LifeStore }) {
                 <button
                   type="button"
                   className={`btn btn-sm${stats.todayKept ? ' btn-on' : ''}`}
-                  onClick={() => update((s) => toggleQuitLog(s, q.id, todayKey()))}
+                  onClick={() => update((s) => toggleQuitLog(s, q.id, todayKeyValue))}
                 >
                   {stats.todayKept ? '今天守住了 ✓' : '今天守住了'}
                 </button>
@@ -224,6 +246,7 @@ export default function MorePage({ store }: { store: LifeStore }) {
                         <input
                           type="text"
                           placeholder={`办法 ${index + 1}`}
+                          maxLength={30}
                           value={value}
                           onChange={(e) =>
                             update((s) =>
@@ -259,6 +282,7 @@ export default function MorePage({ store }: { store: LifeStore }) {
           <input
             type="text"
             placeholder="比如：睡前刷手机"
+            maxLength={20}
             value={quitName}
             onChange={(e) => setQuitName(e.target.value)}
           />
@@ -285,6 +309,11 @@ export default function MorePage({ store }: { store: LifeStore }) {
           >
             导入备份
           </button>
+          {canUndo && (
+            <button type="button" className="btn" onClick={undoImport}>
+              撤回导入
+            </button>
+          )}
           <input
             ref={fileRef}
             type="file"

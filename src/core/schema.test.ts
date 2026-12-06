@@ -126,6 +126,15 @@ describe('normalizeState hardening', () => {
     expect(Object.keys(state.days)).toEqual(['2026-12-04']);
     expect(state.tasks[0].days).toEqual([5]);
   });
+
+  it('keeps only real weekday meal slots and cleans note times', () => {
+    const { state } = normalizeState({
+      diet: { '5': { b: '米饭' }, '99': { b: '野数据' }, monday: { b: '野数据' } },
+      notes: { '2026-12-04': [{ id: 'n1', text: '记一句', hm: '9:05' }] },
+    });
+    expect(Object.keys(state.diet)).toEqual(['5']);
+    expect(state.notes['2026-12-04'][0].hm).toBe('09:05');
+  });
 });
 
 describe('importBackup', () => {

@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { LifeStore } from '../../core/store';
-import { todayKey } from '../../core/time';
-import { loadKnowledge, refreshKnowledge, type KnowledgeState } from './knowledge';
+import { useTodayKey } from '../../core/useToday';
+import { checkedAtMs, loadKnowledge, refreshKnowledge, type KnowledgeState } from './knowledge';
 import { analyzeWeek, applyAdvice, buildAdvice, summaryOf, type Advice } from './planner';
 import './plan.css';
+
+/** 同一份知识包 6 小时内不再重复拉取，来回切页面不会每次都联网。 */
+const SYNC_INTERVAL = 6 * 60 * 60 * 1000;
 
 interface Props {
   store: LifeStore;
@@ -17,12 +20,15 @@ export function AiPlanner({ store, onNotice }: Props) {
   const [syncing, setSyncing] = useState(false);
   const [applied, setApplied] = useState<string[]>([]);
 
-  const endKey = todayKey();
+  const endKey = useTodayKey();
   const stats = useMemo(() => analyzeWeek(state, endKey), [state, endKey]);
   const advice = useMemo(() => buildAdvice(stats, kb.pack), [stats, kb.pack]);
 
+  const lastChecked = checkedAtMs(kb.checkedAt);
+
   useEffect(() => {
-    // 启动时安静地同步一次，失败不影响离线使用。
+    // 启动时安静地同步一次（刚同步过就跳过），失败不影响离线使用。
+    if (lastChecked && Date.now() - lastChecked < SYNC_INTERVAL) return;
     let alive = true;
     void refreshKnowledge().then((next) => {
       if (alive) setKb(next);
@@ -30,7 +36,7 @@ export function AiPlanner({ store, onNotice }: Props) {
     return () => {
       alive = false;
     };
-  }, []);
+  }, [lastChecked]);
 
   const sync = useCallback(async () => {
     setSyncing(true);

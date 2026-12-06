@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { parseKey, todayKey } from '../core/time';
 import { monthCells, monthLabel, shiftMonth } from './calendar';
 import './date-picker.css';
@@ -14,6 +14,7 @@ interface Props {
 
 /** 日期模块点开后的月历，选一天就进那天的数据。 */
 export function DatePicker({ open, value, onPick, onClose }: Props) {
+  const sheetRef = useRef<HTMLDivElement>(null);
   const [ym, setYm] = useState(() => {
     const d = parseKey(value);
     return { year: d.getFullYear(), month: d.getMonth() + 1 };
@@ -25,10 +26,45 @@ export function DatePicker({ open, value, onPick, onClose }: Props) {
     setYm({ year: d.getFullYear(), month: d.getMonth() + 1 });
   }, [open, value]);
 
+  // 弹层打开时把焦点搬进来（选中的那天），关掉再还给原来那个日期按钮。
+  useEffect(() => {
+    if (!open) return;
+    const back = document.activeElement as HTMLElement | null;
+    const timer = window.setTimeout(() => {
+      const sheet = sheetRef.current;
+      if (!sheet) return;
+      const selected = sheet.querySelector<HTMLElement>('[aria-pressed="true"]');
+      const target = selected ?? sheet.querySelector<HTMLElement>('button');
+      target?.focus();
+    }, 0);
+    return () => {
+      window.clearTimeout(timer);
+      back?.focus?.();
+    };
+  }, [open]);
+
   useEffect(() => {
     if (!open) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
+      if (event.key === 'Escape') {
+        onClose();
+        return;
+      }
+      if (event.key !== 'Tab') return;
+      // 焦点在弹层里转圈，别跑到后面的标签栏去。
+      const sheet = sheetRef.current;
+      if (!sheet) return;
+      const buttons = [...sheet.querySelectorAll<HTMLElement>('button:not([disabled])')];
+      if (!buttons.length) return;
+      const first = buttons[0];
+      const last = buttons[buttons.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -47,7 +83,7 @@ export function DatePicker({ open, value, onPick, onClose }: Props) {
         if (event.target === event.currentTarget) onClose();
       }}
     >
-      <div className="cal-sheet" role="dialog" aria-modal="true" aria-label="选择日期">
+      <div className="cal-sheet" role="dialog" aria-modal="true" aria-label="选择日期" ref={sheetRef}>
         <div className="cal-head">
           <button
             type="button"

@@ -11,9 +11,11 @@ const fmt = (d: Date): string => `${d.getMonth() + 1}月${d.getDate()}日`;
 
 export default function ReviewPage({ store }: { store: LifeStore }) {
   const { state } = store;
-  const [reference, setReference] = useState(() => new Date());
+  // 用「相对今天第几周」记位置，跨过零点时整页自然跟着往后挪，不会卡在上周。
+  const [offset, setOffset] = useState(0);
   const todayKeyValue = useTodayKey();
   const today = useMemo(() => parseKey(todayKeyValue), [todayKeyValue]);
+  const reference = useMemo(() => addDays(today, offset * 7), [today, offset]);
 
   const review = useMemo(() => buildWeeklyReview(state, reference), [state, reference]);
   const heat = useMemo(() => buildLast30(state, today), [state, today]);
@@ -52,10 +54,18 @@ export default function ReviewPage({ store }: { store: LifeStore }) {
             <h3>这一周（{fmt(weekStart)} → {fmt(weekEnd)}）</h3>
           </div>
           <div className="date-nav">
-            <button type="button" aria-label="上一周" onClick={() => setReference(addDays(reference, -7))}>
+            <button
+              type="button"
+              aria-label="上一周"
+              onClick={() => setOffset((prev) => prev - 1)}
+            >
               ‹
             </button>
-            <button type="button" aria-label="下一周" onClick={() => setReference(addDays(reference, 7))}>
+            <button
+              type="button"
+              aria-label="下一周"
+              onClick={() => setOffset((prev) => prev + 1)}
+            >
               ›
             </button>
           </div>
