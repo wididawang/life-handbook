@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { newId } from '../../core/ids';
 import {
   addTask,
@@ -39,6 +39,9 @@ const PARTS: { id: DayPart; label: string; range: string }[] = [
   { id: 'pm', label: '下午', range: '12:00 – 17:59' },
   { id: 'night', label: '晚上', range: '18:00 – 23:59' },
 ];
+
+/** 折叠状态放在模块里：切到别的页再回来，还是刚才折好的样子；关掉应用就重来。 */
+const foldedMemo: Partial<Record<PlanTable, Record<string, boolean>>> = {};
 
 interface Draft {
   t: string;
@@ -249,9 +252,18 @@ export default function PlanPage({ store }: { store: LifeStore }) {
   const { state, update } = store;
   const [table, setTable] = useState<PlanTable>('wk');
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [folded, setFolded] = useState<Record<string, boolean>>({});
   const [editingTaskId, setEditingTaskId] = useState<string | null>(null);
   const { items: notices, say: setNotice } = useFlash(5000);
+
+  // 折叠按表分开记：模板表和本周表各折各的；跳去「今天」看一眼再回来，还是刚才的样子。
+  const [folded, setFoldedState] = useState<Record<string, boolean>>(() => foldedMemo[table] ?? {});
+  const setFolded = (next: Record<string, boolean>): void => {
+    foldedMemo[table] = next;
+    setFoldedState(next);
+  };
+  useEffect(() => {
+    setFoldedState(foldedMemo[table] ?? {});
+  }, [table]);
 
   // 页面开着跨过零点时，「排进今天」要排到新的今天，而不是昨天。
   const today = parseKey(useTodayKey());
@@ -480,10 +492,10 @@ export default function PlanPage({ store }: { store: LifeStore }) {
                 // 这一段正开着编辑表单时，点标题就当「收起来」：先关表单再折，别点了没反应。
                 if (group.some((item) => item.id === editingId)) {
                   setEditingId(null);
-                  setFolded((prev) => ({ ...prev, [part.id]: true }));
+                  setFolded({ ...folded, [part.id]: true });
                   return;
                 }
-                setFolded((prev) => ({ ...prev, [part.id]: !prev[part.id] }));
+                setFolded({ ...folded, [part.id]: !folded[part.id] });
               }}
             >
               <span className="part-name">{part.label}</span>

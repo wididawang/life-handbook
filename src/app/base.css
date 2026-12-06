@@ -277,6 +277,21 @@ button:disabled {
   transform: translateY(1px);
 }
 
+/* 翻到头的那一头灰下去，别让人以为点了没反应。 */
+.date-nav button:disabled {
+  opacity: 0.42;
+  box-shadow: none;
+  border-color: var(--line);
+  color: var(--ink-faint);
+}
+
+.date-nav button:disabled:hover,
+.date-nav button:disabled:active {
+  border-color: var(--line);
+  box-shadow: none;
+  transform: none;
+}
+
 .date-label {
   font-size: 13.5px;
   letter-spacing: 0.02em;

@@ -25,6 +25,9 @@ export default function ReviewPage({ store }: { store: LifeStore }) {
 
   const weekStart = startOfWeek(reference);
   const weekEnd = addDays(weekStart, 6);
+  // 往后翻没有意义：本周已经是最后一页，所以「›」到顶就停，并允许一键回到本周。
+  const weekTitle =
+    offset === 0 ? '这一周' : offset === -1 ? '上一周' : `${-offset} 周前`;
   const { totalMust, doneMust, modules, days } = review;
   const best = modules[0];
   const worst = modules[modules.length - 1];
@@ -54,7 +57,7 @@ export default function ReviewPage({ store }: { store: LifeStore }) {
       <section className="card review-week">
         <div className="section-head">
           <div>
-            <h3>这一周（{fmt(weekStart)} → {fmt(weekEnd)}）</h3>
+            <h3>{weekTitle}（{fmt(weekStart)} → {fmt(weekEnd)}）</h3>
           </div>
           <div className="date-nav">
             <button
@@ -67,6 +70,8 @@ export default function ReviewPage({ store }: { store: LifeStore }) {
             <button
               type="button"
               aria-label="下一周"
+              title={offset >= 0 ? '已经是本周了' : undefined}
+              disabled={offset >= 0}
               onClick={() => setOffset((prev) => prev + 1)}
             >
               ›
@@ -93,6 +98,14 @@ export default function ReviewPage({ store }: { store: LifeStore }) {
             </div>
           ))}
         </div>
+
+        {offset !== 0 && (
+          <div className="week-back-row">
+            <button type="button" className="chip week-back" onClick={() => setOffset(0)}>
+              回到本周
+            </button>
+          </div>
+        )}
 
         <p className="review-summary">{summary}</p>
         {compare.hasPrev && (
