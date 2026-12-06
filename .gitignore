@@ -174,3 +174,9 @@
 *.lz
 *.lzma
 *.iso
+
+# 视觉回归的临时产物（基线 visual/baseline 要提交）
+**/visual/current/
+**/visual/diff/
+**/test-results/
+**/playwright-report/

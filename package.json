@@ -8,7 +8,10 @@
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "typecheck": "tsc -b --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "visual": "npm run build && node scripts/visual/run.mjs",
+    "visual:shots": "npm run build && node scripts/visual/run.mjs --shots",
+    "visual:update": "npm run build && node scripts/visual/run.mjs --update"
   },
   "dependencies": {
     "preact": "^11.2.0"
@@ -17,6 +20,9 @@
     "@preact/preset-vite": "^2.10.6",
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
+    "pixelmatch": "^8.0.0",
+    "playwright": "^1.65.2",
+    "pngjs": "^7.0.0",
     "typescript": "^5.7.2",
     "vite": "^6.0.7",
     "vitest": "^5.1.2"
