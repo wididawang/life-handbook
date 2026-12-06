@@ -1,0 +1,75 @@
+name: Visual check
+
+on:
+  push:
+    branches: [master, main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      update_baseline:
+        description: 重新生成基线并提交
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: visual-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  visual:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 20
+          cache: npm
+
+      # 基线是在这个字体环境下生成的，换成别的字体会整屏「都不一样」。
+      - name: Install CJK fonts
+        run: sudo apt-get update && sudo apt-get install -y fonts-noto-cjk
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Build
+        run: npm run build
+
+      - name: Shoot and compare
+        id: shoot
+        run: node scripts/visual/run.mjs ${{ inputs.update_baseline && '--update' || '' }}
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: visual-screenshots
+          path: |
+            visual/current
+            visual/diff
+          if-no-files-found: ignore
+          retention-days: 14
+
+      # 只有「手动要求重做基线」或「仓库里还一张基线都没有」时才往回写，
+      # 平时的提交永远只读。
+      - name: Commit baselines
+        if: ${{ inputs.update_baseline || steps.shoot.outputs.bootstrapped == '1' }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add visual/baseline
+          if git diff --cached --quiet; then
+            echo "基线没有变化"
+          else
+            git commit -m "视觉基线：CI 生成 [skip ci]"
+            git push
+          fi
