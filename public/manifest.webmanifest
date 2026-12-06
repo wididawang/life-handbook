@@ -29,5 +29,28 @@
       "type": "image/png",
       "purpose": "maskable"
     }
+  ],
+  "shortcuts": [
+    {
+      "name": "写一条记录",
+      "short_name": "记录",
+      "description": "直接打开记录页",
+      "url": "./?tab=note",
+      "icons": [{ "src": "icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "看今天的计划",
+      "short_name": "计划",
+      "description": "直接打开计划页",
+      "url": "./?tab=plan",
+      "icons": [{ "src": "icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "本周复盘",
+      "short_name": "复盘",
+      "description": "直接打开复盘页",
+      "url": "./?tab=review",
+      "icons": [{ "src": "icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
   ]
 }

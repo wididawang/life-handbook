@@ -12,6 +12,7 @@ import { useAutoDone } from '../core/useAutoDone';
 import { startReminderLoop } from '../core/remind';
 import { applyUpdate, subscribeUpdate } from '../core/update';
 import { blocksSwipe, stepTab, swipeDir, type SwipeDir } from '../ui/swipe';
+import { pickTab } from './tablink';
 
 const TodayPage = lazy(() => import('../features/today/TodayPage'));
 const PlanPage = lazy(() => import('../features/plan/PlanPage'));
@@ -37,11 +38,10 @@ const TAB_IDS = TABS.map((item) => item.id);
 const reduceMotion = (): boolean =>
   window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 
-/** 开发时可以用 `?tab=plan` 直接落到某一页，方便逐页核对样式；正式构建一律从「今天」进。 */
+/** `?tab=plan` / `#plan` 直接落到某一页：桌面收藏和系统快捷方式用得上，认不出来就从「今天」进。 */
 function initialTab(): Tab {
-  if (!import.meta.env.DEV) return 'today';
-  const wanted = new URLSearchParams(window.location.search).get('tab');
-  return TABS.some((item) => item.id === wanted) ? (wanted as Tab) : 'today';
+  const picked = pickTab(window.location.search, window.location.hash, TAB_IDS);
+  return (picked as Tab | null) ?? 'today';
 }
 
 export default function App() {
@@ -62,6 +62,22 @@ export default function App() {
   stateRef.current = state;
 
   useEffect(() => subscribeUpdate(setUpdateReady), []);
+
+  // 落到指定页之后就把地址擦干净：刷新和分享都不会带着一条指向别页的地址。
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    let dirty = false;
+    if (url.searchParams.has('tab')) {
+      url.searchParams.delete('tab');
+      dirty = true;
+    }
+    const hash = url.hash.replace(/^#/, '');
+    if (hash && (TAB_IDS as readonly string[]).includes(hash)) {
+      url.hash = '';
+      dirty = true;
+    }
+    if (dirty) window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
+  }, []);
 
   useEffect(() => {
     const up = (): void => setOnline(true);
