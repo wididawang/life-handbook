@@ -475,8 +475,16 @@ export default function PlanPage({ store }: { store: LifeStore }) {
               type="button"
               className="part-toggle"
               aria-expanded={!isFolded}
-              aria-controls={`part-${part.id}`}
-              onClick={() => setFolded((prev) => ({ ...prev, [part.id]: !prev[part.id] }))}
+              aria-controls={isFolded ? undefined : `part-${part.id}`}
+              onClick={() => {
+                // 这一段正开着编辑表单时，点标题就当「收起来」：先关表单再折，别点了没反应。
+                if (group.some((item) => item.id === editingId)) {
+                  setEditingId(null);
+                  setFolded((prev) => ({ ...prev, [part.id]: true }));
+                  return;
+                }
+                setFolded((prev) => ({ ...prev, [part.id]: !prev[part.id] }));
+              }}
             >
               <span className="part-name">{part.label}</span>
               <span className="part-range">{part.range}</span>

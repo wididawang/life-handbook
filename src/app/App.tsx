@@ -83,16 +83,21 @@ export default function App() {
 
   // 换页时回到页首：在「计划」翻到底再点「今天」，不该还停在半截。
   // 点当前这一页不动，免得手滑把正在看的位置弄丢。
+  const slideRef = useRef<Animation | null>(null);
+
   const goTab = (next: Tab, dir?: SwipeDir): void => {
     if (next === tab) return;
     setTab(next);
     window.scrollTo({ top: 0 });
     // 换页后把焦点搬过去：键盘和读屏用户不会还停在旧的标签上。
-    window.setTimeout(() => pageRef.current?.focus(), 0);
+    // preventScroll：换页已经回到页首了，别让聚焦再把视口拽走。
+    window.setTimeout(() => pageRef.current?.focus({ preventScroll: true }), 0);
     // 滑动切页给一点点位移，方向对得上手指；点标签不滑，免得每次点都晃。
     const el = pageRef.current;
     if (dir && el && !reduceMotion() && typeof el.animate === 'function') {
-      el.animate(
+      // 连滑两下时把上一段动画收掉，不然两段位移会叠在一起。
+      slideRef.current?.cancel();
+      slideRef.current = el.animate(
         [
           { transform: `translateX(${dir === 'next' ? 26 : -26}px)`, opacity: 0.6 },
           { transform: 'none', opacity: 1 },

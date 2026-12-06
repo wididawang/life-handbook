@@ -146,7 +146,8 @@ button:disabled {
   calc(18px + env(safe-area-inset-right))
   13px
   calc(18px + env(safe-area-inset-left));
-  background: rgba(245, 238, 225, 0.88);
+  /* 0.94：不靠背景模糊也压得住底下的字，老设备不支持 backdrop-filter 时不会透字。 */
+  background: rgba(245, 238, 225, 0.96);
   backdrop-filter: blur(14px) saturate(1.15);
   border-bottom: 1px solid rgba(230, 218, 198, 0.75);
 }
@@ -575,6 +576,12 @@ button:disabled {
 /* 卡片里面的小标题不需要再顶出一截外边距。 */
 .card .section-head {
   margin-top: 0;
+}
+
+/* 卡内小标题和提示并排时，提示一长就会把小标题压成竖排（「外 / 观」），别让它缩。 */
+.card .section-head h3 {
+  flex: 0 0 auto;
+  white-space: nowrap;
 }
 
 .section-head h2 {
@@ -1127,7 +1134,7 @@ html[data-theme="dark"] body {
   }
 
 html[data-theme="dark"] .topbar {
-    background: rgba(21, 18, 14, 0.86);
+    background: rgba(21, 18, 14, 0.95);
     border-bottom-color: rgba(255, 255, 255, 0.06);
   }
 
@@ -1327,3 +1334,4 @@ html[data-theme="dark"] ::-webkit-scrollbar-thumb:hover {
     padding-inline: 4px;
   }
 }
+
