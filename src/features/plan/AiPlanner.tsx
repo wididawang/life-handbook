@@ -132,7 +132,12 @@ export function AiPlanner({ store, onNotice }: Props) {
 
       <p className="ai-foot">
         知识包 v{kb.pack.version} · {sourceLabel}
-        {kb.checkedAt ? ` · 上次同步 ${kb.checkedAt}` : ''}
+        {kb.checkedAt && (
+          <>
+            <br />
+            <span className="nowrap">上次同步 {kb.checkedAt}</span>
+          </>
+        )}
         <br />
         建议由本地规则引擎根据你的真实打卡算出，断网也能用。
       </p>

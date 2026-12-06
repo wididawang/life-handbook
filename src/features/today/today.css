@@ -408,6 +408,17 @@
   color: #7c571f;
 }
 
+/* 320 宽上文字和两个按钮排不进一行：文字独占一行，两个按钮对半分第二行。 */
+@media (max-width: 360px) {
+  .auto-bar-text {
+    flex: 1 1 100%;
+  }
+  .auto-bar .btn {
+    flex: 1 1 0;
+    justify-content: center;
+  }
+}
+
 .hero-main {
   display: flex;
   align-items: center;

@@ -481,7 +481,8 @@ export default function MorePage({ store }: { store: LifeStore }) {
         </div>
 
         <p className="hint">
-          本机数据约 {usedKB} KB · 上次备份：{backupText}
+          本机数据约 {usedKB} KB
+          {backupAt ? ` · 上次备份：${backupText}` : ''}
         </p>
         {backupDays >= 30 ? (
           <p className="hint hint-warn">

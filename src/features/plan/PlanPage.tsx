@@ -190,7 +190,7 @@ function TaskForm({
       {showDays && (
         <div className="field field-wide">
           <span>哪天</span>
-          <div className="day-chips">
+          <div className="day-chips chips-even">
             {WEEK_ORDER.map((d) => (
               <button
                 key={d}

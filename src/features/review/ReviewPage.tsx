@@ -57,7 +57,10 @@ export default function ReviewPage({ store }: { store: LifeStore }) {
       <section className="card review-week">
         <div className="section-head">
           <div>
-            <h3>{weekTitle}（{fmt(weekStart)} → {fmt(weekEnd)}）</h3>
+            <h3>
+              {weekTitle}（<span className="nowrap">{fmt(weekStart)}</span> →{' '}
+              <span className="nowrap">{fmt(weekEnd)}</span>）
+            </h3>
           </div>
           <div className="date-nav">
             <button

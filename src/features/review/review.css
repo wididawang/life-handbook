@@ -16,6 +16,26 @@
   color: #2f2a1f;
 }
 
+/* 这一周的标题带一整段日期区间，窄屏上要能折行。 */
+.review-week .section-head h3 {
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: normal;
+}
+
+/* 320 这种窄屏上标题和两个小按钮挤不下：标题独占一行，按钮右对齐落到下面。 */
+@media (max-width: 360px) {
+  .review-week .section-head {
+    flex-wrap: wrap;
+  }
+  .review-week .section-head > div:first-child {
+    flex: 1 1 100%;
+  }
+  .review-week .date-nav {
+    margin-left: auto;
+  }
+}
+
 /* 一周的进度：一天一行，细条 + 百分比，今天整行加重。 */
 .week-bars {
   display: flex;

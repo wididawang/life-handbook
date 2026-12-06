@@ -141,7 +141,7 @@ export function TaskCard({
             ? '自动记的还没确认'
             : status
               ? '这张已定，可继续回看'
-              : '定了这张，才翻开下一张'}
+              : '定了才翻下一张'}
         </span>
         <button type="button" className="card-nav-btn" disabled={!canNext || leaving} onClick={onNext}>
           下一张 ›

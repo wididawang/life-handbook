@@ -63,6 +63,11 @@ export default function NotesPage({ store }: { store: LifeStore }) {
 
   const total = groups.reduce((sum, group) => sum + group.notes.length, 0);
   const filtering = Boolean(query.trim() || filterTag || span !== 'all');
+  // 一条都还没写过的时候，搜索和标签都是摆设，先把它们收起来。
+  const saved = useMemo(
+    () => Object.values(state.notes).reduce((sum, list) => sum + list.length, 0),
+    [state.notes],
+  );
 
   const submit = () => {
     const value = text.trim();
@@ -146,55 +151,59 @@ export default function NotesPage({ store }: { store: LifeStore }) {
       <div className="section-head section-gap">
         <div>
           <h2>过往记录</h2>
-          <p className="hint">
-            共 {total} 条{filtering ? ' · 筛选中' : ''}
-          </p>
+          {saved > 0 && (
+            <p className="hint">
+              共 {total} 条{filtering ? ' · 筛选中' : ''}
+            </p>
+          )}
         </div>
       </div>
 
-      <div className="note-filter">
-        <input
-          type="search"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="搜内容或标签"
-          aria-label="搜索记录"
-        />
-        <div className="segmented span-switch" role="group" aria-label="按时间筛选">
-          {NOTE_SPANS.map((item) => (
+      {saved > 0 && (
+        <div className="note-filter">
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="搜内容或标签"
+            aria-label="搜索记录"
+          />
+          <div className="segmented span-switch" role="group" aria-label="按时间筛选">
+            {NOTE_SPANS.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                className={span === item.id ? 'on' : ''}
+                aria-pressed={span === item.id}
+                onClick={() => setSpan(item.id)}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+          <div className="day-chips">
             <button
-              key={item.id}
               type="button"
-              className={span === item.id ? 'on' : ''}
-              aria-pressed={span === item.id}
-              onClick={() => setSpan(item.id)}
+              className={`chip${filterTag === '' ? ' on' : ''}`}
+              aria-pressed={filterTag === ''}
+              onClick={() => setFilterTag('')}
             >
-              {item.label}
+              所有标签
             </button>
-          ))}
+            {TAGS.map((item) => (
+              <button
+                key={item}
+                type="button"
+                className={`chip${filterTag === item ? ' on' : ''}`}
+                aria-pressed={filterTag === item}
+                onClick={() => setFilterTag(filterTag === item ? '' : item)}
+              >
+                {item}
+              </button>
+            ))}
+          </div>
         </div>
-        <div className="day-chips">
-          <button
-            type="button"
-            className={`chip${filterTag === '' ? ' on' : ''}`}
-            aria-pressed={filterTag === ''}
-            onClick={() => setFilterTag('')}
-          >
-            所有标签
-          </button>
-          {TAGS.map((item) => (
-            <button
-              key={item}
-              type="button"
-              className={`chip${filterTag === item ? ' on' : ''}`}
-              aria-pressed={filterTag === item}
-              onClick={() => setFilterTag(filterTag === item ? '' : item)}
-            >
-              {item}
-            </button>
-          ))}
-        </div>
-      </div>
+      )}
 
       {groups.length === 0 && (
         <p className="empty">

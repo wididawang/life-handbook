@@ -131,7 +131,7 @@ export default function DietPage({ store }: { store: LifeStore }) {
       <Toast items={notices} />
 
       <section className="hero diet-hero">
-        <div className="day-chips weekday-chips">
+        <div className="day-chips chips-even weekday-chips">
           {WEEK_ORDER.map((d) => (
             <button
               key={d}

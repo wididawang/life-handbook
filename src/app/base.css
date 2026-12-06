@@ -588,6 +588,11 @@ button:disabled {
   margin-top: 36px;
 }
 
+/* 日期、时间戳这类不该从中间断开的短串。 */
+.nowrap {
+  white-space: nowrap;
+}
+
 /* 卡片里面的小标题不需要再顶出一截外边距。 */
 .card .section-head {
   margin-top: 0;
@@ -847,6 +852,19 @@ button:disabled {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+}
+
+/* 正好七个（星期几）：等宽排一行，别出现「六上、一个掉到第二行」。 */
+.chips-even {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.chips-even .chip {
+  min-width: 0;
+  padding-inline: 0;
+  text-align: center;
 }
 
 .chip {
