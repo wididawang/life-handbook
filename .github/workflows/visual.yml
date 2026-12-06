@@ -7,7 +7,11 @@ on:
   workflow_dispatch:
     inputs:
       update_baseline:
-        description: 重新生成基线并提交
+        description: 只补缺的基线，已有的不碰
+        type: boolean
+        default: false
+      rebuild_baseline:
+        description: 连已有基线一起重写（渲染环境真的变了才用）
         type: boolean
         default: false
 
@@ -38,6 +42,13 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # 浏览器包两百多兆，按 lockfile 缓存，省掉每次重下。
+      - name: Cache Playwright browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: pw-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
 
@@ -46,7 +57,10 @@ jobs:
 
       - name: Shoot and compare
         id: shoot
-        run: node scripts/visual/run.mjs ${{ inputs.update_baseline && '--update' || '' }}
+        env:
+          UPDATE: ${{ inputs.update_baseline && '--update' || '' }}
+          REBUILD: ${{ inputs.rebuild_baseline && '--rebuild' || '' }}
+        run: node scripts/visual/run.mjs $UPDATE $REBUILD
 
       - name: Upload screenshots
         if: always()
@@ -59,10 +73,10 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-      # 只有「手动要求重做基线」或「仓库里还一张基线都没有」时才往回写，
-      # 平时的提交永远只读。
+      # 只有脚本这次真的写了文件、且不是 PR 时才往回提交。
+      # PR 里 checkout 的是合并引用，往它上面 push 只会失败，还会把基线写脏。
       - name: Commit baselines
-        if: ${{ inputs.update_baseline || steps.shoot.outputs.bootstrapped == '1' }}
+        if: ${{ github.event_name != 'pull_request' && steps.shoot.outputs.wrote == '1' }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
