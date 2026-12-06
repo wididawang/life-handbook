@@ -335,6 +335,59 @@ function readPng(buffer) {
   return PNG.sync.read(buffer);
 }
 
+/**
+ * 几张图左右拼成一张，底板铺白。
+ * 差异图本身是半透明的，直接拼或者直接看都会糊成一团黑，垫上白底才看得见。
+ */
+function stitch(images, gap = 8) {
+  const width = images.reduce((sum, img) => sum + img.width, 0) + gap * (images.length - 1);
+  const height = Math.max(...images.map((img) => img.height));
+  const out = new PNG({ width, height });
+  out.data.fill(255);
+  let left = 0;
+  for (const img of images) {
+    for (let y = 0; y < img.height; y++) {
+      for (let x = 0; x < img.width; x++) {
+        const from = (y * img.width + x) << 2;
+        const to = (y * width + left + x) << 2;
+        const alpha = img.data[from + 3] / 255;
+        for (let c = 0; c < 3; c += 1) {
+          out.data[to + c] = img.data[from + c] * alpha + 255 * (1 - alpha);
+        }
+        out.data[to + 3] = 255;
+      }
+    }
+    left += img.width + gap;
+  }
+  return out;
+}
+
+/** 变了的像素落在哪一段：报告里直接说 y 从哪到哪，比让人翻图猜快。 */
+function changedBox(diff) {
+  let top = Infinity;
+  let bottom = -1;
+  let left = Infinity;
+  let right = -1;
+  for (let y = 0; y < diff.height; y += 1) {
+    for (let x = 0; x < diff.width; x += 1) {
+      const i = (y * diff.width + x) << 2;
+      // 差异点画成纯红，没变的地方是灰的，用「红明显压过绿蓝」把它挑出来。
+      if (diff.data[i] > diff.data[i + 1] + 40 && diff.data[i] > diff.data[i + 2] + 40) {
+        if (y < top) top = y;
+        if (y > bottom) bottom = y;
+        if (x < left) left = x;
+        if (x > right) right = x;
+      }
+    }
+  }
+  return bottom < 0 ? null : { top, bottom, left, right };
+}
+
+async function writeDiff(item, image) {
+  await fs.mkdir(DIFF_DIR, { recursive: true });
+  await fs.writeFile(path.join(DIFF_DIR, `${item.name}.png`), PNG.sync.write(image));
+}
+
 async function compare(item) {
   const expectedPath = path.join(BASE_DIR, `${item.name}.png`);
   const actualPath = path.join(CUR_DIR, `${item.name}.png`);
@@ -344,9 +397,9 @@ async function compare(item) {
   const expected = readPng(expectedRaw);
   const actual = readPng(await fs.readFile(actualPath));
 
+  // 尺寸变了就没法逐点比，左右并排摆出来，多出来的那一截一眼能看见。
   if (expected.width !== actual.width || expected.height !== actual.height) {
-    await fs.mkdir(DIFF_DIR, { recursive: true });
-    await fs.copyFile(actualPath, path.join(DIFF_DIR, `${item.name}.png`));
+    await writeDiff(item, stitch([expected, actual]));
     return {
       status: 'size',
       expected: `${expected.width}x${expected.height}`,
@@ -359,16 +412,17 @@ async function compare(item) {
     threshold: PIXEL_THRESHOLD,
   });
   const ratio = changed / (expected.width * expected.height);
+  const box = changedBox(diff);
 
-  if (ratio > FAIL_RATIO) {
-    await fs.mkdir(DIFF_DIR, { recursive: true });
-    await fs.writeFile(path.join(DIFF_DIR, `${item.name}.png`), PNG.sync.write(diff));
-    return { status: 'diff', ratio, pixels: changed };
-  }
+  // 三联：基线 | 现在 | 差异，从哪开始不一样、多了还是少了，看一张图就够。
   if (ratio > NOISE_RATIO) {
-    await fs.mkdir(DIFF_DIR, { recursive: true });
-    await fs.writeFile(path.join(DIFF_DIR, `${item.name}.png`), PNG.sync.write(diff));
-    return { status: 'warn', ratio, pixels: changed };
+    await writeDiff(item, stitch([expected, actual, diff]));
+    return {
+      status: ratio > FAIL_RATIO ? 'diff' : 'warn',
+      ratio,
+      pixels: changed,
+      box,
+    };
   }
   return { status: 'same', ratio };
 }
@@ -389,6 +443,9 @@ async function pruneBaseline(items) {
 }
 
 const pct = (value) => `${(value * 100).toFixed(2)}%`;
+
+/** 变了的范围写进结论：「改在 y 620~700」，比只说百分比有用得多。 */
+const nearby = (box) => (box ? `，改在 y ${box.top}~${box.bottom}` : '');
 
 /** dist 比源码旧的时候提醒一句：截图截的是 dist，不重建就测的是老版本。 */
 async function warnIfStale() {
@@ -474,14 +531,14 @@ async function main() {
           verdict = `尺寸变了 ${result.expected} → ${result.actual}`;
           failures.push({ name: item.name, why: verdict });
         } else if (result.status === 'diff') {
-          verdict = `像素差 ${pct(result.ratio)}（${result.pixels} 点）`;
+          verdict = `像素差 ${pct(result.ratio)}（${result.pixels} 点${nearby(result.box)}）`;
           failures.push({
             name: item.name,
             why: UPDATE ? `${verdict}；确认这是有意改的再跑 --rebuild` : verdict,
           });
         } else if (result.status === 'warn') {
           // 轻微变化只记下来，不判红：多半是渲染环境挪了一两像素。
-          verdict = `轻微差异 ${pct(result.ratio)}（${result.pixels} 点）`;
+          verdict = `轻微差异 ${pct(result.ratio)}（${result.pixels} 点${nearby(result.box)}）`;
           warnings.push({ name: item.name, why: verdict });
         } else {
           verdict = '一致';
