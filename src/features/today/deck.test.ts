@@ -1,9 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { firstPending, resolveIndex } from './deck';
+import { firstPending, isPending, isSettled, resolveIndex } from './deck';
 
 describe('卡片牌堆索引', () => {
   it('第一张没定的是当前卡', () => {
     expect(firstPending(['done', 'min', undefined, undefined])).toBe(2);
+  });
+
+  it('到点自动的那张仍算待办，等着人确认', () => {
+    expect(firstPending(['done', 'auto', undefined])).toBe(1);
+    expect(isPending('auto')).toBe(true);
+    expect(isSettled('auto')).toBe(false);
   });
 
   it('全定完返回 -1', () => {

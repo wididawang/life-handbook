@@ -1,12 +1,12 @@
 import { useEffect } from 'react';
 import { dueForAutoDone } from './autoDone';
-import { markDone } from './mutations';
+import { markAuto } from './mutations';
 import type { LifeStore } from './store';
 import { keyOf } from './time';
 
 /**
- * 每分钟（以及切回前台时）把今天已过点、还没勾的块补成完成。
- * 补的只是默认值，事后手动改成「只做最低 / 跳过」不会被改回来。
+ * 每分钟（以及切回前台时）把今天已过点、还没勾的块记成「到点自动」。
+ * 这只是留痕，不算完成：复盘只认手动勾的 done / min，连续天数也不会被它撑起来。
  */
 export function useAutoDone(store: LifeStore): void {
   const { update } = store;
@@ -16,7 +16,7 @@ export function useAutoDone(store: LifeStore): void {
       update((prev) => {
         const now = new Date();
         const ids = dueForAutoDone(prev, now);
-        return ids.length ? markDone(prev, keyOf(now), ids) : prev;
+        return ids.length ? markAuto(prev, keyOf(now), ids) : prev;
       });
 
     const onVisible = () => {

@@ -37,3 +37,99 @@
   white-space: pre-wrap;
   word-break: break-word;
 }
+
+/* 记录多了以后，靠搜索和标签把旧条目捞出来。 */
+.note-filter {
+  display: grid;
+  gap: 8px;
+  margin: 10px 0 4px;
+}
+
+.note-filter input {
+  width: 100%;
+  padding: 10px 13px;
+  border-radius: 11px;
+  border: 1px solid var(--line);
+  background: #fffdf9;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13.5px;
+}
+
+.note-filter input:focus {
+  outline: none;
+  border-color: var(--core);
+  box-shadow: 0 0 0 3px rgba(47, 81, 61, 0.1);
+}
+
+.note-edit textarea {
+  width: 100%;
+  min-height: 72px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: #fffdf9;
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.6;
+  resize: vertical;
+}
+
+.note-edit textarea:focus {
+  outline: none;
+  border-color: var(--core);
+  box-shadow: 0 0 0 3px rgba(47, 81, 61, 0.1);
+}
+
+.note-edit-meta {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.note-edit-meta label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  color: var(--ink-faint);
+}
+
+.note-edit-meta input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 7px 9px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: #fffdf9;
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+}
+
+.note-edit-meta input:focus {
+  outline: none;
+  border-color: var(--core);
+  box-shadow: 0 0 0 3px rgba(47, 81, 61, 0.1);
+}
+
+html[data-theme="dark"] .note-filter input,
+html[data-theme="dark"] .note-edit textarea,
+html[data-theme="dark"] .note-edit-meta input {
+    background: #191510;
+    border-color: #3a3326;
+  }
+
+html[data-theme="dark"] .note-filter input:focus,
+html[data-theme="dark"] .note-edit textarea:focus,
+html[data-theme="dark"] .note-edit-meta input:focus {
+    border-color: #6f9781;
+    box-shadow: 0 0 0 3px rgba(141, 191, 162, 0.16);
+  }
+
+html[data-theme="dark"] .note-count-near {
+    color: #d99a55;
+  }

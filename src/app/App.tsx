@@ -1,10 +1,15 @@
-import { Suspense, lazy, useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import ErrorBoundary from './ErrorBoundary';
 import InstallPrompt from './InstallPrompt';
 import IntroScreen from './IntroScreen';
 import { markIntroSeen, readIntroSeen, shouldShowIntro } from './intro';
 import { useLifeState } from '../core/store';
+import { downloadText } from '../core/download';
+import { exportBackup, markBackupDone } from '../core/storage';
+import { todayKey } from '../core/time';
 import { useAutoDone } from '../core/useAutoDone';
+import { startReminderLoop } from '../core/remind';
+import { applyUpdate, subscribeUpdate } from '../core/update';
 
 const TodayPage = lazy(() => import('../features/today/TodayPage'));
 const PlanPage = lazy(() => import('../features/plan/PlanPage'));
@@ -37,9 +42,31 @@ export default function App() {
   useAutoDone(store);
   const [tab, setTab] = useState<Tab>(initialTab);
   const [introOpen, setIntroOpen] = useState(() => shouldShowIntro(readIntroSeen()));
-  const { warnings, saveFailed, loaded, state } = store;
+  const [updateReady, setUpdateReady] = useState(false);
+  const [online, setOnline] = useState(() => navigator.onLine);
+  const { warnings, saveFailed, loaded, state, retrySave } = store;
+  const pageRef = useRef<HTMLDivElement>(null);
   // 只在「本来就没数据、也还没开始记」时提示，打上第一张卡就收起来。
   const blank = !loaded && Object.keys(state.days).length === 0;
+
+  // 到点提醒要读最新状态，但定时器只该挂一次，所以拿一个 ref 兜住。
+  const stateRef = useRef(state);
+  stateRef.current = state;
+
+  useEffect(() => subscribeUpdate(setUpdateReady), []);
+
+  useEffect(() => {
+    const up = (): void => setOnline(true);
+    const down = (): void => setOnline(false);
+    window.addEventListener('online', up);
+    window.addEventListener('offline', down);
+    return () => {
+      window.removeEventListener('online', up);
+      window.removeEventListener('offline', down);
+    };
+  }, []);
+
+  useEffect(() => startReminderLoop(() => stateRef.current), []);
 
   useEffect(() => {
     // 静态开机封面只负责撑住第一帧，React 一挂载就撤，和开场弹层无关。
@@ -52,6 +79,8 @@ export default function App() {
     if (next === tab) return;
     setTab(next);
     window.scrollTo({ top: 0 });
+    // 换页后把焦点搬过去：键盘和读屏用户不会还停在旧的标签上。
+    window.setTimeout(() => pageRef.current?.focus(), 0);
   };
 
   const closeIntro = () => {
@@ -82,6 +111,20 @@ export default function App() {
         </nav>
       </header>
 
+      {updateReady && (
+        <div className="banner banner-info banner-update" role="status" aria-live="polite">
+          <span>有新版本了，刷新后就是最新的。</span>
+          <button type="button" className="btn btn-sm" onClick={applyUpdate}>
+            刷新
+          </button>
+        </div>
+      )}
+      {!online && (
+        <div className="banner banner-warn" role="status" aria-live="polite">
+          当前离线，改动会先存在本机，联网后照常保存。
+        </div>
+      )}
+
       {blank && (
         <div className="banner banner-info">
           还没有本地数据，从今天的第一块开始记录吧。
@@ -93,22 +136,41 @@ export default function App() {
         </div>
       ))}
       {saveFailed && (
-        <div className="banner banner-warn">
-          保存失败，可能是浏览器存储空间满了。请尽快备份数据。
+        <div className="banner banner-warn banner-update">
+          <span>保存失败，可能是浏览器存储空间满了。</span>
+          <button type="button" className="btn btn-sm" onClick={retrySave}>
+            重试保存
+          </button>
+          <button
+            type="button"
+            className="btn btn-sm"
+            onClick={() => {
+              downloadText(
+                `生活手帐备份-${todayKey()}.json`,
+                exportBackup(state),
+                'application/json',
+              );
+              markBackupDone();
+            }}
+          >
+            先导出备份
+          </button>
         </div>
       )}
 
       {/* 用 tab 当 key：换一页就换一个新的兜底实例，坏掉的那页的报错状态不会跟着走。 */}
-      <ErrorBoundary key={tab}>
-        <Suspense fallback={<div className="page-loading">正在翻开这一页…</div>}>
-          {tab === 'today' && <TodayPage store={store} />}
-          {tab === 'plan' && <PlanPage store={store} />}
-          {tab === 'note' && <NotesPage store={store} />}
-          {tab === 'diet' && <DietPage store={store} />}
-          {tab === 'review' && <ReviewPage store={store} />}
-          {tab === 'more' && <MorePage store={store} />}
-        </Suspense>
-      </ErrorBoundary>
+      <div className="page-anchor" ref={pageRef} tabIndex={-1} aria-label="页面内容">
+        <ErrorBoundary key={tab}>
+          <Suspense fallback={<div className="page-loading">正在翻开这一页…</div>}>
+            {tab === 'today' && <TodayPage store={store} onGoPlan={() => goTab('plan')} />}
+            {tab === 'plan' && <PlanPage store={store} />}
+            {tab === 'note' && <NotesPage store={store} />}
+            {tab === 'diet' && <DietPage store={store} />}
+            {tab === 'review' && <ReviewPage store={store} />}
+            {tab === 'more' && <MorePage store={store} />}
+          </Suspense>
+        </ErrorBoundary>
+      </div>
       <InstallPrompt />
     </main>
   );

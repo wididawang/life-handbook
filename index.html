@@ -7,6 +7,8 @@
       content="width=device-width, initial-scale=1.0, viewport-fit=cover"
     />
     <meta name="theme-color" content="#f6efe3" />
+    <!-- 首帧主题要赶在样式表之前；生产环境 CSP 禁内联脚本，所以用静态文件。 -->
+    <script src="%BASE_URL%theme-boot.js"></script>
     <meta name="description" content="本地保存的生活计划、打卡、饮食与复盘手帐。" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -75,6 +77,31 @@
         margin: 6px 0;
         font-size: 12px;
         color: #7a6a55;
+      }
+
+      /* 开机封面也跟随主题属性，避免深色下先闪一块亮纸。 */
+      html[data-theme="dark"],
+      html[data-theme="dark"] body {
+        background: #15120e;
+      }
+      html[data-theme="dark"] #boot {
+        background: #15120e;
+        color: #ece3d3;
+      }
+      html[data-theme="dark"] #boot .boot-paper {
+        border-color: rgba(255, 255, 255, 0.1);
+        background: linear-gradient(165deg, #241f18, #1b1712);
+        box-shadow: 0 22px 46px rgba(0, 0, 0, 0.55);
+      }
+      html[data-theme="dark"] #boot .boot-cat {
+        background: #2a2218;
+      }
+      html[data-theme="dark"] #boot .boot-sub,
+      html[data-theme="dark"] #boot .boot-line {
+        color: #b7a992;
+      }
+      html[data-theme="dark"] #boot .boot-kicker {
+        color: rgba(214, 154, 85, 0.7);
       }
     </style>
   </head>

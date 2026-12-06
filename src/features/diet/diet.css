@@ -128,3 +128,67 @@
     font-size: 11px;
   }
 }
+
+html[data-theme="dark"] .status-btn {
+    background: #1d1913;
+    border-color: var(--line);
+    color: var(--ink-soft);
+  }
+
+html[data-theme="dark"] .stat {
+    background: rgba(141, 191, 162, 0.1);
+    border-color: rgba(141, 191, 162, 0.18);
+    color: #a9d3b8;
+  }
+
+html[data-theme="dark"] .stat-bad {
+    background: rgba(217, 122, 99, 0.1);
+    border-color: rgba(217, 122, 99, 0.22);
+    color: #e8a491;
+  }
+
+html[data-theme="dark"] .item-click:hover {
+    border-color: #4c4333;
+  }
+
+html[data-theme="dark"] .item-current {
+    border-color: rgba(141, 191, 162, 0.5);
+    box-shadow:
+      0 0 0 1px rgba(141, 191, 162, 0.22) inset,
+      0 8px 18px rgba(0, 0, 0, 0.35);
+  }
+
+html[data-theme="dark"] .tag-ok {
+    color: #a9d3b8;
+    background: rgba(141, 191, 162, 0.12);
+    border-color: rgba(141, 191, 162, 0.22);
+  }
+
+html[data-theme="dark"] .tag-bad {
+    color: #e8a491;
+    background: rgba(217, 122, 99, 0.12);
+    border-color: rgba(217, 122, 99, 0.22);
+  }
+
+html[data-theme="dark"] .meal-label {
+    color: #9c8d74;
+  }
+
+
+html[data-theme="dark"] .status-btn.is-ok {
+    background: #3f6b52;
+    border-color: #3f6b52;
+    color: #f3f7f2;
+  }
+
+html[data-theme="dark"] .status-btn.is-min {
+    background: #8a5a1f;
+    border-color: #8a5a1f;
+    color: #fdf3e2;
+  }
+
+html[data-theme="dark"] .status-btn.is-bad {
+    background: #8d4030;
+    border-color: #8d4030;
+    color: #fdf0ec;
+  }

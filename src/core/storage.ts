@@ -58,6 +58,36 @@ export function saveState(state: LifeState): boolean {
   }
 }
 
+/** 上次下载备份的时间（毫秒）。记不住就返回 null。 */
+const BACKUP_KEY = 'lc_last_backup_v1';
+
+export function markBackupDone(): void {
+  try {
+    safeStorage()?.setItem(BACKUP_KEY, String(Date.now()));
+  } catch {
+    // 只是提示用，存不下不影响备份本身。
+  }
+}
+
+export function lastBackupAt(): number | null {
+  try {
+    const raw = safeStorage()?.getItem(BACKUP_KEY);
+    const value = raw ? Number(raw) : 0;
+    return Number.isFinite(value) && value > 0 ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+/** 当前手帐数据占了多少字节（localStorage 按 UTF-16 存，字符数 × 2 估算）。 */
+export function storedBytes(): number {
+  try {
+    return (safeStorage()?.getItem(STORAGE_KEYS.life)?.length ?? 0) * 2;
+  } catch {
+    return 0;
+  }
+}
+
 /** 备份文件的内容，文件名由调用方决定。 */
 export function exportBackup(state: LifeState): string {
   return JSON.stringify(state, null, 2);

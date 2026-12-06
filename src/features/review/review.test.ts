@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { normalizeState } from '../../core/schema';
 import type { LifeState } from '../../core/types';
-import { buildLast30, buildWeeklyReview } from './review';
+import { buildLast30, buildWeeklyReview, compareWeeks } from './review';
 
 const now = new Date(2026, 11, 4);
 
 const state: LifeState = normalizeState({
   days: {
     '2026-12-01': { st: { w1: 'done', b1: 'done' } },
+    '2026-12-02': { st: { w1: 'auto' } },
   },
 }).state;
 
@@ -52,5 +53,39 @@ describe('buildLast30', () => {
     const empty = heat.find((d) => d.key === '2026-11-20');
     expect(empty?.has).toBe(false);
     expect(empty?.level).toBe(0);
+  });
+
+  it('does not light up a day that only has auto traces', () => {
+    const heat = buildLast30(state, now);
+    const autoOnly = heat.find((d) => d.key === '2026-12-02');
+    expect(autoOnly?.has).toBe(false);
+    expect(autoOnly?.level).toBe(0);
+  });
+});
+
+describe('compareWeeks', () => {
+  const wed = new Date(2026, 11, 9); // 周三，本周只走了 3 天
+
+  it('compares the same elapsed days of last week', () => {
+    const cmp = compareWeeks(state, wed, wed);
+    expect(cmp.days).toBe(3);
+    // 这周还没打卡，上周 12-01 有两条 done，所以是退步。
+    expect(cmp.current).toBe(0);
+    expect(cmp.previous).toBeGreaterThan(0);
+    expect(cmp.delta).toBeLessThan(0);
+    expect(cmp.hasPrev).toBe(true);
+  });
+
+  it('compares whole weeks when browsing a past week', () => {
+    const cmp = compareWeeks(state, now, wed);
+    expect(cmp.days).toBe(7);
+    expect(cmp.hasPrev).toBe(true);
+  });
+
+  it('reports zero delta for an untouched history', () => {
+    const empty = normalizeState({}).state;
+    const cmp = compareWeeks(empty, wed, wed);
+    expect(cmp.delta).toBe(0);
+    expect(cmp.current).toBe(0);
   });
 });

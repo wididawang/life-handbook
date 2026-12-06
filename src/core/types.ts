@@ -12,7 +12,7 @@ export type Clock = string;
 export type TaskKind = 'core' | 'flex' | 'hard' | 'soft';
 
 /** Check-in state for a single plan item on a single day. */
-export type TaskStatus = 'done' | 'min' | 'skip';
+export type TaskStatus = 'done' | 'min' | 'skip' | 'auto';
 
 /** 0 = Sunday ... 6 = Saturday. */
 export type Weekday = 0 | 1 | 2 | 3 | 4 | 5 | 6;

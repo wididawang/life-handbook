@@ -1,9 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { parseKey, todayKey } from '../core/time';
+import { addDays, keyOf, parseKey, todayKey } from '../core/time';
 import { monthCells, monthLabel, shiftMonth } from './calendar';
 import './date-picker.css';
 
 const WEEK = ['一', '二', '三', '四', '五', '六', '日'];
+
+/** 方向键在月历上的位移：左右一天，上下各一周。 */
+const STEPS: Record<string, number> = {
+  ArrowLeft: -1,
+  ArrowRight: 1,
+  ArrowUp: -7,
+  ArrowDown: 7,
+};
 
 interface Props {
   open: boolean;
@@ -15,6 +23,8 @@ interface Props {
 /** 日期模块点开后的月历，选一天就进那天的数据。 */
 export function DatePicker({ open, value, onPick, onClose }: Props) {
   const sheetRef = useRef<HTMLDivElement>(null);
+  /** 方向键挪到的日期：换月后要等这一格画出来再抢焦点。 */
+  const pendingFocus = useRef<string | null>(null);
   const [ym, setYm] = useState(() => {
     const d = parseKey(value);
     return { year: d.getFullYear(), month: d.getMonth() + 1 };
@@ -50,7 +60,28 @@ export function DatePicker({ open, value, onPick, onClose }: Props) {
         onClose();
         return;
       }
-      if (event.key !== 'Tab') return;
+      if (event.key !== 'Tab') {
+        // 方向键在格子上走：左右一天、上下各一周，跨月自动翻页。
+        const step = STEPS[event.key];
+        if (step === undefined) return;
+        const sheet = sheetRef.current;
+        if (!sheet) return;
+        // 只在焦点落在某一格时接管，别把月份按钮上的方向键也抢了。
+        const base = (document.activeElement as HTMLElement | null)?.dataset?.key;
+        if (!base) return;
+        event.preventDefault();
+        const next = keyOf(addDays(parseKey(base), step));
+        // 同一个月里这一格已经在，直接搬焦点；跨月才翻页并等新格画出来。
+        const target = sheet.querySelector<HTMLElement>(`[data-key="${next}"]`);
+        if (target) {
+          target.focus();
+          return;
+        }
+        const date = parseKey(next);
+        pendingFocus.current = next;
+        setYm({ year: date.getFullYear(), month: date.getMonth() + 1 });
+        return;
+      }
       // 焦点在弹层里转圈，别跑到后面的标签栏去。
       const sheet = sheetRef.current;
       if (!sheet) return;
@@ -72,6 +103,16 @@ export function DatePicker({ open, value, onPick, onClose }: Props) {
 
   const cells = useMemo(() => monthCells(ym.year, ym.month), [ym.year, ym.month]);
   const today = todayKey();
+
+  // 方向键可能会翻到上/下个月：等新的一格画出来再把焦点放上去。
+  useEffect(() => {
+    const key = pendingFocus.current;
+    if (!open || !key) return;
+    const target = sheetRef.current?.querySelector<HTMLElement>(`[data-key="${key}"]`);
+    if (!target) return;
+    pendingFocus.current = null;
+    target.focus();
+  }, [open, ym.year, ym.month]);
 
   if (!open) return null;
 
@@ -125,6 +166,7 @@ export function DatePicker({ open, value, onPick, onClose }: Props) {
                 .filter(Boolean)
                 .join(' ')}
               aria-pressed={cell.key === value}
+              data-key={cell.key}
               onClick={() => onPick(cell.key)}
             >
               {cell.day}

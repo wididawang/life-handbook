@@ -165,3 +165,33 @@
     padding: 11px 12px;
   }
 }
+
+
+html[data-theme="dark"] .ai-card {
+    border-color: rgba(141, 191, 162, 0.24);
+    background:
+      radial-gradient(120% 100% at 100% 0%, rgba(255, 255, 255, 0.06), transparent 55%),
+      linear-gradient(160deg, #1d2620, #1b1712 68%);
+  }
+
+html[data-theme="dark"] .ai-head h2 {
+    color: #cfe5d7;
+  }
+
+html[data-theme="dark"] .ai-kpis span {
+    background: rgba(255, 255, 255, 0.06);
+    border-color: rgba(255, 255, 255, 0.08);
+  }
+
+html[data-theme="dark"] .ai-item {
+    background: rgba(255, 255, 255, 0.05);
+    border-color: rgba(255, 255, 255, 0.08);
+  }
+
+html[data-theme="dark"] .ai-effect {
+    color: #a9c1ab;
+  }
+
+html[data-theme="dark"] .ai-foot {
+    border-top-color: rgba(255, 255, 255, 0.12);
+  }

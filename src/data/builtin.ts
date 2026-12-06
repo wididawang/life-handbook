@@ -11,7 +11,8 @@ export const KIND: Record<TaskKind, string> = {
 export const ST: Record<TaskStatus, string> = {
   "done": "已完成",
   "min": "只做最低",
-  "skip": "跳过"
+  "skip": "跳过",
+  "auto": "到点自动"
 };
 
 export const TAGS: string[] = [

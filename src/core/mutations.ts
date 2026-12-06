@@ -18,7 +18,7 @@ import type {
   Weekday,
 } from './types';
 import { newId } from './ids';
-import { findFree } from './plan';
+import { baseTable, findFree } from './plan';
 import { hm, toMin, weekdayOf } from './time';
 
 function withPlanTable(
@@ -54,6 +54,26 @@ export function resetPlanItem(state: LifeState, table: PlanTable, id: string): L
   const edits = { ...state.planEdit[table] };
   delete edits[id];
   return { ...withPlanTable(state, table, edits), ...dropMin(state, id) };
+}
+
+/**
+ * 整张表恢复默认：一次清掉这张表的全部改动（含删掉的块），
+ * 顺手把这期间给这些块设的自定义最低线一起收回。
+ */
+export function resetPlanTable(state: LifeState, table: PlanTable): LifeState {
+  const edits = state.planEdit[table] ?? {};
+  const editIds = Object.keys(edits);
+  // 只改过最低线、没有其它改动的块也要一起收回，所以按模板 id 全量算。
+  const ids = new Set([...baseTable(table).map((item) => item.id), ...editIds]);
+  const minHits = [...ids].filter((id) => id in state.min);
+  if (!editIds.length && !minHits.length) return state;
+
+  let min = state.min;
+  for (const id of minHits) {
+    if (min === state.min) min = { ...min };
+    delete min[id];
+  }
+  return { ...state, min, planEdit: { ...state.planEdit, [table]: {} } };
 }
 
 /** Mark a template item as deleted (still restorable). */
@@ -107,6 +127,62 @@ export function removeTask(state: LifeState, id: string): LifeState {
     tasks: state.tasks.filter((task) => task.id !== id),
     ...dropMin(state, id),
     days,
+  };
+}
+
+export interface TaskRemoval {
+  task: Task;
+  /** 原来的位置，撤销时按原位插回。 */
+  index: number;
+  /** 这条任务被清掉的打卡：日期 → 状态。 */
+  statuses: Record<DateKey, TaskStatus>;
+  min?: string;
+}
+
+/**
+ * 删任务，同时把「删掉了什么」单独记下来。
+ * 撤销时只把这些放回去，不会像整片回滚那样把之后勾的别的任务也抹掉。
+ */
+export function detachTask(
+  state: LifeState,
+  id: string,
+): { state: LifeState; removed: TaskRemoval | null } {
+  const index = state.tasks.findIndex((task) => task.id === id);
+  if (index === -1) return { state, removed: null };
+
+  const statuses: Record<DateKey, TaskStatus> = {};
+  for (const [key, day] of Object.entries(state.days)) {
+    const status = day.st?.[id];
+    if (status !== undefined) statuses[key] = status;
+  }
+
+  return {
+    state: removeTask(state, id),
+    removed: { task: state.tasks[index], index, statuses, min: state.min[id] },
+  };
+}
+
+/** 把 detachTask 拿掉的那条放回去；只补空缺，不覆盖这期间的新改动。 */
+export function restoreTask(state: LifeState, removed: TaskRemoval): LifeState {
+  const { task, index, statuses, min } = removed;
+  if (state.tasks.some((item) => item.id === task.id)) return state;
+
+  const tasks = [...state.tasks];
+  tasks.splice(Math.min(Math.max(index, 0), tasks.length), 0, task);
+
+  let days = state.days;
+  for (const [key, status] of Object.entries(statuses)) {
+    const day = (days[key] ?? {}) as DayRecord;
+    if (day.st?.[task.id] !== undefined) continue;
+    if (days === state.days) days = { ...days };
+    days[key] = { ...day, st: { ...(day.st ?? {}), [task.id]: status } };
+  }
+
+  return {
+    ...state,
+    tasks,
+    days,
+    min: min ? { ...state.min, [task.id]: min } : state.min,
   };
 }
 
@@ -175,6 +251,41 @@ export function markStatus(
 }
 
 /** 批量把某天的几块记为完成（到点自动补勾用，一次写完只触发一次保存）。 */
+/** 到点自动记一笔：只写还没定状态的块，而且记成 auto，不算完成。 */
+export function markAuto(state: LifeState, dayKey: DateKey, ids: string[]): LifeState {
+  if (!ids.length) return state;
+  const day = state.days[dayKey] ?? {};
+  const st = { ...(day.st ?? {}) };
+  let changed = false;
+  for (const id of ids) {
+    if (st[id] !== undefined) continue;
+    st[id] = 'auto';
+    changed = true;
+  }
+  if (!changed) return state;
+  return { ...state, days: { ...state.days, [dayKey]: { ...day, st } } };
+}
+
+/** 批量把某天的几块记成同一状态（确认全部自动卡 / 全部改跳过用）。 */
+export function markMany(
+  state: LifeState,
+  dayKey: DateKey,
+  ids: string[],
+  status: TaskStatus,
+): LifeState {
+  if (!ids.length) return state;
+  const day = state.days[dayKey] ?? {};
+  const st = { ...(day.st ?? {}) };
+  let changed = false;
+  for (const id of ids) {
+    if (st[id] === status) continue;
+    st[id] = status;
+    changed = true;
+  }
+  if (!changed) return state;
+  return { ...state, days: { ...state.days, [dayKey]: { ...day, st } } };
+}
+
 export function markDone(state: LifeState, dayKey: DateKey, ids: string[]): LifeState {
   if (!ids.length) return state;
   const day = state.days[dayKey] ?? {};
@@ -192,6 +303,49 @@ export function removeNote(state: LifeState, dayKey: DateKey, id: string): LifeS
     delete notes[dayKey];
   }
   return { ...state, notes };
+}
+
+/** 改一条已有记录的文字、标签和时间；文字仍是必填，空白内容不写进去。 */
+export function updateNote(
+  state: LifeState,
+  dayKey: DateKey,
+  id: string,
+  text: string,
+  tag?: string,
+  hmValue?: string,
+): LifeState {
+  const value = text.trim();
+  if (!value) return state;
+  const nextHm = hmValue && /^[0-2]\d:[0-5]\d$/.test(hmValue) ? hmValue : undefined;
+  return {
+    ...state,
+    notes: {
+      ...state.notes,
+      [dayKey]: (state.notes[dayKey] ?? []).map((note) =>
+        note.id === id
+          ? {
+              ...note,
+              text: value,
+              ...(tag === undefined ? {} : { tag: tag.trim() }),
+              ...(nextHm ? { hm: nextHm } : {}),
+            }
+          : note,
+      ),
+    },
+  };
+}
+
+/** 把误删的记录放回原来的位置（撤销删除用）。 */
+export function restoreNote(
+  state: LifeState,
+  dayKey: DateKey,
+  note: Note,
+  index: number,
+): LifeState {
+  const list = [...(state.notes[dayKey] ?? [])];
+  const at = Math.max(0, Math.min(index, list.length));
+  list.splice(at, 0, note);
+  return { ...state, notes: { ...state.notes, [dayKey]: list } };
 }
 
 export function setDiet(state: LifeState, weekday: number, diet: DietDay): LifeState {
@@ -227,6 +381,12 @@ export function addQuit(state: LifeState, name: string): LifeState {
 
 export function removeQuit(state: LifeState, id: string): LifeState {
   return { ...state, quit: state.quit.filter((q) => q.id !== id) };
+}
+
+/** 把删掉的习惯原样放回去（撤销删除用，id 和已守的天数都保留）。 */
+export function restoreQuit(state: LifeState, habit: QuitHabit): LifeState {
+  if (state.quit.some((q) => q.id === habit.id)) return state;
+  return { ...state, quit: [...state.quit, habit] };
 }
 
 export function toggleQuitLog(state: LifeState, id: string, dayKey: DateKey): LifeState {

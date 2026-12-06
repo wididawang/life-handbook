@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { detachTask, setMin } from '../../core/mutations';
 import type { LifeStore } from '../../core/store';
 import { useTodayKey } from '../../core/useToday';
+import type { ToastAction } from '../../ui/Toast';
 import { checkedAtMs, loadKnowledge, refreshKnowledge, type KnowledgeState } from './knowledge';
 import { analyzeWeek, applyAdvice, buildAdvice, summaryOf, type Advice } from './planner';
 import './plan.css';
@@ -10,7 +12,7 @@ const SYNC_INTERVAL = 6 * 60 * 60 * 1000;
 
 interface Props {
   store: LifeStore;
-  onNotice: (text: string) => void;
+  onNotice: (text: string, action?: ToastAction) => void;
 }
 
 /** AI 生活规划师：读近 7 天真实打卡，给出带依据的调整建议。 */
@@ -47,10 +49,27 @@ export function AiPlanner({ store, onNotice }: Props) {
   }, [onNotice]);
 
   const use = (item: Advice) => {
+    const action = item.action;
+    const before = state;
     const result = applyAdvice(state, item);
+    const changed = result.state !== state;
     update(() => result.state);
     setApplied((prev) => [...prev, item.id]);
-    onNotice(`${item.title}：${result.message}`);
+    const text = `${item.title}：${result.message}`;
+    if (!changed || !action) {
+      onNotice(text);
+      return;
+    }
+    onNotice(text, {
+      label: '撤销',
+      run: () =>
+        update((prev) => {
+          if (action.type === 'setMin') {
+            return setMin(prev, action.itemId, before.min[action.itemId] ?? '');
+          }
+          return detachTask(prev, action.task.id).state;
+        }),
+    });
   };
 
   const sourceLabel =

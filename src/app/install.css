@@ -79,3 +79,18 @@
   color: #f7fbf8;
   border-color: var(--core);
 }
+
+
+html[data-theme="dark"] .install-card {
+    border-color: rgba(255, 255, 255, 0.1);
+    background:
+      radial-gradient(120% 90% at 100% 0%, rgba(255, 255, 255, 0.06), transparent 55%),
+      linear-gradient(165deg, #241f18, #1b1712);
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+  }
+
+html[data-theme="dark"] .install-actions .btn-primary {
+    background: #3f6b52;
+    border-color: #3f6b52;
+    color: #f3f7f2;
+  }

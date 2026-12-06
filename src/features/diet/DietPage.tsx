@@ -4,6 +4,7 @@ import type { LifeStore } from '../../core/store';
 import { WEEK_ORDER, WEEKDAY_LABELS, parseKey } from '../../core/time';
 import type { DietDay, Weekday } from '../../core/types';
 import { useTodayKey } from '../../core/useToday';
+import { Toast } from '../../ui/Toast';
 import { useFlash } from '../../ui/useFlash';
 import {
   DIET_LIMITS,
@@ -82,7 +83,7 @@ export default function DietPage({ store }: { store: LifeStore }) {
   const [picked, setPicked] = useState<Weekday | null>(null);
   const weekday = picked ?? todayWeekday;
   const [editing, setEditing] = useState(false);
-  const { message: notice, say: setNotice } = useFlash();
+  const { items: notices, say: setNotice } = useFlash(5000);
   const isToday = weekday === todayWeekday;
 
   const diet = dietOf(state, weekday);
@@ -105,13 +106,17 @@ export default function DietPage({ store }: { store: LifeStore }) {
   ];
 
   const adjust = () => {
+    const before = diet;
     const result = applyDietTips(diet, tips);
     if (!result.added) {
       setNotice('已经很齐了');
       return;
     }
     update((prev) => setDiet(prev, weekday, result.diet));
-    setNotice(`补了 ${result.added} 处，不合适再编辑`);
+    setNotice(`补了 ${result.added} 处，不合适再编辑`, {
+      label: '撤销',
+      run: () => update((prev) => setDiet(prev, weekday, before)),
+    });
   };
 
   return (
@@ -123,7 +128,7 @@ export default function DietPage({ store }: { store: LifeStore }) {
         </div>
       </div>
 
-      {notice && <p className="notice">{notice}</p>}
+      <Toast items={notices} />
 
       <section className="hero diet-hero">
         <div className="day-chips weekday-chips">

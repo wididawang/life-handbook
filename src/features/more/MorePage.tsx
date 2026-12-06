@@ -7,18 +7,32 @@ import {
   pickQuitBest,
   removeAnniversary,
   removeQuit,
+  restoreQuit,
   setQuitMethod,
   toggleQuitLog,
 } from '../../core/mutations';
 import type { LifeStore } from '../../core/store';
-import { exportBackup, importBackup, MAX_IMPORT_BYTES } from '../../core/storage';
+import {
+  exportBackup,
+  importBackup,
+  lastBackupAt,
+  markBackupDone,
+  MAX_IMPORT_BYTES,
+  storedBytes,
+} from '../../core/storage';
 import { pad2, parseKey, todayKey } from '../../core/time';
 import type { Anniversary, LifeState, QuitGroup } from '../../core/types';
 import { useTodayKey } from '../../core/useToday';
+import { Toast } from '../../ui/Toast';
 import { useFlash } from '../../ui/useFlash';
 import { QG } from '../../data/builtin';
+import { APP_BUILD, APP_VERSION } from '../../core/version';
+import { checkForUpdate } from '../../core/update';
+import { reminderEnabled, reminderSupported, setReminderEnabled } from '../../core/remind';
+import { readTheme, setThemeMode, THEME_MODES, type ThemeMode } from '../../core/theme';
 import { anniInfo } from './anni';
 import { buildMonthDetailCsv, buildMonthSummaryCsv } from './exportCsv';
+import { buildNotesMarkdown } from './notesExport';
 import { quitStats } from './quit';
 import './more.css';
 
@@ -35,11 +49,27 @@ export default function MorePage({ store }: { store: LifeStore }) {
   const [repeat, setRepeat] = useState(true);
   const [quitName, setQuitName] = useState('');
   const [month, setMonth] = useState(thisMonth);
-  const { message, say } = useFlash();
+  const [remember, setRemember] = useState(reminderEnabled);
+  const [themeMode, setThemeModeState] = useState<ThemeMode>(readTheme);
+  const [checking, setChecking] = useState(false);
+  const { items: notices, say } = useFlash(5000);
   const fileRef = useRef<HTMLInputElement>(null);
   /** 导入前的数据快照：万一选错文件，还能一键退回去。 */
   const undoRef = useRef<LifeState | null>(null);
   const [canUndo, setCanUndo] = useState(false);
+
+  const backupAt = lastBackupAt();
+  const backupDays = backupAt ? Math.floor((Date.now() - backupAt) / 86_400_000) : -1;
+  const backupText = backupAt
+    ? `${new Date(backupAt).getMonth() + 1}月${new Date(backupAt).getDate()}日${
+        backupDays === 0 ? '（今天）' : `（${backupDays} 天前）`
+      }`
+    : '还没备份过';
+  const usedKB = Math.max(1, Math.round(storedBytes() / 1024));
+  const hasData =
+    Object.keys(state.days).length > 0 ||
+    Object.keys(state.notes).length > 0 ||
+    state.tasks.length > 0;
 
   const addAnni = (): void => {
     const name = title.trim();
@@ -66,6 +96,7 @@ export default function MorePage({ store }: { store: LifeStore }) {
 
   const backup = (): void => {
     downloadText(`生活手帐备份-${todayKeyValue}.json`, exportBackup(state), 'application/json');
+    markBackupDone();
     say('备份已下载');
   };
 
@@ -129,6 +160,47 @@ export default function MorePage({ store }: { store: LifeStore }) {
     say(`${data.label}已导出`);
   };
 
+  const exportNotes = (): void => {
+    const data = buildNotesMarkdown(state);
+    downloadText(data.fileName, data.text, 'text/markdown');
+    say('记录已导出');
+  };
+
+  const checkUpdate = async (): Promise<void> => {
+    setChecking(true);
+    const result = await checkForUpdate();
+    setChecking(false);
+    say(
+      result === 'fresh'
+        ? '有新版本，页面上方点「刷新」就换过来'
+        : result === 'current'
+          ? '已经是最新的了'
+          : '没连上网，更新没查成，晚点再试',
+    );
+  };
+
+  const toggleRemind = async (on: boolean): Promise<void> => {
+    if (on && !reminderSupported()) {
+      say('这台浏览器不支持通知');
+      return;
+    }
+    const ok = await setReminderEnabled(on);
+    if (!ok) {
+      setRemember(reminderEnabled());
+      say('没拿到通知权限，去浏览器设置里允许后再打开');
+      return;
+    }
+    setRemember(on);
+    say(on ? '开着应用时会到点提醒' : '已关掉到点提醒');
+  };
+
+  const pickTheme = (mode: ThemeMode): void => {
+    setThemeMode(mode);
+    setThemeModeState(mode);
+    const label = THEME_MODES.find((item) => item.id === mode)?.label ?? '';
+    say(mode === 'auto' ? '外观已改为跟随系统' : `外观已换成${label}`);
+  };
+
   return (
     <>
       <div className="section-head">
@@ -161,9 +233,13 @@ export default function MorePage({ store }: { store: LifeStore }) {
                 <button
                   type="button"
                   className="btn btn-ghost"
+                  aria-label={`删除纪念日 ${a.title}`}
                   onClick={() => {
-                    if (!window.confirm(`删掉「${a.title}」？`)) return;
                     update((s) => removeAnniversary(s, a.id));
+                    say('纪念日已删', {
+                      label: '撤销',
+                      run: () => update((s) => addAnniversary(s, a)),
+                    });
                   }}
                 >
                   删
@@ -178,10 +254,16 @@ export default function MorePage({ store }: { store: LifeStore }) {
             type="text"
             placeholder="比如：结婚纪念日"
             maxLength={20}
+            aria-label="纪念日名称"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
           />
-          <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+          <input
+            type="date"
+            aria-label="纪念日日期"
+            value={date}
+            onChange={(e) => setDate(e.target.value)}
+          />
           <label className="check">
             <input type="checkbox" checked={repeat} onChange={(e) => setRepeat(e.target.checked)} />
             每年
@@ -219,10 +301,13 @@ export default function MorePage({ store }: { store: LifeStore }) {
                 <button
                   type="button"
                   className="btn btn-ghost"
+                  aria-label={`删除习惯 ${q.name}`}
                   onClick={() => {
-                    if (window.confirm(`删掉「${q.name}」？记的天数也会没。`)) {
-                      update((s) => removeQuit(s, q.id));
-                    }
+                    update((s) => removeQuit(s, q.id));
+                    say('习惯已删，记的天数也能撤销回来', {
+                      label: '撤销',
+                      run: () => update((s) => restoreQuit(s, q)),
+                    });
                   }}
                 >
                   删
@@ -242,6 +327,7 @@ export default function MorePage({ store }: { store: LifeStore }) {
                           type="text"
                           placeholder={`办法 ${index + 1}`}
                           maxLength={30}
+                          aria-label={`${q.name} ${group.label} 办法 ${index + 1}`}
                           value={value}
                           onChange={(e) =>
                             update((s) =>
@@ -278,12 +364,50 @@ export default function MorePage({ store }: { store: LifeStore }) {
             type="text"
             placeholder="比如：睡前刷手机"
             maxLength={20}
+            aria-label="要停的习惯"
             value={quitName}
             onChange={(e) => setQuitName(e.target.value)}
           />
           <button type="button" className="btn btn-primary" onClick={addHabit}>
             加入
           </button>
+        </div>
+      </section>
+
+      <section className="card">
+        <div className="section-head">
+          <h3>到点提醒</h3>
+        </div>
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={remember}
+            onChange={(e) => void toggleRemind(e.target.checked)}
+          />
+          到点提醒我
+        </label>
+        <p className="hint">
+          只在应用开着时生效：到点后 5 分钟内还没勾，会弹一条通知。纯本地应用没有后台推送，关掉页面就不会响。
+        </p>
+      </section>
+
+      <section className="card">
+        <div className="section-head">
+          <h3>外观</h3>
+          <p className="hint">白天用浅色，夜里换深色；跟着系统走就不用每次手动切。</p>
+        </div>
+        <div className="segmented" role="group" aria-label="外观主题">
+          {THEME_MODES.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              className={themeMode === item.id ? 'on' : ''}
+              aria-pressed={themeMode === item.id}
+              onClick={() => pickTheme(item.id)}
+            >
+              {item.label}
+            </button>
+          ))}
         </div>
       </section>
 
@@ -297,11 +421,7 @@ export default function MorePage({ store }: { store: LifeStore }) {
           <button type="button" className="btn btn-primary" onClick={backup}>
             下载备份
           </button>
-          <button
-            type="button"
-            className="btn"
-            onClick={() => fileRef.current?.click()}
-          >
+          <button type="button" className="btn" onClick={() => fileRef.current?.click()}>
             导入备份
           </button>
           {canUndo && (
@@ -333,15 +453,43 @@ export default function MorePage({ store }: { store: LifeStore }) {
           </button>
         </div>
 
+        <div className="data-actions">
+          <button type="button" className="btn" onClick={exportNotes}>
+            导出全部记录 Markdown
+          </button>
+        </div>
+
+        <p className="hint">
+          本机数据约 {usedKB} KB · 上次备份：{backupText}
+        </p>
+        {backupDays >= 30 ? (
+          <p className="hint hint-warn">
+            已经 {backupDays} 天没备份了，换设备或清缓存前先下载一份。
+          </p>
+        ) : backupAt ? null : (
+          hasData && (
+            <p className="hint hint-warn">还没备份过，换设备或清缓存前先下载一份。</p>
+          )
+        )}
         <p className="hint">CSV 可以直接用 Excel、WPS 打开。</p>
       </section>
 
       <footer className="foot">
-        <span>生活手帐 · 数据本地保存</span>
+        <span>
+          生活手帐 v{APP_VERSION} · {APP_BUILD}
+        </span>
+        <button
+          type="button"
+          className="foot-backup"
+          disabled={checking}
+          onClick={() => void checkUpdate()}
+        >
+          {checking ? '检查中…' : '检查更新'}
+        </button>
         <span>{Object.keys(state.days).length} 天记录</span>
       </footer>
 
-      {message && <div className="toast">{message}</div>}
+      <Toast items={notices} />
     </>
   );
 }

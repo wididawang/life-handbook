@@ -1,13 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { downloadText } from '../../core/download';
+import { markMany, markStatus } from '../../core/mutations';
 import { calc, isLive, isMust, minOf, planFor, statusOf } from '../../core/plan';
-import { exportBackup } from '../../core/storage';
+import { exportBackup, markBackupDone } from '../../core/storage';
 import type { LifeStore } from '../../core/store';
-import { WEEKDAY_LABELS, addDays, keyOf, pct, parseKey } from '../../core/time';
+import { addDays, keyOf, nowMinutes, parseKey, pct, toMin, WEEKDAY_LABELS } from '../../core/time';
 import type { PlanItem, TaskStatus } from '../../core/types';
 import { useTodayKey } from '../../core/useToday';
 import DatePicker from '../../ui/DatePicker';
-import { resolveIndex } from './deck';
+import { Toast } from '../../ui/Toast';
+import { useFlash } from '../../ui/useFlash';
+import { buildStreak } from '../review/review';
+import { buildDayCsv } from './dayCsv';
+import { isPending, isSettled, resolveIndex } from './deck';
 import QuoteCard from './QuoteCard';
 import TaskCard from './TaskCard';
 import WaterRing from './WaterRing';
@@ -20,15 +25,29 @@ interface LeavingCard {
   direction: 'next' | 'prev';
 }
 
-export default function TodayPage({ store }: { store: LifeStore }) {
-  const { state, setStatus } = store;
+export default function TodayPage({
+  store,
+  onGoPlan,
+}: {
+  store: LifeStore;
+  onGoPlan: () => void;
+}) {
+  const { state, setStatus, update } = store;
   const today = useTodayKey();
   const [dateKey, setDateKey] = useState(today);
   const [peek, setPeek] = useState<number | null>(null);
   const [leaving, setLeaving] = useState<LeavingCard | null>(null);
   const [calOpen, setCalOpen] = useState(false);
+  const [nowMin, setNowMin] = useState(() => nowMinutes());
   const timer = useRef<number | undefined>(undefined);
   const seenToday = useRef(today);
+  const { items: notices, say: setNotice } = useFlash(5000);
+
+  // 「正在进行」和默认定位都要跟着时钟走，页面开着不动也不会停在早上的卡。
+  useEffect(() => {
+    const clock = window.setInterval(() => setNowMin(nowMinutes()), 60_000);
+    return () => window.clearInterval(clock);
+  }, []);
 
   // 页面开着跨过零点：只要没手动翻到别的日子，就跟着新的一天走，
   // 不然会一直停在昨天的牌堆上，而自动补勾已经按新的一天在写。
@@ -46,14 +65,30 @@ export default function TodayPage({ store }: { store: LifeStore }) {
   const date = parseKey(dateKey);
   const items = useMemo(() => planFor(state, date), [state, dateKey]);
   const progress = useMemo(() => calc(state, dateKey, date), [state, dateKey]);
+  const streak = useMemo(() => buildStreak(state, date), [state, dateKey]);
   const statuses = useMemo(
     () => items.map((item) => statusOf(state, dateKey, item.id)),
     [items, state, dateKey],
   );
 
-  const index = resolveIndex(statuses, peek);
+  // 今天默认落在「现在」附近：早上的自动卡没确认，也不该一打开就停在 07:00。
+  const index = useMemo(() => {
+    const fallback = resolveIndex(statuses, peek);
+    if (peek !== null || dateKey !== today) return fallback;
+    const pending = statuses
+      .map((status, i) => (isPending(status) ? i : -1))
+      .filter((i) => i >= 0);
+    if (!pending.length) return fallback;
+    const at = pending.find((i) => toMin(items[i].e || items[i].s) >= nowMin);
+    return at ?? pending[pending.length - 1];
+  }, [statuses, peek, dateKey, today, items, nowMin]);
+
   const item = index >= 0 ? items[index] : undefined;
-  const allDone = items.length > 0 && statuses.every((status) => status !== undefined);
+  const autoIds = useMemo(
+    () => items.filter((_, i) => statuses[i] === 'auto').map((it) => it.id),
+    [items, statuses],
+  );
+  const allDone = items.length > 0 && statuses.every((status) => isSettled(status));
   const mustPct = pct(progress.mustDone, progress.mustTotal);
   const flexPct = pct(progress.flexDone, progress.flexTotal);
 
@@ -80,10 +115,36 @@ export default function TodayPage({ store }: { store: LifeStore }) {
 
     const next = [...statuses];
     next[index] = status;
-    const after = next.findIndex((value, i) => i > index && value === undefined);
-    const target = after !== -1 ? after : next.findIndex((value) => value === undefined);
+    const after = next.findIndex((value, i) => i > index && isPending(value));
+    const target = after !== -1 ? after : next.findIndex(isPending);
     if (target !== -1) flipTo(target);
     else setPeek(null);
+  };
+
+  /** 自动卡批量出口：两种都是用户自己声明，不替人补勾。 */
+  const bulkAuto = (status: 'done' | 'skip') => {
+    const ids = [...autoIds];
+    if (!ids.length) return;
+    update((prev) => markMany(prev, dateKey, ids, status));
+    setPeek(null);
+    setNotice(
+      status === 'done'
+        ? `${ids.length} 块已确认完成`
+        : `${ids.length} 块已改为跳过`,
+      {
+        label: '撤销',
+        // 只回退这批里还是刚才那个状态的块，这期间手动改过的卡不动。
+        run: () =>
+          update((prev) => {
+            let next = prev;
+            for (const id of ids) {
+              if (statusOf(next, dateKey, id) !== status) continue;
+              next = markStatus(next, dateKey, id, 'auto');
+            }
+            return next;
+          }),
+      },
+    );
   };
 
   const goTo = (key: string) => {
@@ -143,8 +204,11 @@ export default function TodayPage({ store }: { store: LifeStore }) {
             <p className="hero-sub">
               {progress.mustTotal && progress.mustDone >= progress.mustTotal
                 ? '核心底线全守住了，剩下的时间留给自己。'
-                : `核心还差 ${Math.max(progress.mustTotal - progress.mustDone, 0)} 项，按顺序来。`}
+                : autoIds.length
+                  ? `核心还差 ${Math.max(progress.mustTotal - progress.mustDone, 0)} 项；另有 ${autoIds.length} 块到点自动，等你确认。`
+                  : `核心还差 ${Math.max(progress.mustTotal - progress.mustDone, 0)} 项，按顺序来。`}
             </p>
+            {streak >= 2 && <p className="hero-streak">已经连续 {streak} 天守住底线</p>}
             <div className="progress-block">
               <div className="progress-label">
                 <span>弹性</span>
@@ -165,6 +229,20 @@ export default function TodayPage({ store }: { store: LifeStore }) {
       </section>
 
       <QuoteCard />
+
+      {autoIds.length > 0 && (
+        <div className="auto-bar">
+          <span className="auto-bar-text">
+            {autoIds.length} 块到点自动，还没确认
+          </span>
+          <button type="button" className="btn btn-sm" onClick={() => bulkAuto('done')}>
+            这些都做了
+          </button>
+          <button type="button" className="btn btn-sm" onClick={() => bulkAuto('skip')}>
+            这些都没做
+          </button>
+        </div>
+      )}
 
       {item ? (
         <section className="task-deck" aria-label="时间块卡片">
@@ -197,6 +275,7 @@ export default function TodayPage({ store }: { store: LifeStore }) {
             live={isLive(item, date)}
             index={index}
             total={items.length}
+            now={isToday ? nowMin : undefined}
             canPrev={index > 0}
             canNext={index < items.length - 1 && Boolean(statuses[index])}
             onStatus={handleStatus}
@@ -212,7 +291,21 @@ export default function TodayPage({ store }: { store: LifeStore }) {
             </p>
           )}
         </section>
-      ) : null}
+      ) : (
+        <section className="card empty-deck">
+          <p className="empty-deck-title">{isToday ? '今天还没有时间块' : '这天没有排时间块'}</p>
+          <p className="hint">
+            {isToday
+              ? '去计划里排几块，今天就有牌可翻了。'
+              : '翻回今天，或者去计划里调一下这张表。'}
+          </p>
+          {isToday && (
+            <button type="button" className="btn btn-primary" onClick={onGoPlan}>
+              去计划里排
+            </button>
+          )}
+        </section>
+      )}
 
       <footer className="foot">
         <span>
@@ -223,14 +316,30 @@ export default function TodayPage({ store }: { store: LifeStore }) {
           <button
             type="button"
             className="foot-backup"
-            onClick={() =>
-              downloadText(`生活手帐备份-${today}.json`, exportBackup(state), 'application/json')
-            }
+            onClick={() => {
+              const data = buildDayCsv(state, date);
+              downloadText(data.fileName, data.csv, 'text/csv', true);
+            }}
+          >
+            导出这天
+          </button>
+          <button
+            type="button"
+            className="foot-backup"
+            onClick={() => {
+              downloadText(
+                `生活手帐备份-${today}.json`,
+                exportBackup(state),
+                'application/json',
+              );
+              markBackupDone();
+            }}
           >
             导出备份
           </button>
         </span>
       </footer>
+      <Toast items={notices} />
     </>
   );
 }

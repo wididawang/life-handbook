@@ -1,4 +1,6 @@
-import { KIND } from '../../data/builtin';
+import { useRef } from 'react';
+import { KIND, ST } from '../../data/builtin';
+import { toMin } from '../../core/time';
 import type { PlanItem, TaskStatus } from '../../core/types';
 
 const STATUS_BUTTONS: { value: TaskStatus; label: string; mark: string }[] = [
@@ -14,6 +16,8 @@ interface Props {
   live: boolean;
   index: number;
   total: number;
+  /** 当前分钟数；只有今天才传，用来标「正在进行」。 */
+  now?: number;
   leaving?: boolean;
   direction?: 'next' | 'prev';
   canPrev: boolean;
@@ -31,6 +35,7 @@ export function TaskCard({
   live,
   index,
   total,
+  now,
   leaving = false,
   direction,
   canPrev,
@@ -40,9 +45,33 @@ export function TaskCard({
   onNext,
 }: Props) {
   const tag = `task-card${leaving ? ` is-leaving is-${direction ?? 'next'}` : ''}${status ? ` is-${status}` : ''}`;
+  // 手机上左右滑也能翻卡：横向位移压过纵向，才当成翻页，避免和上下滚动打架。
+  const touchStart = useRef<{ x: number; y: number } | null>(null);
+  // 跨零点的块（结束小于开始）不算，免得半夜整卡都写「正在进行」。
+  const startMin = toMin(item.s);
+  const endMin = toMin(item.e || item.s);
+  const running = now !== undefined && endMin > startMin && startMin <= now && now < endMin;
 
   return (
-    <article className={tag} aria-hidden={leaving || undefined}>
+    <article
+      className={tag}
+      aria-hidden={leaving || undefined}
+      onTouchStart={(event) => {
+        const point = event.touches[0];
+        touchStart.current = { x: point.clientX, y: point.clientY };
+      }}
+      onTouchEnd={(event) => {
+        const start = touchStart.current;
+        touchStart.current = null;
+        if (!start || leaving) return;
+        const point = event.changedTouches[0];
+        const dx = point.clientX - start.x;
+        const dy = point.clientY - start.y;
+        if (Math.abs(dx) < 56 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+        if (dx < 0 && canNext) onNext?.();
+        if (dx > 0 && canPrev) onPrev?.();
+      }}
+    >
       <div className="task-card-head">
         <span className="task-card-no">
           第 {index + 1} / {total} 张
@@ -58,10 +87,9 @@ export function TaskCard({
         {item.cu && <span className="tag tag-custom">自定义</span>}
         {!live && <span className="tag tag-off">今天不排</span>}
         {status && (
-          <span className={`tag tag-state tag-state-${status}`}>
-            {STATUS_BUTTONS.find((btn) => btn.value === status)?.label}
-          </span>
+          <span className={`tag tag-state tag-state-${status}`}>{ST[status]}</span>
         )}
+        {running && !status && <span className="tag tag-now">正在进行</span>}
       </div>
 
       <h2 className="task-card-title">{item.t}</h2>
@@ -71,6 +99,12 @@ export function TaskCard({
         <span>最低线</span>
         {minimum}
       </p>
+
+      {status === 'auto' && (
+        <p className="task-card-auto">
+          到点自动记了一笔。做了就点「完成」确认，没做就改成「跳过」。
+        </p>
+      )}
 
       <div className="task-card-actions">
         {STATUS_BUTTONS.map((btn) => (
@@ -93,7 +127,11 @@ export function TaskCard({
           ‹ 上一张
         </button>
         <span className="task-card-hint">
-          {status ? '这张已定，可继续回看' : '定了这张，才翻开下一张'}
+          {status === 'auto'
+            ? '自动记的还没确认'
+            : status
+              ? '这张已定，可继续回看'
+              : '定了这张，才翻开下一张'}
         </span>
         <button type="button" className="card-nav-btn" disabled={!canNext || leaving} onClick={onNext}>
           下一张 ›

@@ -3,9 +3,11 @@ import { newId } from '../../core/ids';
 import {
   addTask,
   deletePlanItem,
+  detachTask,
   placeTask,
-  removeTask,
   resetPlanItem,
+  resetPlanTable,
+  restoreTask,
   setMin,
   updatePlanEdit,
   updateTask,
@@ -15,6 +17,7 @@ import type { LifeStore } from '../../core/store';
 import { WEEK_ORDER, WEEKDAY_LABELS, hm, nowMinutes, parseKey, toMin } from '../../core/time';
 import type { PlanEdit, PlanItem, PlanTable, Task, TaskKind, Weekday } from '../../core/types';
 import { useTodayKey } from '../../core/useToday';
+import { Toast } from '../../ui/Toast';
 import { useFlash } from '../../ui/useFlash';
 import { KIND } from '../../data/builtin';
 import AiPlanner from './AiPlanner';
@@ -232,7 +235,7 @@ export default function PlanPage({ store }: { store: LifeStore }) {
   const [table, setTable] = useState<PlanTable>('wk');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingTaskId, setEditingTaskId] = useState<string | null>(null);
-  const { message: notice, say: setNotice } = useFlash();
+  const { items: notices, say: setNotice } = useFlash(5000);
 
   // 页面开着跨过零点时，「排进今天」要排到新的今天，而不是昨天。
   const today = parseKey(useTodayKey());
@@ -315,6 +318,29 @@ export default function PlanPage({ store }: { store: LifeStore }) {
     setNotice(result.message);
   };
 
+  /** 整张表恢复默认：改错一片时不用逐条点「还原」。 */
+  const resetTable = () => {
+    const beforeEdits = state.planEdit[table] ?? {};
+    const ids = Object.keys(beforeEdits);
+    if (!ids.length) return;
+    const beforeMin = state.min;
+    update((prev) => resetPlanTable(prev, table));
+    setEditingId(null);
+    setNotice(`这张表的 ${ids.length} 处改动已还原成默认`, {
+      label: '撤销',
+      run: () =>
+        update((prev) => {
+          const min = { ...prev.min };
+          for (const id of ids) {
+            const value = beforeMin[id];
+            if (value === undefined || min[id] !== undefined) continue;
+            min[id] = value;
+          }
+          return { ...prev, min, planEdit: { ...prev.planEdit, [table]: beforeEdits } };
+        }),
+    });
+  };
+
   return (
     <>
       <div className="section-head">
@@ -341,7 +367,7 @@ export default function PlanPage({ store }: { store: LifeStore }) {
         </div>
       </div>
 
-      {notice && <p className="notice">{notice}</p>}
+      <Toast items={notices} />
 
       <AiPlanner store={store} onNotice={setNotice} />
 
@@ -350,6 +376,11 @@ export default function PlanPage({ store }: { store: LifeStore }) {
           <h2>时间表</h2>
           <p className="hint">改完自动保存，明天起按新表走。</p>
         </div>
+        {Object.keys(edits).length > 0 && (
+          <button type="button" className="btn btn-sm" onClick={resetTable}>
+            整表还原
+          </button>
+        )}
       </div>
 
       <ul className="list">
@@ -519,13 +550,18 @@ export default function PlanPage({ store }: { store: LifeStore }) {
                   <button
                     type="button"
                     className="btn btn-sm"
+                    aria-label={`删除任务 ${task.t}`}
                     onClick={() => {
-                      if (
-                        !window.confirm(`删掉「${task.t}」？这条任务在打卡记录里的痕迹也会一起清掉。`)
-                      )
-                        return;
-                      update((prev) => removeTask(prev, task.id));
-                      setNotice('任务已删');
+                      // 只记下被删的这一条（含它的历史打卡），撤销时原位补回，
+                      // 不会把删完之后勾的别的任务一起回滚掉。
+                      const cut = detachTask(state, task.id);
+                      const removed = cut.removed;
+                      if (!removed) return;
+                      update(() => cut.state);
+                      setNotice('任务已删，历史打卡也一起清了', {
+                        label: '撤销',
+                        run: () => update((prev) => restoreTask(prev, removed)),
+                      });
                     }}
                   >
                     删

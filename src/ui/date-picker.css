@@ -192,3 +192,60 @@
     animation: none;
   }
 }
+
+
+html[data-theme="dark"] .cal-sheet {
+    border-color: rgba(255, 255, 255, 0.1);
+    background:
+      radial-gradient(120% 90% at 100% 0%, rgba(255, 255, 255, 0.05), transparent 55%),
+      linear-gradient(170deg, #221d16, #1a1611);
+    box-shadow: 0 -14px 38px rgba(0, 0, 0, 0.5);
+  }
+
+html[data-theme="dark"] .cal-head > button {
+    background: rgba(255, 255, 255, 0.06);
+    border-color: #3a3326;
+    color: #cbbca3;
+  }
+
+html[data-theme="dark"] .cal-head > button:hover {
+    background: rgba(255, 255, 255, 0.12);
+    border-color: #4c4333;
+  }
+
+html[data-theme="dark"] .cal-month {
+    color: var(--ink);
+  }
+
+html[data-theme="dark"] .cal-day {
+    color: #cfc0a7;
+  }
+
+html[data-theme="dark"] .cal-day:hover {
+    background: rgba(255, 255, 255, 0.08);
+    border-color: rgba(255, 255, 255, 0.16);
+  }
+
+html[data-theme="dark"] .cal-day.is-out {
+    color: rgba(207, 192, 167, 0.35);
+  }
+
+html[data-theme="dark"] .cal-day.is-today {
+    color: #a9d3b8;
+    border-color: rgba(141, 191, 162, 0.42);
+  }
+
+html[data-theme="dark"] .cal-day.is-on {
+    background: linear-gradient(180deg, #4c7a60, #335741);
+    border-color: #3a6046;
+    color: #f3f7f2;
+  }
+
+html[data-theme="dark"] .cal-week,
+html[data-theme="dark"] .cal-foot span {
+    color: #9c8d74;
+  }
+
+html[data-theme="dark"] .cal-foot {
+    border-top-color: rgba(255, 255, 255, 0.12);
+  }

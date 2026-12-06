@@ -26,7 +26,7 @@ import type {
 type Obj = Record<string, unknown>;
 
 const TASK_KINDS: TaskKind[] = ['core', 'flex', 'hard', 'soft'];
-const TASK_STATUSES: TaskStatus[] = ['done', 'min', 'skip'];
+const TASK_STATUSES: TaskStatus[] = ['done', 'min', 'skip', 'auto'];
 const QUIT_GROUPS: QuitGroup[] = ['tip', 'abi', 'mot'];
 
 export const isObj = (v: unknown): v is Obj =>

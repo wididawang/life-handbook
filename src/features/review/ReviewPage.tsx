@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import type { LifeStore } from '../../core/store';
 import { addDays, pct, parseKey, startOfWeek } from '../../core/time';
 import { useTodayKey } from '../../core/useToday';
-import { buildLast30, buildWeeklyReview } from './review';
+import { buildLast30, buildStreak, buildWeeklyReview, compareWeeks, mostSkipped } from './review';
 import './review.css';
 
 const WEEK_LABELS = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
@@ -19,6 +19,9 @@ export default function ReviewPage({ store }: { store: LifeStore }) {
 
   const review = useMemo(() => buildWeeklyReview(state, reference), [state, reference]);
   const heat = useMemo(() => buildLast30(state, today), [state, today]);
+  const streak = useMemo(() => buildStreak(state, today), [state, today]);
+  const skipped = useMemo(() => mostSkipped(state, reference, today), [state, reference, today]);
+  const compare = useMemo(() => compareWeeks(state, reference, today), [state, reference, today]);
 
   const weekStart = startOfWeek(reference);
   const weekEnd = addDays(weekStart, 6);
@@ -92,6 +95,28 @@ export default function ReviewPage({ store }: { store: LifeStore }) {
         </div>
 
         <p className="review-summary">{summary}</p>
+        {compare.hasPrev && (
+          <p className="review-compare">
+            上周同期 {Math.round(compare.previous * 100)}% · 这周{' '}
+            {Math.round(compare.current * 100)}%，
+            {compare.delta === 0
+              ? '持平'
+              : compare.delta > 0
+                ? `高 ${compare.delta} 个百分点`
+                : `低 ${-compare.delta} 个百分点`}
+            {compare.days < 7 && <span className="review-compare-note">（都只算前 {compare.days} 天）</span>}
+          </p>
+        )}
+        {(streak >= 2 || (skipped && skipped.n >= 2)) && (
+          <div className="review-extra">
+            {streak >= 2 && <span className="tag tag-custom">连续 {streak} 天守住底线</span>}
+            {skipped && skipped.n >= 2 && (
+              <span className="tag tag-custom">
+                最常跳过：{skipped.t} · {skipped.n} 次
+              </span>
+            )}
+          </div>
+        )}
       </section>
 
       <div className="section-head section-gap">

@@ -2,10 +2,11 @@
 // simply fills the cache with new files. Bump CACHE_VERSION when the
 // service worker logic itself changes.
 
-const CACHE_VERSION = 'life-handbook-v9';
+const CACHE_VERSION = 'life-handbook-v11';
 const CORE = [
   './',
   './index.html',
+  './theme-boot.js',
   './manifest.webmanifest',
   './icon-180.png',
   './icon-192.png',
@@ -63,7 +64,13 @@ async function precache() {
 }
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(precache().then(() => self.skipWaiting()));
+  // 不直接 skipWaiting：等用户点「刷新」再接管。
+  // 旧页面里的分包还引用着旧文件名，立刻换缓存会让它取不到文件而白屏。
+  event.waitUntil(precache());
+});
+
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') self.skipWaiting();
 });
 
 self.addEventListener('activate', (event) => {

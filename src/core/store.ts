@@ -19,6 +19,8 @@ export interface LifeStore {
   /** 应用一个纯函数变更。 */
   update: (producer: (state: LifeState) => LifeState) => void;
   replaceState: (next: LifeState) => void;
+  /** 保存失败后再试一次（配额腾出来了、换了浏览器权限）。 */
+  retrySave: () => void;
 }
 
 export function useLifeState(): LifeStore {
@@ -29,6 +31,8 @@ export function useLifeState(): LifeStore {
   const baseline = useRef(initial.state);
   const skipNextSave = useRef(false);
   const pending = useRef<LifeState | null>(null);
+  const latest = useRef(state);
+  latest.current = state;
   const timer = useRef<number | undefined>(undefined);
   const writing = useRef(false);
 
@@ -117,6 +121,12 @@ export function useLifeState(): LifeStore {
     setState(next);
   }, []);
 
+  /** 用户点「重试」：没有待写的就拿当前这份重新试，成功横幅会自己收掉。 */
+  const retrySave = useCallback(() => {
+    if (!pending.current) pending.current = latest.current;
+    flush();
+  }, [flush]);
+
   return {
     state,
     warnings: initial.warnings,
@@ -125,5 +135,6 @@ export function useLifeState(): LifeStore {
     setStatus,
     update,
     replaceState,
+    retrySave,
   };
 }

@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react';
 import { TAGS } from '../../data/builtin';
-import type { DateKey } from '../../core/types';
-import { addNote, removeNote } from '../../core/mutations';
+import type { DateKey, Note } from '../../core/types';
+import { addNote, removeNote, restoreNote, updateNote } from '../../core/mutations';
 import { WEEKDAY_LABELS, nowClock, parseKey } from '../../core/time';
 import type { LifeStore } from '../../core/store';
 import { useTodayKey } from '../../core/useToday';
+import { Toast } from '../../ui/Toast';
 import { useFlash } from '../../ui/useFlash';
 import './notes.css';
 
@@ -22,18 +23,41 @@ export default function NotesPage({ store }: { store: LifeStore }) {
   const today = useTodayKey();
   const [tag, setTag] = useState('');
   const [text, setText] = useState('');
-  const { message: notice, say: setNotice } = useFlash();
+  const [query, setQuery] = useState('');
+  const [filterTag, setFilterTag] = useState('');
+  const [editing, setEditing] = useState<{ key: DateKey; id: string } | null>(null);
+  const [draft, setDraft] = useState('');
+  const [draftTag, setDraftTag] = useState('');
+  const [draftHm, setDraftHm] = useState('');
+  const { items: notices, say: setNotice } = useFlash(5000);
 
-  const groups = useMemo(
-    () =>
-      Object.keys(state.notes)
-        .filter((key) => state.notes[key].length)
-        .sort((a, b) => b.localeCompare(a))
-        .map((key) => ({ key, notes: [...state.notes[key]].reverse() })),
-    [state.notes],
-  );
+  // 编辑标签时给已有标签留个下拉，手打过的自定义标签也能直接选回来。
+  const tagOptions = useMemo(() => {
+    const used = new Set<string>(TAGS);
+    for (const notes of Object.values(state.notes)) {
+      for (const note of notes) if (note.tag) used.add(note.tag);
+    }
+    return [...used].sort((a, b) => a.localeCompare(b, 'zh'));
+  }, [state.notes]);
+
+  const groups = useMemo(() => {
+    const keyword = query.trim().toLowerCase();
+    return Object.keys(state.notes)
+      .filter((key) => state.notes[key].length)
+      .sort((a, b) => b.localeCompare(a))
+      .map((key) => ({
+        key,
+        notes: [...state.notes[key]].reverse().filter((note) => {
+          if (filterTag && note.tag !== filterTag) return false;
+          if (!keyword) return true;
+          return note.text.toLowerCase().includes(keyword) || note.tag.toLowerCase().includes(keyword);
+        }),
+      }))
+      .filter((group) => group.notes.length);
+  }, [state.notes, query, filterTag]);
 
   const total = groups.reduce((sum, group) => sum + group.notes.length, 0);
+  const filtering = Boolean(query.trim() || filterTag);
 
   const submit = () => {
     const value = text.trim();
@@ -44,6 +68,28 @@ export default function NotesPage({ store }: { store: LifeStore }) {
     update((prev) => addNote(prev, today, value.slice(0, MAX_NOTE), tag, nowClock()));
     setText('');
     setNotice('记下了');
+  };
+
+  const startEdit = (key: DateKey, note: Note) => {
+    setEditing({ key, id: note.id });
+    setDraft(note.text);
+    setDraftTag(note.tag);
+    setDraftHm(note.hm);
+  };
+
+  const saveEdit = (key: DateKey, id: string) => {
+    update((prev) => updateNote(prev, key, id, draft, draftTag.slice(0, 12), draftHm));
+    setEditing(null);
+    setNotice('改好了');
+  };
+
+  const remove = (key: DateKey, note: Note) => {
+    const index = (state.notes[key] ?? []).findIndex((item) => item.id === note.id);
+    update((prev) => removeNote(prev, key, note.id));
+    setNotice('已删除这条记录', {
+      label: '撤销',
+      run: () => update((prev) => restoreNote(prev, key, note, index)),
+    });
   };
 
   return (
@@ -83,7 +129,6 @@ export default function NotesPage({ store }: { store: LifeStore }) {
           <button type="button" className="btn btn-primary" onClick={submit}>
             记下来
           </button>
-          {notice && <span className="hint">{notice}</span>}
           <span
             className={`note-count${text.length >= MAX_NOTE - 50 ? ' note-count-near' : ''}`}
             aria-live="off"
@@ -96,41 +141,140 @@ export default function NotesPage({ store }: { store: LifeStore }) {
       <div className="section-head section-gap">
         <div>
           <h2>过往记录</h2>
-          <p className="hint">共 {total} 条</p>
+          <p className="hint">
+            共 {total} 条{filtering ? ' · 筛选中' : ''}
+          </p>
         </div>
       </div>
 
-      {groups.length === 0 && <p className="empty">还没有记录，写下第一句试试。</p>}
+      <div className="note-filter">
+        <input
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="搜内容或标签"
+          aria-label="搜索记录"
+        />
+        <div className="day-chips">
+          <button
+            type="button"
+            className={`chip${filterTag === '' ? ' on' : ''}`}
+            aria-pressed={filterTag === ''}
+            onClick={() => setFilterTag('')}
+          >
+            全部
+          </button>
+          {TAGS.map((item) => (
+            <button
+              key={item}
+              type="button"
+              className={`chip${filterTag === item ? ' on' : ''}`}
+              aria-pressed={filterTag === item}
+              onClick={() => setFilterTag(filterTag === item ? '' : item)}
+            >
+              {item}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {groups.length === 0 && (
+        <p className="empty">
+          {filtering ? '没有符合条件的记录，换个词试试。' : '还没有记录，写下第一句试试。'}
+        </p>
+      )}
 
       {groups.map((group) => (
         <div key={group.key} className="note-group">
           <p className="note-group-title">{formatDay(group.key, today)}</p>
           <ul className="list">
-            {group.notes.map((note) => (
-              <li key={note.id} className="item">
-                <div className="item-time">{note.hm}</div>
-                <div className="item-body">
-                  {note.tag && <span className="tag tag-custom">{note.tag}</span>}
-                  <div className="note-text">{note.text}</div>
-                </div>
-                <div className="item-actions">
-                  <button
-                    type="button"
-                    className="btn btn-sm"
-                    onClick={() => {
-                      if (!window.confirm('删掉这条记录？删了就找不回来。')) return;
-                      update((prev) => removeNote(prev, group.key, note.id));
-                      setNotice('已删');
-                    }}
-                  >
-                    删
-                  </button>
-                </div>
-              </li>
-            ))}
+            {group.notes.map((note) => {
+              const isEditing = editing?.key === group.key && editing.id === note.id;
+              return (
+                <li key={note.id} className="item">
+                  <div className="item-time">{note.hm}</div>
+                  {isEditing ? (
+                    <div className="item-body note-edit">
+                      <textarea
+                        rows={3}
+                        maxLength={MAX_NOTE}
+                        value={draft}
+                        aria-label="编辑记录"
+                        onChange={(e) => setDraft(e.target.value)}
+                      />
+                      <div className="note-edit-meta">
+                        <label>
+                          <span>标签</span>
+                          <input
+                            list="note-tag-options"
+                            value={draftTag}
+                            maxLength={12}
+                            placeholder="可不填"
+                            onChange={(e) => setDraftTag(e.target.value)}
+                          />
+                        </label>
+                        <label>
+                          <span>时间</span>
+                          <input
+                            type="time"
+                            value={draftHm}
+                            onChange={(e) => setDraftHm(e.target.value)}
+                          />
+                        </label>
+                      </div>
+                      <div className="form-actions">
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-primary"
+                          onClick={() => saveEdit(group.key, note.id)}
+                        >
+                          保存
+                        </button>
+                        <button type="button" className="btn btn-sm" onClick={() => setEditing(null)}>
+                          取消
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="item-body">
+                      {note.tag && <span className="tag tag-custom">{note.tag}</span>}
+                      <div className="note-text">{note.text}</div>
+                    </div>
+                  )}
+                  {!isEditing && (
+                    <div className="item-actions">
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        aria-label={`修改 ${note.hm} 的记录`}
+                        onClick={() => startEdit(group.key, note)}
+                      >
+                        改
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        aria-label={`删除 ${note.hm} 的记录`}
+                        onClick={() => remove(group.key, note)}
+                      >
+                        删
+                      </button>
+                    </div>
+                  )}
+                </li>
+              );
+            })}
           </ul>
         </div>
       ))}
+
+      <datalist id="note-tag-options">
+        {tagOptions.map((item) => (
+          <option key={item} value={item} />
+        ))}
+      </datalist>
+
+      <Toast items={notices} />
 
       <footer className="foot">
         <span>记录会存在这个浏览器里。</span>

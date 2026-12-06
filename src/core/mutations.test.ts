@@ -3,17 +3,27 @@ import { emptyState } from './schema';
 import type { Task } from './types';
 import {
   addNote,
+  addQuit,
   addTask,
   deletePlanItem,
+  detachTask,
+  markAuto,
+  markMany,
   placeTask,
   removeNote,
+  removeQuit,
   removeTask,
   resetPlanItem,
+  resetPlanTable,
+  restoreNote,
+  restoreQuit,
+  restoreTask,
   setMin,
+  updateNote,
   updatePlanEdit,
   updateTask,
 } from './mutations';
-import { analyzeTask, findFree } from './plan';
+import { analyzeTask, calc, findFree } from './plan';
 
 const sample: Task = {
   id: 't1',
@@ -60,6 +70,25 @@ describe('template mutations', () => {
     const state = setMin(emptyState(), 'g1', '10min');
     expect(state.min.g1).toBe('10min');
     expect(setMin(state, 'g1', '—').min.g1).toBeUndefined();
+  });
+
+  it('resets a whole table back to defaults in one step', () => {
+    let state = emptyState();
+    state = updatePlanEdit(state, 'wk', 'g1', { s: '19:10' });
+    state = deletePlanItem(state, 'wk', 'b2');
+    state = setMin(state, 'g1', '10min');
+    state = setMin(state, 'b3', '5min'); // 只改过最低线、没别的改动
+    state = setMin(state, 'rw1', '3min'); // 另一张表的，不该被清
+
+    const reset = resetPlanTable(state, 'wk');
+    expect(reset.planEdit.wk).toEqual({});
+    expect(reset.min.g1).toBeUndefined();
+    expect(reset.min.b3).toBeUndefined();
+    expect(reset.min.rw1).toBe('3min');
+    // 另一张表不动。
+    expect(state.planEdit.rest).toEqual(reset.planEdit.rest);
+    // 没改动的表调用时原样返回，不产生多余写盘。
+    expect(resetPlanTable(reset, 'wk')).toBe(reset);
   });
 });
 
@@ -113,6 +142,58 @@ describe('task removal cleanup', () => {
     // 只剩空壳的 `{ st: {} }` 会让「N 天记录」虚增，也占存储，直接删整条。
     expect(after.days[day]).toBeUndefined();
   });
+
+  it('undoes a delete without rolling back later changes', () => {
+    const two = addTask(addTask(emptyState(), sample), { ...sample, id: 't2', t: '第二件' });
+    const state = {
+      ...two,
+      min: { t1: '3min' },
+      days: {
+        '2026-12-04': { st: { t1: 'done' as const, t2: 'done' as const } },
+        '2026-12-05': { st: { t1: 'min' as const } },
+      },
+    };
+    const cut = detachTask(state, 't1');
+    expect(cut.removed).toMatchObject({ index: 0, min: '3min' });
+
+    // 删完之后又改了另一条任务：撤销不能把这次改动抹掉。
+    const later = {
+      ...cut.state,
+      days: { ...cut.state.days, '2026-12-04': { st: { t2: 'skip' as const } } },
+    };
+    const undone = restoreTask(later, cut.removed!);
+    expect(undone.tasks.map((task) => task.id)).toEqual(['t1', 't2']);
+    expect(undone.days['2026-12-04'].st).toEqual({ t2: 'skip', t1: 'done' });
+    expect(undone.days['2026-12-05'].st).toEqual({ t1: 'min' });
+    expect(undone.min.t1).toBe('3min');
+  });
+});
+
+describe('auto status', () => {
+  it('records only untouched items and never counts as done', () => {
+    const withTask = addTask(emptyState(), sample);
+    const day = '2026-12-04';
+    const auto = markAuto(withTask, day, ['t1']);
+    expect(auto.days[day].st).toEqual({ t1: 'auto' });
+
+    // 已经有状态（含 auto 自己）就不再覆盖。
+    expect(markAuto(auto, day, ['t1'])).toBe(auto);
+
+    const progress = calc(auto, day, new Date(2026, 11, 4));
+    expect(progress.flexDone).toBe(0);
+    expect(progress.mustDone).toBe(0);
+
+    const confirmed = markMany(auto, day, ['t1'], 'done');
+    expect(calc(confirmed, day, new Date(2026, 11, 4)).flexDone).toBe(1);
+  });
+
+  it('bulk skip only touches the ids it was given', () => {
+    const two = addTask(addTask(emptyState(), sample), { ...sample, id: 't2', t: '第二件' });
+    const day = '2026-12-04';
+    const auto = markAuto(two, day, ['t1', 't2']);
+    const skipped = markMany(auto, day, ['t1'], 'skip');
+    expect(skipped.days[day].st).toEqual({ t1: 'skip', t2: 'auto' });
+  });
 });
 
 describe('note mutations', () => {
@@ -131,5 +212,62 @@ describe('note mutations', () => {
 
     const lastId = afterOne.notes[day][0].id;
     expect(removeNote(afterOne, day, lastId).notes[day]).toBeUndefined();
+  });
+
+  it('edits an existing note in place and leaves the count alone', () => {
+    const day = '2026-12-04';
+    const state = addNote(emptyState(), day, '原来的话', '想法', '09:00');
+    const id = state.notes[day][0].id;
+
+    const edited = updateNote(state, day, id, '改成这句话');
+    expect(edited.notes[day]).toHaveLength(1);
+    expect(edited.notes[day][0].text).toBe('改成这句话');
+    expect(edited.notes[day][0].hm).toBe('09:00');
+    // 空白内容不写回去，免得一条记录变成空壳。
+    expect(updateNote(edited, day, id, '   ')).toBe(edited);
+  });
+
+  it('edits a note tag and time, ignoring malformed time', () => {
+    const day = '2026-12-04';
+    const state = addNote(emptyState(), day, '原来的话', '想法', '09:00');
+    const id = state.notes[day][0].id;
+
+    const changed = updateNote(state, day, id, '换个标签', '生活', '11:30');
+    expect(changed.notes[day][0]).toMatchObject({ tag: '生活', hm: '11:30' });
+
+    const badTime = updateNote(changed, day, id, '时间写错', '', '25:99');
+    expect(badTime.notes[day][0].tag).toBe('');
+    expect(badTime.notes[day][0].hm).toBe('11:30');
+  });
+
+  it('puts an undo-deleted note back where it was', () => {
+    const day = '2026-12-04';
+    const first = addNote(emptyState(), day, '最早', '', '09:00');
+    const second = addNote(first, day, '后来', '', '10:00');
+    const note = second.notes[day][1];
+
+    const removed = removeNote(second, day, note.id);
+    const restored = restoreNote(removed, day, note, 1);
+    expect(restored.notes[day]).toHaveLength(2);
+    expect(restored.notes[day][1].id).toBe(note.id);
+    expect(restored.notes[day][1].text).toBe('后来');
+  });
+});
+
+describe('quit mutations', () => {
+  it('keeps the habit id and its days after an undo-delete', () => {
+    const state = addQuit(emptyState(), '睡前刷手机');
+    const habit = state.quit[0];
+    habit.log = { '2026-12-01': 1, '2026-12-02': 1 };
+
+    const removed = removeQuit(state, habit.id);
+    expect(removed.quit).toHaveLength(0);
+
+    const back = restoreQuit(removed, habit);
+    expect(back.quit).toHaveLength(1);
+    expect(back.quit[0].id).toBe(habit.id);
+    expect(back.quit[0].log).toEqual({ '2026-12-01': 1, '2026-12-02': 1 });
+    // 已经在的不重复加。
+    expect(restoreQuit(back, habit)).toBe(back);
   });
 });

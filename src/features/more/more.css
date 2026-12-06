@@ -178,34 +178,6 @@
   flex: 0 0 auto;
 }
 
-.toast {
-  position: fixed;
-  left: 50%;
-  bottom: calc(28px + env(safe-area-inset-bottom));
-  transform: translateX(-50%);
-  z-index: 50;
-  padding: 10px 17px;
-  border-radius: 999px;
-  background: linear-gradient(180deg, rgba(58, 87, 69, 0.96), rgba(41, 69, 54, 0.96));
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  color: #fff;
-  font-size: 12.5px;
-  letter-spacing: 0.02em;
-  box-shadow: 0 12px 26px rgba(45, 64, 53, 0.26);
-  animation: toast-in 0.22s cubic-bezier(0.2, 0.75, 0.3, 1) both;
-}
-
-@keyframes toast-in {
-  from {
-    opacity: 0;
-    transform: translate(-50%, 8px);
-  }
-  to {
-    opacity: 1;
-    transform: translate(-50%, 0);
-  }
-}
-
 @media (max-width: 400px) {
   .form-row input[type='text'] {
     flex: 1 1 100%;
@@ -221,3 +193,33 @@
     animation: none;
   }
 }
+
+
+html[data-theme="dark"] .form-row input[type='text'],
+html[data-theme="dark"] .form-row input[type='date'],
+html[data-theme="dark"] .form-row input[type='month'],
+html[data-theme="dark"] .quit-method input,
+html[data-theme="dark"] .data-actions input[type='month'] {
+    background: #191510;
+    border-color: #3a3326;
+    color: var(--ink);
+  }
+
+html[data-theme="dark"] .form-row input:focus,
+html[data-theme="dark"] .quit-method input:focus,
+html[data-theme="dark"] .data-actions input:focus {
+    border-color: #6f9781;
+    box-shadow: 0 0 0 3px rgba(141, 191, 162, 0.16);
+  }
+
+html[data-theme="dark"] .anni-item,
+html[data-theme="dark"] .quit-card {
+    background: linear-gradient(180deg, #211c16, #1b1712);
+    border-color: var(--line);
+  }
+
+html[data-theme="dark"] .btn-on {
+    background: linear-gradient(180deg, #4c7a60, #335741);
+    border-color: #3a6046;
+    color: #f3f7f2;
+  }

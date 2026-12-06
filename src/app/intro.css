@@ -157,3 +157,32 @@
     animation: none;
   }
 }
+
+
+html[data-theme="dark"] .intro::before {
+    opacity: 0.35;
+  }
+
+html[data-theme="dark"] .intro-paper {
+    border-color: rgba(255, 255, 255, 0.1);
+    background:
+      radial-gradient(120% 90% at 100% 0%, rgba(255, 255, 255, 0.06), transparent 55%),
+      linear-gradient(165deg, #241f18, #1b1712);
+    box-shadow: 0 26px 60px rgba(0, 0, 0, 0.55);
+  }
+
+html[data-theme="dark"] .intro-cat {
+    background: #2a2218;
+  }
+
+html[data-theme="dark"] .intro-title {
+    color: var(--ink);
+  }
+
+html[data-theme="dark"] .intro-quote {
+    color: #c9bca7;
+  }
+
+html[data-theme="dark"] .intro-hint {
+    color: rgba(183, 169, 146, 0.7);
+  }
