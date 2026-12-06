@@ -14,6 +14,10 @@ on:
         description: 连已有基线一起重写（渲染环境真的变了才用）
         type: boolean
         default: false
+      only:
+        description: 只跑名字里带这段的用例，例如 review；留空跑全部
+        type: string
+        default: ""
 
 permissions:
   contents: write
@@ -43,11 +47,14 @@ jobs:
         run: npm ci
 
       # 浏览器包两百多兆，按 lockfile 缓存，省掉每次重下。
+      # lockfile 变了也先用旧包顶上（restore-keys），版本对不上时 playwright 自己会补装。
       - name: Cache Playwright browsers
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright
           key: pw-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            pw-${{ runner.os }}-
 
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
@@ -60,11 +67,12 @@ jobs:
         env:
           UPDATE: ${{ inputs.update_baseline && '--update' || '' }}
           REBUILD: ${{ inputs.rebuild_baseline && '--rebuild' || '' }}
-        run: node scripts/visual/run.mjs $UPDATE $REBUILD
+          ONLY: ${{ inputs.only && format('--only={0}', inputs.only) || '' }}
+        run: node scripts/visual/run.mjs "$ONLY" "$UPDATE" "$REBUILD"
 
       - name: Upload screenshots
         if: always()
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v7
         with:
           name: visual-screenshots
           path: |
