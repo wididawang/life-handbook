@@ -31,15 +31,30 @@ const DIFF_DIR = path.join(ROOT, 'visual/diff');
 /** 固定「今天」，不然日期、周次、进度每天都不一样，基线第二天就红了。 */
 const FIXED_TIME = '2026-12-06T15:00:00+08:00';
 
+/** 有数据态的种子：一份用了几个月的手帐，字段形状和 normalizeState 对得上。 */
+const SEED = await fs.readFile(path.join(HERE, 'seed.json'), 'utf8');
+
 const TABS = ['today', 'plan', 'note', 'diet', 'review', 'more'];
 const SIZES = [
   [320, 568],
   [390, 844],
 ];
 const THEMES = ['light', 'dark'];
+/**
+ * 每个页面拍两种数据状态：
+ * empty = 只有模板和空列表，full = 塞进一份用了几个月的真实数据。
+ * 空态能测出「元素没了」的问题，但「内容变长把东西挤出去」只有 full 才测得到。
+ */
+const DATASETS = ['empty', 'full'];
 
-/** 像素差异占比超过这个值就算变了。文字抗锯齿会有几十个像素抖动。 */
-const MAX_DIFF_RATIO = 0.002;
+/** 小于这个占比当没变：字体抗锯齿总会有几十个像素的抖动。 */
+const NOISE_RATIO = 0.001;
+/**
+ * 超过这个占比才算真坏。
+ * 0.1%~0.5% 之间只记「轻微」不判红：换 Chromium 版本、字体包升版都可能整屏微移，
+ * 那不是界面坏了，一次误报就会让人不再信这个护栏。
+ */
+const FAIL_RATIO = 0.005;
 /** 单像素颜色差超过多少才算「不同」。 */
 const PIXEL_THRESHOLD = 0.12;
 
@@ -62,16 +77,21 @@ const TYPES = {
   '.woff2': 'font/woff2',
 };
 
-const caseName = (tab, w, h, theme) => `${tab}-${w}x${h}-${theme}`;
+/** 空态沿用原来的名字，免得已有的 24 张基线作废；有数据的那一份加 `-full`。 */
+const caseName = (tab, w, h, theme, data) =>
+  `${tab}-${w}x${h}-${theme}${data === 'full' ? '-full' : ''}`;
 
-function cases() {
+/** `--only` 只用来少跑几个，不能拿它去决定「哪些基线该删」。 */
+function cases(withFilter = true) {
   const list = [];
   for (const tab of TABS) {
     for (const [w, h] of SIZES) {
       for (const theme of THEMES) {
-        const name = caseName(tab, w, h, theme);
-        if (ONLY && !name.includes(ONLY)) continue;
-        list.push({ name, tab, w, h, theme });
+        for (const data of DATASETS) {
+          const name = caseName(tab, w, h, theme, data);
+          if (withFilter && ONLY && !name.includes(ONLY)) continue;
+          list.push({ name, tab, w, h, theme, data });
+        }
       }
     }
   }
@@ -126,21 +146,25 @@ function auditPage() {
     const cls = typeof el.className === 'string' ? el.className.trim().split(/\s+/).slice(0, 2).join('.') : '';
     return el.tagName.toLowerCase() + (cls ? `.${cls}` : '');
   };
-  /** 祖先里有横向滚动容器，且它确实能滚 —— 里面的东西伸出去是正常的。 */
-  const inScroller = (el, stop) => {
+  /** 祖先里有滚动容器，且它确实能滚 —— 里面的东西伸出去是正常的。 */
+  const inScroller = (el, stop, axis = 'x') => {
     for (let p = el.parentElement; p && p !== stop; p = p.parentElement) {
       const style = getComputedStyle(p);
-      if (!/auto|scroll/.test(style.overflowX)) continue;
-      if (p.scrollWidth > p.clientWidth + 4) return true;
+      const overflow = axis === 'y' ? style.overflowY : style.overflowX;
+      if (!/auto|scroll/.test(overflow)) continue;
+      const slack =
+        axis === 'y' ? p.scrollHeight - p.clientHeight : p.scrollWidth - p.clientWidth;
+      if (slack > 4) return true;
     }
     return false;
   };
 
-  /** 祖先已经把横向溢出裁掉了 —— 那部分本来就不该被看见，算它的账，不算这里的。 */
-  const hiddenAbove = (el, stop) => {
+  /** 祖先已经把这一方向的溢出裁掉了 —— 那部分本来就不该被看见，算它的账，不算这里的。 */
+  const hiddenAbove = (el, stop, axis = 'x') => {
     for (let p = el.parentElement; p && p !== stop; p = p.parentElement) {
       const style = getComputedStyle(p);
-      if (/hidden|clip/.test(style.overflowX)) return true;
+      const overflow = axis === 'y' ? style.overflowY : style.overflowX;
+      if (/hidden|clip/.test(overflow)) return true;
     }
     return false;
   };
@@ -155,24 +179,58 @@ function auditPage() {
     if (offscreen.length >= 8) break;
   }
 
-  // 「卡片把内容裁掉一截」：只看真正跑出容器的元素。
+  // 「卡片把内容裁掉一截」：只看真正跑出容器的元素，横向纵向都要看。
   // 不用 scrollWidth 判断，是因为卡片的 ::after 装饰光斑本来就故意伸到外面被裁掉，
   // 那会把每个卡片都算成有问题。
   const clipped = [];
   for (const box of document.querySelectorAll('body *')) {
     const style = getComputedStyle(box);
-    if (!/hidden|clip/.test(style.overflowX)) continue;
+    const clipsX = /hidden|clip/.test(style.overflowX);
+    const clipsY = /hidden|clip/.test(style.overflowY);
+    if (!clipsX && !clipsY) continue;
     const edge = box.getBoundingClientRect();
     if (edge.width <= 0 || edge.height <= 0) continue;
+
+    /** 这块矩形被容器吃掉一截了吗？横纵分开算，方向写进报告里。 */
+    const eaten = (rect, el) => {
+      const outX = rect.right > edge.right + 1.5 || rect.left < edge.left - 1.5;
+      const outY = rect.bottom > edge.bottom + 1.5 || rect.top < edge.top - 1.5;
+      const lostX = outX && clipsX && !inScroller(el, box, 'x') && !hiddenAbove(el, box, 'x');
+      const lostY = outY && clipsY && !inScroller(el, box, 'y') && !hiddenAbove(el, box, 'y');
+      return lostY ? '上下' : lostX ? '左右' : null;
+    };
+
     const over = [];
+    const report = (label) => {
+      over.push(label);
+      return over.length >= 3;
+    };
+
+    // 先看元素。纯元素越界多半是「整个块被推出去了」。
     for (const el of box.querySelectorAll('*')) {
       const rect = el.getBoundingClientRect();
       if (rect.width <= 0 || rect.height <= 0) continue;
-      if (rect.right <= edge.right + 1.5 && rect.left >= edge.left - 1.5) continue;
-      if (inScroller(el, box) || hiddenAbove(el, box)) continue;
-      over.push(name(el));
-      if (over.length >= 3) break;
+      const dir = eaten(rect, el);
+      if (dir && report(`${name(el)}（${dir}）`)) break;
     }
+
+    // 再看文字。文字被切掉半行时，切掉的那部分不是元素，量不到 rect，
+    // 只能用 Range 一段段量——「按钮只露半个」好查，文字被切断才是最常见的坏法。
+    if (!over.length) {
+      const walker = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
+      let node;
+      while ((node = walker.nextNode())) {
+        if (!node.textContent.trim()) continue;
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        // 一段文字跨几行就有几个矩形，报一次就够，别把同一句话列三遍。
+        const dir = Array.from(range.getClientRects())
+          .map((rect) => (rect.width > 0 && rect.height > 0 ? eaten(rect, node.parentElement ?? box) : null))
+          .find(Boolean);
+        if (dir && report(`文字「${node.textContent.trim().slice(0, 10)}」（${dir}被切）`)) break;
+      }
+    }
+
     if (over.length) clipped.push({ el: name(box), over: over.join('、') });
     if (clipped.length >= 6) break;
   }
@@ -193,16 +251,17 @@ async function shoot(browser, base, item) {
   await page.route('**/sw.js', (route) => route.abort());
 
   await page.addInitScript(
-    ([theme]) => {
+    ([theme, seed]) => {
       try {
         localStorage.setItem('lc_intro_seen_v1', 'v1');
         localStorage.setItem('lc_install_asked_v1', '9999999999999');
         localStorage.setItem('lc_theme_v1', theme);
+        if (seed) localStorage.setItem('lc_life_v1', seed);
       } catch {
         // 存不下也不影响这次截图，主题还有 index.html 的兜底。
       }
     },
-    [item.theme],
+    [item.theme, item.data === 'full' ? SEED : null],
   );
 
   await page.clock.setFixedTime(new Date(FIXED_TIME));
@@ -253,10 +312,15 @@ async function compare(item) {
   });
   const ratio = changed / (expected.width * expected.height);
 
-  if (ratio > MAX_DIFF_RATIO) {
+  if (ratio > FAIL_RATIO) {
     await fs.mkdir(DIFF_DIR, { recursive: true });
     await fs.writeFile(path.join(DIFF_DIR, `${item.name}.png`), PNG.sync.write(diff));
     return { status: 'diff', ratio, pixels: changed };
+  }
+  if (ratio > NOISE_RATIO) {
+    await fs.mkdir(DIFF_DIR, { recursive: true });
+    await fs.writeFile(path.join(DIFF_DIR, `${item.name}.png`), PNG.sync.write(diff));
+    return { status: 'warn', ratio, pixels: changed };
   }
   return { status: 'same', ratio };
 }
@@ -321,6 +385,7 @@ async function main() {
   });
 
   const failures = [];
+  const warnings = [];
   const rows = [];
 
   try {
@@ -354,6 +419,10 @@ async function main() {
         } else if (result.status === 'diff') {
           verdict = `像素差 ${pct(result.ratio)}（${result.pixels} 点）`;
           failures.push({ name: item.name, why: verdict });
+        } else if (result.status === 'warn') {
+          // 轻微变化只记下来，不判红：多半是渲染环境挪了一两像素。
+          verdict = `轻微差异 ${pct(result.ratio)}（${result.pixels} 点）`;
+          warnings.push({ name: item.name, why: verdict });
         } else {
           verdict = '一致';
         }
@@ -362,7 +431,8 @@ async function main() {
       console.log(`${item.name.padEnd(26)} ${verdict}${layout.length ? ' · ' + layout.join('；') : ''}`);
     }
 
-    if (UPDATE || bootstrap) await pruneBaseline(items);
+    // 删基线永远按完整用例来算：`--only=review --update` 只该动 review 那几张。
+    if (UPDATE || bootstrap) await pruneBaseline(cases(false));
   } finally {
     await browser.close();
     await new Promise((resolve) => server.close(resolve));
@@ -370,9 +440,13 @@ async function main() {
 
   const missing = rows.filter((row) => row.verdict === '缺基线').length;
   console.log('');
-  console.log(`${rows.length} 个用例，${failures.length} 处待处理`);
+  console.log(`${rows.length} 个用例，${failures.length} 处待处理，${warnings.length} 处轻微`);
   if (missing) {
     console.log(`有 ${missing} 张基线还没有：用 --update 生成一次，再一起提交。`);
+  }
+  if (warnings.length) {
+    console.log('轻微差异（不判红，先看看是不是渲染环境变了）：');
+    for (const warning of warnings) console.log(`  ${warning.name}: ${warning.why}`);
   }
   if (UPDATE || bootstrap) {
     console.log(`基线已写入 visual/baseline（${rows.length} 张）`);
@@ -384,6 +458,14 @@ async function main() {
   if (summary) {
     await summary.write('| 用例 | 结论 | 布局 |\n| --- | --- | --- |\n');
     for (const row of rows) await summary.write(`| ${row.name} | ${row.verdict} | ${row.layout} |\n`);
+    if (failures.length) {
+      await summary.write('\n**需要处理：**\n\n');
+      for (const failure of failures) await summary.write(`- \`${failure.name}\` ${failure.why}\n`);
+    }
+    if (warnings.length) {
+      await summary.write('\n**轻微差异（不判红）：**\n\n');
+      for (const warning of warnings) await summary.write(`- \`${warning.name}\` ${warning.why}\n`);
+    }
     await summary.close();
   }
 
