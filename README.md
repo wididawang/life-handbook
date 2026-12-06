@@ -2,6 +2,8 @@
 
 用 Vite + Preact（React 兼容层）+ TypeScript 构建的个人生活手帐。纯前端、数据存在浏览器本地，可部署到 GitHub Pages。
 
+线上：<https://wididawang.github.io/life-handbook/> · 仓库：<https://github.com/wididawang/life-handbook>
+
 ## 当前进度
 
 重写已完成：六个页面、旧数据兼容、离线可用的 PWA，以及 GitHub Pages 自动部署。
@@ -298,6 +300,8 @@ localStorage["lc_life_v1"] = {
 ## 部署到 GitHub Pages
 
 这个仓库已经配置好自动部署，不需要手动构建上传。
+
+仓库：<https://github.com/wididawang/life-handbook> · 线上：<https://wididawang.github.io/life-handbook/>
 
 1. 在 GitHub 新建一个仓库，把本目录推到 `master` 或 `main` 分支。
 2. 打开仓库的 **Settings → Pages**，把 **Source** 选成 **GitHub Actions**。
