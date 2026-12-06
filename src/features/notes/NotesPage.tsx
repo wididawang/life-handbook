@@ -7,6 +7,7 @@ import type { LifeStore } from '../../core/store';
 import { useTodayKey } from '../../core/useToday';
 import { Toast } from '../../ui/Toast';
 import { useFlash } from '../../ui/useFlash';
+import { NOTE_SPANS, spanStart, type NoteSpan } from './range';
 import './notes.css';
 
 /** 一条记录的字数上限：够写清楚一天，又不至于把 localStorage 撑爆。 */
@@ -25,6 +26,7 @@ export default function NotesPage({ store }: { store: LifeStore }) {
   const [text, setText] = useState('');
   const [query, setQuery] = useState('');
   const [filterTag, setFilterTag] = useState('');
+  const [span, setSpan] = useState<NoteSpan>('all');
   const [editing, setEditing] = useState<{ key: DateKey; id: string } | null>(null);
   const [draft, setDraft] = useState('');
   const [draftTag, setDraftTag] = useState('');
@@ -42,8 +44,11 @@ export default function NotesPage({ store }: { store: LifeStore }) {
 
   const groups = useMemo(() => {
     const keyword = query.trim().toLowerCase();
+    const start = spanStart(today, span);
     return Object.keys(state.notes)
       .filter((key) => state.notes[key].length)
+      // 日期键就是 YYYY-MM-DD，字符串比大小等于比日期，不用造 Date。
+      .filter((key) => !start || key >= start)
       .sort((a, b) => b.localeCompare(a))
       .map((key) => ({
         key,
@@ -54,10 +59,10 @@ export default function NotesPage({ store }: { store: LifeStore }) {
         }),
       }))
       .filter((group) => group.notes.length);
-  }, [state.notes, query, filterTag]);
+  }, [state.notes, query, filterTag, span, today]);
 
   const total = groups.reduce((sum, group) => sum + group.notes.length, 0);
-  const filtering = Boolean(query.trim() || filterTag);
+  const filtering = Boolean(query.trim() || filterTag || span !== 'all');
 
   const submit = () => {
     const value = text.trim();
@@ -155,6 +160,19 @@ export default function NotesPage({ store }: { store: LifeStore }) {
           placeholder="搜内容或标签"
           aria-label="搜索记录"
         />
+        <div className="segmented span-switch" role="group" aria-label="按时间筛选">
+          {NOTE_SPANS.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              className={span === item.id ? 'on' : ''}
+              aria-pressed={span === item.id}
+              onClick={() => setSpan(item.id)}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
         <div className="day-chips">
           <button
             type="button"
@@ -162,7 +180,7 @@ export default function NotesPage({ store }: { store: LifeStore }) {
             aria-pressed={filterTag === ''}
             onClick={() => setFilterTag('')}
           >
-            全部
+            所有标签
           </button>
           {TAGS.map((item) => (
             <button
@@ -180,7 +198,11 @@ export default function NotesPage({ store }: { store: LifeStore }) {
 
       {groups.length === 0 && (
         <p className="empty">
-          {filtering ? '没有符合条件的记录，换个词试试。' : '还没有记录，写下第一句试试。'}
+          {query.trim()
+            ? '没有符合条件的记录，换个词试试。'
+            : span !== 'all'
+              ? '这段时间还没有记录，换成「全部」看看。'
+              : '还没有记录，写下第一句试试。'}
         </p>
       )}
 

@@ -2,13 +2,13 @@
    只放至少两个界面会用到的东西；某一屏专属的样式请放进对应 features 目录。 */
 
 :root {
-  /* 纸与墨 */
+  /* 纸与墨：次级文字按 WCAG 量过，在 --paper 上都不低于 4.5:1 */
   --paper: #f5eee1;
   --paper-soft: #fcf8f0;
   --paper-deep: #efe4d1;
   --ink: #37301f;
-  --ink-soft: #7b6b54;
-  --ink-faint: #9c8b73;
+  --ink-soft: #6b5d45;
+  --ink-faint: #7b6a4e;
   --line: #e6dac6;
   --line-soft: #efe4d2;
 
@@ -1300,3 +1300,30 @@ html[data-theme="dark"] ::-webkit-scrollbar-thumb {
 html[data-theme="dark"] ::-webkit-scrollbar-thumb:hover {
     background: #4a4034;
   }
+
+/* —— 触屏点按区：手指没有鼠标尖，几个常用小控件补到能稳稳点中的高度。
+   放在文件末尾，才盖得住上面 `.btn-sm` / `.segmented button` 自己写的 min-height。 —— */
+@media (pointer: coarse) {
+  .btn-sm,
+  .chip,
+  .segmented button,
+  .foot-backup {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .btn-sm,
+  .segmented button,
+  .foot-backup {
+    min-height: 34px;
+  }
+
+  .chip {
+    min-height: 32px;
+  }
+
+  .foot-backup {
+    padding-inline: 4px;
+  }
+}

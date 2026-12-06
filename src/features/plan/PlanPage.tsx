@@ -12,10 +12,18 @@ import {
   updatePlanEdit,
   updateTask,
 } from '../../core/mutations';
-import { analyzeTask, baseTable, build, findFree, fixEnd, isMust, minOf } from '../../core/plan';
+import { analyzeTask, baseTable, build, findFree, fixEnd, isMust, minOf, partOf } from '../../core/plan';
+import type { DayPart } from '../../core/plan';
 import type { LifeStore } from '../../core/store';
 import { WEEK_ORDER, WEEKDAY_LABELS, hm, nowMinutes, parseKey, toMin } from '../../core/time';
-import type { PlanEdit, PlanItem, PlanTable, Task, TaskKind, Weekday } from '../../core/types';
+import type {
+  PlanEdit,
+  PlanItem,
+  PlanTable,
+  Task,
+  TaskKind,
+  Weekday,
+} from '../../core/types';
 import { useTodayKey } from '../../core/useToday';
 import { Toast } from '../../ui/Toast';
 import { useFlash } from '../../ui/useFlash';
@@ -24,6 +32,13 @@ import AiPlanner from './AiPlanner';
 import './plan.css';
 
 const KIND_KEYS = Object.keys(KIND) as TaskKind[];
+
+/** 时间表三段：长表折起来看，不用一路滚到底。 */
+const PARTS: { id: DayPart; label: string; range: string }[] = [
+  { id: 'am', label: '上午', range: '00:00 – 11:59' },
+  { id: 'pm', label: '下午', range: '12:00 – 17:59' },
+  { id: 'night', label: '晚上', range: '18:00 – 23:59' },
+];
 
 interface Draft {
   t: string;
@@ -234,6 +249,7 @@ export default function PlanPage({ store }: { store: LifeStore }) {
   const { state, update } = store;
   const [table, setTable] = useState<PlanTable>('wk');
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [folded, setFolded] = useState<Record<string, boolean>>({});
   const [editingTaskId, setEditingTaskId] = useState<string | null>(null);
   const { items: notices, say: setNotice } = useFlash(5000);
 
@@ -341,6 +357,70 @@ export default function PlanPage({ store }: { store: LifeStore }) {
     });
   };
 
+  // 一行时间块：要么是编辑表单，要么是带「改 / 还原 / 删」的只读行。
+  const renderItem = (item: PlanItem): ReactNode =>
+    editingId === item.id ? (
+      <TaskForm
+        key={item.id}
+        initial={{
+          t: item.t,
+          s: item.s,
+          e: item.e,
+          k: item.k,
+          m: item.m,
+          min: minOf(state, item) === '—' ? '' : minOf(state, item),
+          days: [],
+        }}
+        submitLabel="保存"
+        onInvalid={() => setNotice('内容不能为空')}
+        onCancel={() => setEditingId(null)}
+        onSubmit={(draft, fixed) => saveTemplate(item, draft, fixed)}
+      />
+    ) : (
+      <PlanRow
+        key={item.id}
+        times={item.e !== item.s ? [item.s, item.e] : [item.s]}
+        title={item.t}
+        tags={
+          <>
+            <span className={`tag tag-${item.k}`}>{KIND[item.k]}</span>
+            {item.only && <span className="tag tag-custom">{daysLabel(item.only)}</span>}
+            {item.ed && <span className="tag tag-custom">已改</span>}
+          </>
+        }
+        meta={`${item.m} · 最低：${minOf(state, item)}`}
+        actions={
+          <>
+            <button type="button" className="btn btn-sm" onClick={() => setEditingId(item.id)}>
+              改
+            </button>
+            {item.ed && (
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() => {
+                  update((prev) => resetPlanItem(prev, table, item.id));
+                  setNotice('已还原成默认');
+                }}
+              >
+                还原
+              </button>
+            )}
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => {
+                update((prev) => deletePlanItem(prev, table, item.id));
+                setNotice('已删掉这块，可在下方还原');
+              }}
+            >
+              删
+            </button>
+          </>
+        }
+      />
+    );
+
   return (
     <>
       <div className="section-head">
@@ -383,71 +463,38 @@ export default function PlanPage({ store }: { store: LifeStore }) {
         )}
       </div>
 
-      <ul className="list">
-        {items.map((item) =>
-          editingId === item.id ? (
-            <TaskForm
-              key={item.id}
-              initial={{
-                t: item.t,
-                s: item.s,
-                e: item.e,
-                k: item.k,
-                m: item.m,
-                min: minOf(state, item) === '—' ? '' : minOf(state, item),
-                days: [],
-              }}
-              submitLabel="保存"
-              onInvalid={() => setNotice('内容不能为空')}
-              onCancel={() => setEditingId(null)}
-              onSubmit={(draft, fixed) => saveTemplate(item, draft, fixed)}
-            />
-          ) : (
-            <PlanRow
-              key={item.id}
-              times={item.e !== item.s ? [item.s, item.e] : [item.s]}
-              title={item.t}
-              tags={
-                <>
-                  <span className={`tag tag-${item.k}`}>{KIND[item.k]}</span>
-                  {item.only && <span className="tag tag-custom">{daysLabel(item.only)}</span>}
-                  {item.ed && <span className="tag tag-custom">已改</span>}
-                </>
-              }
-              meta={`${item.m} · 最低：${minOf(state, item)}`}
-              actions={
-                <>
-                  <button type="button" className="btn btn-sm" onClick={() => setEditingId(item.id)}>
-                    改
-                  </button>
-                  {item.ed && (
-                    <button
-                      type="button"
-                      className="btn btn-sm"
-                      onClick={() => {
-                        update((prev) => resetPlanItem(prev, table, item.id));
-                        setNotice('已还原成默认');
-                      }}
-                    >
-                      还原
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    className="btn btn-sm"
-                    onClick={() => {
-                      update((prev) => deletePlanItem(prev, table, item.id));
-                      setNotice('已删掉这块，可在下方还原');
-                    }}
-                  >
-                    删
-                  </button>
-                </>
-              }
-            />
-          ),
-        )}
-      </ul>
+      {PARTS.map((part) => {
+        const group = items.filter((item) => partOf(item.s) === part.id);
+        if (!group.length) return null;
+        // 正在改的那块所在的段即使折着也要展开，不然改到一半找不着。
+        const isFolded = Boolean(folded[part.id]) && !group.some((item) => item.id === editingId);
+        const must = group.filter((item) => isMust(item)).length;
+        return (
+          <section className="plan-part" key={part.id}>
+            <button
+              type="button"
+              className="part-toggle"
+              aria-expanded={!isFolded}
+              aria-controls={`part-${part.id}`}
+              onClick={() => setFolded((prev) => ({ ...prev, [part.id]: !prev[part.id] }))}
+            >
+              <span className="part-name">{part.label}</span>
+              <span className="part-range">{part.range}</span>
+              <span className="part-count">
+                {group.length} 块{must > 0 ? ` · ${must} 必做` : ''}
+              </span>
+              <span className={`part-caret${isFolded ? ' folded' : ''}`} aria-hidden="true">
+                ⌄
+              </span>
+            </button>
+            {!isFolded && (
+              <ul className="list" id={`part-${part.id}`}>
+                {group.map(renderItem)}
+              </ul>
+            )}
+          </section>
+        );
+      })}
 
       {deletedIds.length > 0 && (
         <div className="deleted-block">

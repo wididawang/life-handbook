@@ -3,6 +3,7 @@
 
 import { RS, WK } from '../data/builtin';
 import type {
+  Clock,
   DayRecord,
   LifeState,
   PlanItem,
@@ -31,6 +32,16 @@ export function fixEnd(s: string, e: string): { e: string; fixed: boolean } {
 
 export const isLive = (item: { only?: Weekday[] }, d: Date): boolean =>
   !item.only || item.only.includes(weekdayOf(d));
+
+/** 时间块按开始时间分三段：上午到 11:59、下午到 17:59、剩下算晚上。 */
+export type DayPart = 'am' | 'pm' | 'night';
+
+export function partOf(clock: Clock): DayPart {
+  const start = toMin(clock);
+  if (start < 12 * 60) return 'am';
+  if (start < 18 * 60) return 'pm';
+  return 'night';
+}
 
 export const isMust = (item: { k?: TaskKind }): boolean =>
   item.k === 'core' || item.k === 'hard';

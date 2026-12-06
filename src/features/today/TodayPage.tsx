@@ -28,9 +28,12 @@ interface LeavingCard {
 export default function TodayPage({
   store,
   onGoPlan,
+  onSwipePage,
 }: {
   store: LifeStore;
   onGoPlan: () => void;
+  /** 牌堆翻到头后继续横滑，交给外壳切页。 */
+  onSwipePage?: (dir: 'next' | 'prev') => void;
 }) {
   const { state, setStatus, update } = store;
   const today = useTodayKey();
@@ -273,6 +276,7 @@ export default function TodayPage({
             onStatus={handleStatus}
             onPrev={() => flipTo(index - 1)}
             onNext={() => flipTo(index + 1)}
+            onEdge={onSwipePage}
           />
 
           {allDone && (

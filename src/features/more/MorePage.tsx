@@ -41,6 +41,15 @@ const thisMonth = (): string => {
   return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}`;
 };
 
+/** 本页五张卡，页顶给一条跳到各卡的目录。 */
+const SECTIONS = [
+  { id: 'sec-anni', label: '纪念日' },
+  { id: 'sec-habit', label: '戒习惯' },
+  { id: 'sec-remind', label: '到点提醒' },
+  { id: 'sec-theme', label: '外观' },
+  { id: 'sec-data', label: '数据' },
+];
+
 export default function MorePage({ store }: { store: LifeStore }) {
   const { state, update, replaceState } = store;
   const todayKeyValue = useTodayKey();
@@ -201,6 +210,10 @@ export default function MorePage({ store }: { store: LifeStore }) {
     say(mode === 'auto' ? '外观已改为跟随系统' : `外观已换成${label}`);
   };
 
+  const jumpTo = (id: string): void => {
+    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
   return (
     <>
       <div className="section-head">
@@ -210,7 +223,15 @@ export default function MorePage({ store }: { store: LifeStore }) {
         </div>
       </div>
 
-      <section className="card">
+      <nav className="jump-bar" aria-label="跳到本页分区">
+        {SECTIONS.map((item) => (
+          <button key={item.id} type="button" className="chip" onClick={() => jumpTo(item.id)}>
+            {item.label}
+          </button>
+        ))}
+      </nav>
+
+      <section className="card" id="sec-anni">
         <div className="section-head">
           <h3>纪念日</h3>
         </div>
@@ -274,7 +295,7 @@ export default function MorePage({ store }: { store: LifeStore }) {
         </div>
       </section>
 
-      <section className="card">
+      <section className="card" id="sec-habit">
         <div className="section-head">
           <h3>戒习惯</h3>
         </div>
@@ -374,7 +395,7 @@ export default function MorePage({ store }: { store: LifeStore }) {
         </div>
       </section>
 
-      <section className="card">
+      <section className="card" id="sec-remind">
         <div className="section-head">
           <h3>到点提醒</h3>
         </div>
@@ -391,7 +412,7 @@ export default function MorePage({ store }: { store: LifeStore }) {
         </p>
       </section>
 
-      <section className="card">
+      <section className="card" id="sec-theme">
         <div className="section-head">
           <h3>外观</h3>
           <p className="hint">白天用浅色，夜里换深色；跟着系统走就不用每次手动切。</p>
@@ -411,7 +432,7 @@ export default function MorePage({ store }: { store: LifeStore }) {
         </div>
       </section>
 
-      <section className="card">
+      <section className="card" id="sec-data">
         <div className="section-head">
           <h3>数据</h3>
           <p className="hint">数据只存在这台设备。换设备前先备份。</p>

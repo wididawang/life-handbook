@@ -133,3 +133,13 @@ html[data-theme="dark"] .note-edit-meta input:focus {
 html[data-theme="dark"] .note-count-near {
     color: #d99a55;
   }
+
+/* 时间筛选：窄条并排放在搜索框下，不抢标签行的位置。 */
+.span-switch {
+  justify-self: start;
+}
+
+.span-switch button {
+  padding-inline: 14px;
+  font-size: 12.5px;
+}

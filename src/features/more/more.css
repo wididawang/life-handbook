@@ -222,4 +222,19 @@ html[data-theme="dark"] .btn-on {
     background: linear-gradient(180deg, #4c7a60, #335741);
     border-color: #3a6046;
     color: #f3f7f2;
-  }
+  }/* 页顶目录条：五张卡一屏放不下，给一条能点的跳转。 */
+.jump-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 2px 0 12px;
+}
+
+/* 跳过去时别被吸顶的栏目条盖住标题。 */
+#sec-anni,
+#sec-habit,
+#sec-remind,
+#sec-theme,
+#sec-data {
+  scroll-margin-top: 96px;
+}

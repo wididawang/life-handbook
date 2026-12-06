@@ -25,6 +25,8 @@ interface Props {
   onStatus?: (status: TaskStatus) => void;
   onPrev?: () => void;
   onNext?: () => void;
+  /** 牌堆已经到头：再往这个方向滑，就顺势翻到相邻的页面。 */
+  onEdge?: (dir: 'next' | 'prev') => void;
 }
 
 /** 一张时间块卡片：正面是当前任务，定完才翻到下一张。 */
@@ -43,6 +45,7 @@ export function TaskCard({
   onStatus,
   onPrev,
   onNext,
+  onEdge,
 }: Props) {
   const tag = `task-card${leaving ? ` is-leaving is-${direction ?? 'next'}` : ''}${status ? ` is-${status}` : ''}`;
   // 手机上左右滑也能翻卡：横向位移压过纵向，才当成翻页，避免和上下滚动打架。
@@ -68,8 +71,15 @@ export function TaskCard({
         const dx = point.clientX - start.x;
         const dy = point.clientY - start.y;
         if (Math.abs(dx) < 56 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
-        if (dx < 0 && canNext) onNext?.();
-        if (dx > 0 && canPrev) onPrev?.();
+        // 翻到头再往同方向滑，就顺势翻到相邻页面；卡还没定状态时不算到头，别跳页。
+        if (dx < 0) {
+          if (canNext) onNext?.();
+          else if (index >= total - 1) onEdge?.('next');
+        }
+        if (dx > 0) {
+          if (canPrev) onPrev?.();
+          else if (index === 0) onEdge?.('prev');
+        }
       }}
     >
       <div className="task-card-head">

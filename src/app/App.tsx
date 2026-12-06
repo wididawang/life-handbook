@@ -1,4 +1,5 @@
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
+import type { TouchEvent } from 'react';
 import ErrorBoundary from './ErrorBoundary';
 import InstallPrompt from './InstallPrompt';
 import IntroScreen from './IntroScreen';
@@ -10,6 +11,7 @@ import { todayKey } from '../core/time';
 import { useAutoDone } from '../core/useAutoDone';
 import { startReminderLoop } from '../core/remind';
 import { applyUpdate, subscribeUpdate } from '../core/update';
+import { blocksSwipe, stepTab, swipeDir, type SwipeDir } from '../ui/swipe';
 
 const TodayPage = lazy(() => import('../features/today/TodayPage'));
 const PlanPage = lazy(() => import('../features/plan/PlanPage'));
@@ -28,6 +30,12 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'review', label: '复盘' },
   { id: 'more', label: '更多' },
 ];
+
+const TAB_IDS = TABS.map((item) => item.id);
+
+/** 系统里关了动效就不做位移，只换内容。 */
+const reduceMotion = (): boolean =>
+  window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 
 /** 开发时可以用 `?tab=plan` 直接落到某一页，方便逐页核对样式；正式构建一律从「今天」进。 */
 function initialTab(): Tab {
@@ -75,12 +83,48 @@ export default function App() {
 
   // 换页时回到页首：在「计划」翻到底再点「今天」，不该还停在半截。
   // 点当前这一页不动，免得手滑把正在看的位置弄丢。
-  const goTab = (next: Tab): void => {
+  const goTab = (next: Tab, dir?: SwipeDir): void => {
     if (next === tab) return;
     setTab(next);
     window.scrollTo({ top: 0 });
     // 换页后把焦点搬过去：键盘和读屏用户不会还停在旧的标签上。
     window.setTimeout(() => pageRef.current?.focus(), 0);
+    // 滑动切页给一点点位移，方向对得上手指；点标签不滑，免得每次点都晃。
+    const el = pageRef.current;
+    if (dir && el && !reduceMotion() && typeof el.animate === 'function') {
+      el.animate(
+        [
+          { transform: `translateX(${dir === 'next' ? 26 : -26}px)`, opacity: 0.6 },
+          { transform: 'none', opacity: 1 },
+        ],
+        { duration: 190, easing: 'cubic-bezier(0.22, 0.8, 0.3, 1)' },
+      );
+    }
+  };
+
+  // 左右滑切页：今天页的左右滑是翻纸卡，交给卡片自己判断；其余页面在这里接。
+  const touchStart = useRef<{ x: number; y: number; at: number } | null>(null);
+
+  const swipeTo = (dir: SwipeDir): void => {
+    const next = stepTab(TAB_IDS, tab, dir);
+    if (next) goTab(next, dir);
+  };
+
+  const onTouchStart = (event: TouchEvent<HTMLDivElement>): void => {
+    touchStart.current = null;
+    if (tab === 'today' || event.touches.length !== 1) return;
+    if (blocksSwipe(event.target as Element | null, pageRef.current)) return;
+    const point = event.touches[0];
+    touchStart.current = { x: point.clientX, y: point.clientY, at: Date.now() };
+  };
+
+  const onTouchEnd = (event: TouchEvent<HTMLDivElement>): void => {
+    const start = touchStart.current;
+    touchStart.current = null;
+    if (!start) return;
+    const point = event.changedTouches[0];
+    const dir = swipeDir(point.clientX - start.x, point.clientY - start.y, Date.now() - start.at);
+    if (dir) swipeTo(dir);
   };
 
   const closeIntro = () => {
@@ -159,10 +203,22 @@ export default function App() {
       )}
 
       {/* 用 tab 当 key：换一页就换一个新的兜底实例，坏掉的那页的报错状态不会跟着走。 */}
-      <div className="page-anchor" ref={pageRef} tabIndex={-1} aria-label="页面内容">
+      <div
+        className="page-anchor"
+        ref={pageRef}
+        tabIndex={-1}
+        aria-label="页面内容"
+        onTouchStart={onTouchStart}
+        onTouchEnd={onTouchEnd}
+        onTouchCancel={() => {
+          touchStart.current = null;
+        }}
+      >
         <ErrorBoundary key={tab}>
           <Suspense fallback={<div className="page-loading">正在翻开这一页…</div>}>
-            {tab === 'today' && <TodayPage store={store} onGoPlan={() => goTab('plan')} />}
+            {tab === 'today' && (
+              <TodayPage store={store} onGoPlan={() => goTab('plan')} onSwipePage={swipeTo} />
+            )}
             {tab === 'plan' && <PlanPage store={store} />}
             {tab === 'note' && <NotesPage store={store} />}
             {tab === 'diet' && <DietPage store={store} />}
