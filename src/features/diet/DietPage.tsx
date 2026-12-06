@@ -104,27 +104,26 @@ export default function DietPage({ store }: { store: LifeStore }) {
         </div>
       </div>
 
-      <div className="day-chips weekday-chips">
-        {DAYS.map((d) => (
-          <button
-            key={d}
-            type="button"
-            className={`chip${weekday === d ? ' on' : ''}`}
-            onClick={() => {
-              setPicked(d);
-              setEditing(false);
-            }}
-          >
-            {WEEKDAY_LABELS[d]}
-          </button>
-        ))}
-      </div>
-
       {notice && <p className="notice">{notice}</p>}
 
       <section className="hero diet-hero">
+        <div className="day-chips weekday-chips">
+          {DAYS.map((d) => (
+            <button
+              key={d}
+              type="button"
+              className={`chip${weekday === d ? ' on' : ''}`}
+              onClick={() => {
+                setPicked(d);
+                setEditing(false);
+              }}
+            >
+              {WEEKDAY_LABELS[d]}
+            </button>
+          ))}
+        </div>
         <p className="hero-kicker">
-          {isToday ? `今天（${WEEKDAY_LABELS[weekday]}）的吃法` : `${WEEKDAY_LABELS[weekday]}的吃法`}
+          {isToday ? '今天的吃法' : `${WEEKDAY_LABELS[weekday]}的吃法`}
         </p>
         <div className="stat-row">
           {stats.map((stat) => (
@@ -168,7 +167,7 @@ export default function DietPage({ store }: { store: LifeStore }) {
         <ul className="list">
           {MEAL_LABELS.map((label, index) => (
             <li key={label} className="item">
-              <div className="item-time">{label}</div>
+              <div className="item-time meal-label">{label}</div>
               <div className="item-body">
                 <div className="meal-text">{mealsOf(diet)[index] || '还没写'}</div>
               </div>
@@ -191,13 +190,22 @@ export default function DietPage({ store }: { store: LifeStore }) {
           return (
             <li
               key={d}
+              role="button"
+              tabIndex={0}
+              aria-label={`查看${WEEKDAY_LABELS[d]}的吃法`}
               className={`item item-click${weekday === d ? ' item-current' : ''}`}
               onClick={() => {
                 setPicked(d);
                 setEditing(false);
               }}
+              onKeyDown={(event) => {
+                if (event.key !== 'Enter' && event.key !== ' ') return;
+                event.preventDefault();
+                setPicked(d);
+                setEditing(false);
+              }}
             >
-              <div className="item-time">
+              <div className="item-time meal-label">
                 {WEEKDAY_LABELS[d]}
                 {d === todayWeekday && <span className="hint">今天</span>}
               </div>

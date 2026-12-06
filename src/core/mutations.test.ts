@@ -84,6 +84,13 @@ describe('conflict + placement', () => {
     const state = addTask(emptyState(), { ...sample, s: '03:00', e: '03:10', on: true, days: [5] });
     expect(placeTask(state, 't1', friday).state.tasks[0].s).toBe('03:00');
   });
+
+  it('never returns a slot that would end at midnight', () => {
+    const state = emptyState();
+    // 23:10 + 50 分钟 = 24:00，结束时间会被格式化成 00:00，不能给这种空档。
+    expect(findFree(state, friday, 23 * 60 + 10, 50)).toBeNull();
+    expect(findFree(state, friday, 24 * 60, 10)).toBeNull();
+  });
 });
 
 describe('task removal cleanup', () => {

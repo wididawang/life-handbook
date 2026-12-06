@@ -82,6 +82,9 @@ export default function NotesPage({ store }: { store: LifeStore }) {
             记下来
           </button>
           {notice && <span className="hint">{notice}</span>}
+          <span className="note-count" aria-live="off">
+            {text.length}/{MAX_NOTE}
+          </span>
         </div>
       </div>
 
@@ -92,7 +95,7 @@ export default function NotesPage({ store }: { store: LifeStore }) {
         </div>
       </div>
 
-      {groups.length === 0 && <p className="hint">还没有记录。</p>}
+      {groups.length === 0 && <p className="empty">还没有记录，写下第一句试试。</p>}
 
       {groups.map((group) => (
         <div key={group.key} className="note-group">

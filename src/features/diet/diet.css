@@ -1,9 +1,9 @@
 /* 「饮食」页。 */
 
 .status-btn {
-  width: 30px;
-  height: 30px;
-  border-radius: 8px;
+  width: 31px;
+  height: 31px;
+  border-radius: 9px;
   border: 1px solid var(--line);
   background: #fffdf8;
   color: var(--ink-soft);
@@ -34,7 +34,7 @@
 }
 
 .weekday-chips {
-  margin-top: 16px;
+  margin: -2px 0 12px;
 }
 
 .diet-hero {
@@ -45,26 +45,30 @@
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  margin-bottom: 12px;
+  margin-bottom: 13px;
 }
 
 .stat {
-  font-size: 12px;
-  padding: 3px 9px;
+  font-size: 11.5px;
+  letter-spacing: 0.02em;
+  padding: 4px 10px;
   border-radius: 999px;
-  background: #ecfdf5;
-  color: #047857;
+  background: rgba(47, 81, 61, 0.08);
+  border: 1px solid rgba(47, 81, 61, 0.14);
+  color: #2f5b45;
+  font-variant-numeric: tabular-nums;
 }
 
 .stat-bad {
-  background: #fef2f2;
-  color: #b91c1c;
+  background: rgba(127, 47, 22, 0.07);
+  border-color: rgba(127, 47, 22, 0.16);
+  color: #8a3a22;
 }
 
 .tip-list {
-  margin-bottom: 6px;
-  font-size: 13px;
-  line-height: 1.7;
+  margin-bottom: 4px;
+  font-size: 12.5px;
+  line-height: 1.85;
   color: var(--ink-soft);
 }
 
@@ -74,8 +78,10 @@
 
 .meal-text {
   font-size: 14px;
-  line-height: 1.6;
+  line-height: 1.7;
+  letter-spacing: 0.01em;
   white-space: pre-wrap;
+  word-break: break-word;
 }
 
 .item-click {
@@ -83,20 +89,42 @@
 }
 
 .item-click:hover {
-  border-color: var(--ink-soft);
+  border-color: #d8c5a3;
 }
 
 .item-current {
-  border-color: var(--core);
-  box-shadow: 0 0 0 1px var(--core) inset;
+  border-color: rgba(47, 81, 61, 0.5);
+  box-shadow:
+  0 0 0 1px rgba(47, 81, 61, 0.22) inset,
+  0 8px 18px rgba(47, 81, 61, 0.08);
+}
+
+.item-current .item-time {
+  color: var(--core);
 }
 
 .tag-ok {
-  color: #047857;
-  background: #ecfdf5;
+  color: #2f5b45;
+  background: rgba(47, 81, 61, 0.09);
+  border-color: rgba(47, 81, 61, 0.18);
 }
 
 .tag-bad {
-  color: #b91c1c;
-  background: #fef2f2;
+  color: #8a3a22;
+  background: rgba(127, 47, 22, 0.08);
+  border-color: rgba(127, 47, 22, 0.16);
+}
+
+/* 这一天的四餐用统一的小栏名，具体字号沿用 .item-time。 */
+.meal-label {
+  font-size: 12.5px;
+  letter-spacing: 0.12em;
+  color: #8f7c5f;
+}
+
+@media (max-width: 520px) {
+  .stat {
+    padding: 3px 8px;
+    font-size: 11px;
+  }
 }

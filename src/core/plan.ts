@@ -100,7 +100,8 @@ export function findFree(
   ignoreId?: string,
 ): number | null {
   const list = planFor(state, d).filter((item) => isLive(item, d) && item.id !== ignoreId);
-  for (let start = Math.max(0, from); start <= 1440 - duration; start += 5) {
+  // 结束时间必须落在当天之内：1440 会被格式化成 00:00，看起来像跨了一天。
+  for (let start = Math.max(0, from); start + duration < 1440; start += 5) {
     const overlaps = list.some((item) => {
       let a = toMin(item.s);
       let b = toMin(item.e);

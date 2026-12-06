@@ -216,7 +216,9 @@ export default function TodayPage({ store }: { store: LifeStore }) {
 
           {allDone && (
             <p className="deck-done">
-              {dayWord} {items.length} 张都定完了。剩下的时间，留给生活。
+              <span>
+                {dayWord} {items.length} 张都定完了。剩下的时间，留给生活。
+              </span>
             </p>
           )}
         </section>

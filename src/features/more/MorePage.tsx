@@ -151,7 +151,7 @@ export default function MorePage({ store }: { store: LifeStore }) {
           <h3>纪念日</h3>
         </div>
 
-        {state.anni.length === 0 && <p className="hint">还没有纪念日。</p>}
+        {state.anni.length === 0 && <p className="empty">还没有纪念日，加一个会在每年提醒你。</p>}
 
         <div className="anni-list">
           {state.anni.map((a) => {
@@ -202,7 +202,7 @@ export default function MorePage({ store }: { store: LifeStore }) {
           <h3>戒习惯</h3>
         </div>
 
-        {state.quit.length === 0 && <p className="hint">还没有要停的习惯。</p>}
+        {state.quit.length === 0 && <p className="empty">还没有要停的习惯，先加一个试试。</p>}
 
         {state.quit.map((q) => {
           // 用今天这个 key 算，跨过零点后「今天守住了」不会还停在昨天。

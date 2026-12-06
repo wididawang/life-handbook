@@ -73,15 +73,20 @@ export default function ReviewPage({ store }: { store: LifeStore }) {
 
         <div className="week-bars">
           {days.map((day, index) => (
-            <div key={day.key} className="week-col">
-              <span className="week-pct">{day.future ? '—' : `${day.pct}%`}</span>
+            <div
+              key={day.key}
+              className={`week-col${day.key === todayKeyValue ? ' is-today' : ''}`}
+            >
+              <span className="week-label">{WEEKDAY_SHORT[index]}</span>
               <div className="week-track">
                 <div
                   className={`week-fill${day.future ? ' week-future' : ''}`}
-                  style={{ height: day.future ? '3px' : `${Math.max(3, day.pct)}%` }}
+                  style={{
+                    width: day.future ? '100%' : `${Math.min(100, Math.max(day.pct, 0))}%`,
+                  }}
                 />
               </div>
-              <span className="week-label">{WEEKDAY_SHORT[index]}</span>
+              <span className="week-pct">{day.future ? '—' : `${day.pct}%`}</span>
             </div>
           ))}
         </div>
@@ -96,7 +101,7 @@ export default function ReviewPage({ store }: { store: LifeStore }) {
         </div>
       </div>
 
-      {modules.length === 0 && <p className="hint">这一周还没记录。</p>}
+      {modules.length === 0 && <p className="empty">这一周还没记录，今天记一天就有数据了。</p>}
 
       <div className="module-list">
         {modules.map((mod) => {

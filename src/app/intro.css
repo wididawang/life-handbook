@@ -36,12 +36,16 @@
   z-index: 1;
   width: 100%;
   max-width: 380px;
-  padding: 26px 22px 20px;
+  padding: 28px 24px 22px;
   text-align: center;
-  border-radius: 24px;
+  border-radius: 26px;
   border: 1px solid rgba(228, 215, 194, 0.9);
-  background: linear-gradient(165deg, #fffdf8, #f7f0e2 70%);
-  box-shadow: 0 22px 46px rgba(83, 65, 44, 0.16);
+  background:
+    radial-gradient(120% 80% at 100% 0%, rgba(255, 255, 255, 0.9), transparent 55%),
+    linear-gradient(165deg, #fffdf8, #f7f0e2 70%);
+  box-shadow:
+  0 26px 54px rgba(83, 65, 44, 0.17),
+  inset 0 1px 0 #fff;
   animation: intro-rise 0.22s cubic-bezier(0.2, 0.7, 0.3, 1) both;
 }
 
@@ -70,6 +74,7 @@
   display: block;
   border-radius: 24px;
   background: #feefd8;
+  box-shadow: 0 14px 30px rgba(176, 106, 34, 0.14);
   animation: cat-float 4s ease-in-out infinite;
 }
 
@@ -85,8 +90,10 @@
 
 .intro-title {
   margin: 0;
-  font-size: 26px;
-  letter-spacing: 3px;
+  font-size: 27px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: #2f2a1f;
 }
 
 .intro-sub {
@@ -110,11 +117,30 @@
 
 .intro-btn {
   width: 100%;
-  padding: 11px 0;
+  min-height: 46px;
+  padding: 12px 0;
   border-radius: 999px;
-  background: var(--core);
+  background: linear-gradient(180deg, #3b6049, #28452f);
   color: #f7fbf8;
-  border: 1px solid var(--core);
+  border: 1px solid #28452f;
+  font-size: 14.5px;
+  letter-spacing: 0.08em;
+  box-shadow:
+  0 10px 22px rgba(34, 59, 44, 0.24),
+  inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  transition:
+  transform 0.16s ease,
+  box-shadow 0.16s ease;
+}
+
+.intro-btn:hover {
+  box-shadow:
+  0 14px 28px rgba(34, 59, 44, 0.28),
+  inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+
+.intro-btn:active {
+  transform: translateY(1px);
 }
 
 .intro-hint {

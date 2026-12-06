@@ -4,8 +4,8 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
-  margin-top: 12px;
+  gap: 9px;
+  margin-top: 13px;
 }
 
 .form-row input[type='text'],
@@ -16,39 +16,59 @@
   font: inherit;
   font-size: 14px;
   color: var(--ink);
-  background: #fffdf8;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  padding: 7px 9px;
+  background: #fffdf9;
+  border: 1px solid #e6dac6;
+  border-radius: 10px;
+  padding: 8px 11px;
   min-width: 0;
+  min-height: 38px;
   flex: 1;
+  transition:
+  border-color 0.16s ease,
+  box-shadow 0.16s ease;
 }
 
 .form-row input:focus,
-.quit-method input:focus {
-  outline: 2px solid rgba(51, 81, 63, 0.28);
-  outline-offset: 1px;
+.quit-method input:focus,
+.data-actions input:focus {
+  outline: none;
+  border-color: #9db3a4;
+  box-shadow: 0 0 0 3px rgba(47, 81, 61, 0.1);
 }
 
 .check {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  font-size: 13px;
+  gap: 6px;
+  font-size: 12.5px;
   color: var(--ink-soft);
   white-space: nowrap;
+  cursor: pointer;
+}
+
+.check input[type='checkbox'] {
+  width: 15px;
+  height: 15px;
+  accent-color: var(--core);
 }
 
 .btn-ghost {
   border-color: transparent;
   background: transparent;
+  box-shadow: none;
   color: var(--ink-soft);
   padding: 4px 8px;
 }
 
+.btn-ghost:hover {
+  background: rgba(59, 50, 38, 0.05);
+  border-color: transparent;
+  box-shadow: none;
+}
+
 .btn-on {
-  background: var(--core);
-  border-color: var(--core);
+  background: linear-gradient(180deg, #3a5e49, #2f513d);
+  border-color: #2f513d;
   color: #fff;
 }
 
@@ -59,40 +79,45 @@
 .anni-list {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 9px;
+  margin-top: 12px;
 }
 
 .anni-item {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 10px 12px;
+  gap: 13px;
+  padding: 11px 13px;
   border-radius: 12px;
-  background: #fffdf8;
-  border: 1px solid var(--line);
+  background: linear-gradient(180deg, #fffdf8, #fbf5ea);
+  border: 1px solid #e9decb;
+  box-shadow: var(--shadow-xs);
 }
 
 .anni-days {
   flex: 0 0 auto;
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 700;
-  color: #b45309;
+  letter-spacing: -0.01em;
+  color: #a2601b;
   font-variant-numeric: tabular-nums;
 }
 
 .anni-body {
   display: flex;
   flex-direction: column;
+  gap: 2px;
   flex: 1;
   min-width: 0;
 }
 
 .quit-card {
-  margin-top: 12px;
-  padding: 12px;
+  margin-top: 13px;
+  padding: 13px;
   border-radius: 12px;
-  background: #fffdf8;
-  border: 1px solid var(--line);
+  background: linear-gradient(180deg, #fffdf8, #fbf5ea);
+  border: 1px solid #e9decb;
+  box-shadow: var(--shadow-xs);
 }
 
 .quit-head {
@@ -104,6 +129,7 @@
 
 .quit-head b {
   font-size: 14px;
+  letter-spacing: 0.01em;
 }
 
 .quit-head .hint {
@@ -112,34 +138,39 @@
 }
 
 .quit-group {
-  margin-top: 8px;
+  margin-top: 9px;
 }
 
 .quit-label {
   display: block;
-  font-size: 12px;
-  color: var(--ink-soft);
-  margin-bottom: 4px;
+  font-size: 11.5px;
+  letter-spacing: 0.04em;
+  color: var(--ink-faint);
+  margin-bottom: 5px;
 }
 
 .quit-method {
   display: flex;
-  gap: 6px;
+  gap: 7px;
   margin-top: 4px;
 }
 
 .quit-best {
-  margin: 8px 0 0;
-  font-size: 13px;
-  color: #b45309;
+  margin: 9px 0 0;
+  font-size: 12.5px;
+  color: #a2601b;
 }
 
 .data-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
-  margin-top: 12px;
+  gap: 9px;
+  margin-top: 13px;
+}
+
+.data-actions > .btn {
+  flex: 0 0 auto;
 }
 
 .toast {
@@ -148,10 +179,40 @@
   bottom: calc(28px + env(safe-area-inset-bottom));
   transform: translateX(-50%);
   z-index: 50;
-  padding: 9px 16px;
+  padding: 10px 17px;
   border-radius: 999px;
-  background: rgba(51, 81, 63, 0.94);
+  background: linear-gradient(180deg, rgba(58, 87, 69, 0.96), rgba(41, 69, 54, 0.96));
+  border: 1px solid rgba(255, 255, 255, 0.12);
   color: #fff;
-  font-size: 13px;
-  box-shadow: 0 10px 24px rgba(45, 64, 53, 0.24);
+  font-size: 12.5px;
+  letter-spacing: 0.02em;
+  box-shadow: 0 12px 26px rgba(45, 64, 53, 0.26);
+  animation: toast-in 0.22s cubic-bezier(0.2, 0.75, 0.3, 1) both;
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 8px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+@media (max-width: 400px) {
+  .form-row input[type='text'] {
+    flex: 1 1 100%;
+  }
+
+  .data-actions > .btn {
+    flex: 1 1 auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast {
+    animation: none;
+  }
 }

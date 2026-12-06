@@ -1,12 +1,30 @@
 /* 「计划」页：AI 规划师面板。 */
 
 .ai-card {
-  margin: 10px 0 22px;
-  padding: 16px;
-  border-radius: 20px;
-  border: 1px solid rgba(47, 107, 79, 0.22);
-  background: linear-gradient(160deg, #f2f8f4, #fbf7ef 70%);
-  box-shadow: 0 12px 26px rgba(47, 107, 79, 0.08);
+  position: relative;
+  margin: 14px 0 24px;
+  padding: 18px;
+  border-radius: var(--r-xl);
+  border: 1px solid rgba(47, 81, 61, 0.2);
+  background:
+    radial-gradient(120% 100% at 100% 0%, rgba(255, 255, 255, 0.9), transparent 55%),
+    linear-gradient(160deg, #f3f8f4, #fbf7ef 68%);
+  box-shadow:
+  0 14px 30px rgba(47, 81, 61, 0.09),
+  inset 0 1px 0 #fff;
+  overflow: hidden;
+}
+
+.ai-card::after {
+  content: '';
+  position: absolute;
+  right: -40px;
+  top: -60px;
+  width: 160px;
+  height: 160px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(47, 107, 79, 0.09), transparent 68%);
+  pointer-events: none;
 }
 
 .ai-head {
@@ -18,40 +36,45 @@
 
 .ai-badge {
   display: inline-block;
-  padding: 2px 8px;
+  padding: 3px 9px;
   border-radius: 999px;
-  background: var(--core);
+  background: linear-gradient(180deg, #3a5e49, #2f513d);
   color: #f7fbf8;
-  font-size: 11px;
-  letter-spacing: 0.5px;
+  font-size: 10.5px;
+  letter-spacing: 0.12em;
+  box-shadow: 0 2px 6px rgba(34, 59, 44, 0.18);
 }
 
 .ai-head h2 {
-  margin: 6px 0 0;
+  margin: 9px 0 0;
   font-size: 17px;
+  letter-spacing: 0.01em;
+  color: #2c3f31;
 }
 
 .ai-summary {
-  margin: 10px 0 8px;
-  font-size: 13px;
+  margin: 11px 0 10px;
+  font-size: 12.5px;
+  line-height: 1.7;
   color: var(--ink-soft);
-  line-height: 1.5;
 }
 
 .ai-kpis {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 12px;
+  gap: 7px;
+  margin-bottom: 14px;
 }
 
 .ai-kpis span {
-  padding: 3px 9px;
+  padding: 4px 9px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.9);
-  border: 1px solid rgba(59, 50, 38, 0.1);
-  font-size: 11px;
+  background: rgba(255, 255, 255, 0.85);
+  border: 1px solid rgba(59, 50, 38, 0.09);
+  font-size: 10.5px;
+  letter-spacing: 0.02em;
   color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
 }
 
 .ai-list {
@@ -64,18 +87,20 @@
 }
 
 .ai-item {
-  padding: 12px 13px;
-  border-radius: 14px;
+  padding: 12px 14px;
+  border-radius: 13px;
   background: rgba(255, 255, 255, 0.92);
+  border: 1px solid rgba(59, 50, 38, 0.07);
   border-left: 3px solid var(--line);
+  box-shadow: var(--shadow-xs);
 }
 
 .ai-warn {
-  border-left-color: #b9711f;
+  border-left-color: #b06a22;
 }
 
 .ai-good {
-  border-left-color: #33513f;
+  border-left-color: #2f513d;
 }
 
 .ai-info {
@@ -91,39 +116,52 @@
 
 .ai-item-head h3 {
   margin: 0;
-  font-size: 14.5px;
-  line-height: 1.4;
+  font-size: 14px;
+  line-height: 1.45;
+  letter-spacing: 0.01em;
 }
 
 .ai-applied {
   flex: 0 0 auto;
-  font-size: 11px;
+  font-size: 10.5px;
+  letter-spacing: 0.06em;
   color: var(--core);
 }
 
 .ai-reason {
-  margin: 6px 0 4px;
-  font-size: 12.5px;
+  margin: 7px 0 4px;
+  font-size: 12px;
   color: var(--ink-soft);
-  line-height: 1.6;
+  line-height: 1.7;
 }
 
 .ai-effect {
   margin: 0;
-  font-size: 12px;
+  font-size: 11.5px;
   color: #6f7f68;
-  line-height: 1.5;
+  line-height: 1.6;
 }
 
 .ai-actions {
-  margin-top: 8px;
+  margin-top: 9px;
 }
 
 .ai-foot {
-  margin: 14px 0 0;
-  padding-top: 10px;
-  border-top: 1px dashed var(--line);
-  font-size: 11px;
-  color: var(--ink-soft);
-  line-height: 1.6;
+  margin: 16px 0 0;
+  padding-top: 11px;
+  border-top: 1px dashed rgba(59, 50, 38, 0.14);
+  font-size: 10.5px;
+  line-height: 1.7;
+  letter-spacing: 0.01em;
+  color: var(--ink-faint);
+}
+
+@media (max-width: 400px) {
+  .ai-card {
+    padding: 15px;
+  }
+
+  .ai-item {
+    padding: 11px 12px;
+  }
 }
