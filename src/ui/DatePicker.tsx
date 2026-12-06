@@ -1,17 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { addDays, keyOf, parseKey, todayKey } from '../core/time';
-import { monthCells, monthLabel, shiftMonth } from './calendar';
+import { parseKey, todayKey } from '../core/time';
+import { arrowStep, monthCells, monthLabel, shiftMonth, stepKey } from './calendar';
 import './date-picker.css';
 
 const WEEK = ['一', '二', '三', '四', '五', '六', '日'];
-
-/** 方向键在月历上的位移：左右一天，上下各一周。 */
-const STEPS: Record<string, number> = {
-  ArrowLeft: -1,
-  ArrowRight: 1,
-  ArrowUp: -7,
-  ArrowDown: 7,
-};
 
 interface Props {
   open: boolean;
@@ -62,15 +54,15 @@ export function DatePicker({ open, value, onPick, onClose }: Props) {
       }
       if (event.key !== 'Tab') {
         // 方向键在格子上走：左右一天、上下各一周，跨月自动翻页。
-        const step = STEPS[event.key];
-        if (step === undefined) return;
+        const step = arrowStep(event.key);
+        if (step === null) return;
         const sheet = sheetRef.current;
         if (!sheet) return;
         // 只在焦点落在某一格时接管，别把月份按钮上的方向键也抢了。
         const base = (document.activeElement as HTMLElement | null)?.dataset?.key;
         if (!base) return;
         event.preventDefault();
-        const next = keyOf(addDays(parseKey(base), step));
+        const next = stepKey(base, step);
         // 同一个月里这一格已经在，直接搬焦点；跨月才翻页并等新格画出来。
         const target = sheet.querySelector<HTMLElement>(`[data-key="${next}"]`);
         if (target) {

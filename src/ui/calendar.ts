@@ -1,4 +1,4 @@
-import { keyOf, pad2 } from '../core/time';
+import { addDays, keyOf, pad2, parseKey } from '../core/time';
 
 export interface DayCell {
   /** 空白天数用 0 表示。 */
@@ -28,4 +28,25 @@ export function shiftMonth(year: number, month: number, delta: number): { year: 
 
 export function monthLabel(year: number, month: number): string {
   return `${year} 年 ${pad2(month)} 月`;
+}
+
+/** 方向键在月历上的位移：左右一天，上下各一周。不是方向键返回 null。 */
+export function arrowStep(key: string): number | null {
+  switch (key) {
+    case 'ArrowLeft':
+      return -1;
+    case 'ArrowRight':
+      return 1;
+    case 'ArrowUp':
+      return -7;
+    case 'ArrowDown':
+      return 7;
+    default:
+      return null;
+  }
+}
+
+/** 从某一格挪 n 天，跨月跨年自动进位。 */
+export function stepKey(key: string, days: number): string {
+  return keyOf(addDays(parseKey(key), days));
 }

@@ -286,6 +286,24 @@ export function markMany(
   return { ...state, days: { ...state.days, [dayKey]: { ...day, st } } };
 }
 
+/**
+ * 批量出口的「撤销」：只把这些块里仍然停在当初那个状态的退回 `auto`，
+ * 期间被手动改过（或在别处已经定稿）的不覆盖。没有可回退的就把原对象还回去。
+ */
+export function undoBulkMark(
+  state: LifeState,
+  dayKey: DateKey,
+  ids: string[],
+  status: TaskStatus,
+): LifeState {
+  let next = state;
+  for (const id of ids) {
+    if (next.days[dayKey]?.st?.[id] !== status) continue;
+    next = markStatus(next, dayKey, id, 'auto');
+  }
+  return next;
+}
+
 export function markDone(state: LifeState, dayKey: DateKey, ids: string[]): LifeState {
   if (!ids.length) return state;
   const day = state.days[dayKey] ?? {};

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { downloadText } from '../../core/download';
-import { markMany, markStatus } from '../../core/mutations';
+import { markMany, undoBulkMark } from '../../core/mutations';
 import { calc, isLive, isMust, minOf, planFor, statusOf } from '../../core/plan';
 import { exportBackup, markBackupDone } from '../../core/storage';
 import type { LifeStore } from '../../core/store';
@@ -134,15 +134,7 @@ export default function TodayPage({
       {
         label: '撤销',
         // 只回退这批里还是刚才那个状态的块，这期间手动改过的卡不动。
-        run: () =>
-          update((prev) => {
-            let next = prev;
-            for (const id of ids) {
-              if (statusOf(next, dateKey, id) !== status) continue;
-              next = markStatus(next, dateKey, id, 'auto');
-            }
-            return next;
-          }),
+        run: () => update((prev) => undoBulkMark(prev, dateKey, ids, status)),
       },
     );
   };

@@ -9,6 +9,7 @@ import {
   detachTask,
   markAuto,
   markMany,
+  markStatus,
   placeTask,
   removeNote,
   removeQuit,
@@ -19,6 +20,7 @@ import {
   restoreQuit,
   restoreTask,
   setMin,
+  undoBulkMark,
   updateNote,
   updatePlanEdit,
   updateTask,
@@ -193,6 +195,41 @@ describe('auto status', () => {
     const auto = markAuto(two, day, ['t1', 't2']);
     const skipped = markMany(auto, day, ['t1'], 'skip');
     expect(skipped.days[day].st).toEqual({ t1: 'skip', t2: 'auto' });
+  });
+
+  it('undoing a bulk mark puts back only the blocks still in that state', () => {
+    const three = addTask(
+      addTask(addTask(emptyState(), sample), { ...sample, id: 't2', t: '第二件' }),
+      { ...sample, id: 't3', t: '第三件' },
+    );
+    const day = '2026-12-04';
+    const auto = markAuto(three, day, ['t1', 't2', 't3']);
+    const confirmed = markMany(auto, day, ['t1', 't2', 't3'], 'done');
+
+    // 撤销之前，用户手动把 t2 改成跳过、t3 改成最低线。
+    const touched = markStatus(markStatus(confirmed, day, 't2', 'skip'), day, 't3', 'min');
+    const undone = undoBulkMark(touched, day, ['t1', 't2', 't3'], 'done');
+
+    // 只有还停在 done 的 t1 退回 auto，手动改过的两条原样保留。
+    expect(undone.days[day].st).toEqual({ t1: 'auto', t2: 'skip', t3: 'min' });
+  });
+
+  it('undoing a bulk skip does not resurrect blocks already marked done', () => {
+    const two = addTask(addTask(emptyState(), sample), { ...sample, id: 't2', t: '第二件' });
+    const day = '2026-12-04';
+    const skipped = markMany(markAuto(two, day, ['t1', 't2']), day, ['t1', 't2'], 'skip');
+    const mixed = markStatus(skipped, day, 't2', 'done');
+
+    const undone = undoBulkMark(mixed, day, ['t1', 't2'], 'skip');
+    expect(undone.days[day].st).toEqual({ t1: 'auto', t2: 'done' });
+  });
+
+  it('undo with nothing left to revert returns the same object', () => {
+    const one = markAuto(addTask(emptyState(), sample), '2026-12-04', ['t1']);
+    expect(undoBulkMark(one, '2026-12-04', ['t1'], 'done')).toBe(one);
+    expect(undoBulkMark(one, '2026-12-04', [], 'done')).toBe(one);
+    // 那天压根没有数据时也不该凭空造一个空对象。
+    expect(undoBulkMark(emptyState(), '2026-12-04', ['t1'], 'done').days['2026-12-04']).toBeUndefined();
   });
 });
 

@@ -3,6 +3,7 @@
   "short_name": "生活手帐",
   "description": "本地保存的生活计划、打卡、饮食与复盘手帐。",
   "lang": "zh-CN",
+  "id": "/life-handbook/",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

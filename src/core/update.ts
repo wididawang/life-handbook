@@ -64,37 +64,53 @@ export function initServiceWorker(): void {
 /** 检查结果：有新版 / 已是最新 / 没查成（离线或线上文件读不出来）。 */
 export type UpdateCheck = 'fresh' | 'current' | 'failed';
 
+/** 从入口 HTML 里挑出构建产物名（`index-xxxx.js`、`index-xxxx.css`）。 */
+export function assetNames(html: string): string[] {
+  return [...html.matchAll(/(?:src|href)="([^"]*assets\/[^"]+)"/g)].map(
+    (match) => match[1].split('/').pop() ?? '',
+  );
+}
+
+/**
+ * 三态判断，纯函数好测：
+ * 线上 HTML 读不到 / 一份资源都没解析出来 → `failed`（多半是错误页）；
+ * 线上任一资源本地页面没有 → `fresh`；
+ * 两边资源名完全一致 → `current`。
+ */
+export function evaluateUpdate(onlineHtml: string | null, local: string[]): UpdateCheck {
+  if (onlineHtml === null) return 'failed';
+  const online = assetNames(onlineHtml);
+  if (!online.length) return 'failed';
+  return online.some((name) => !local.includes(name)) ? 'fresh' : 'current';
+}
+
+/** 当前页面自己引用的资源名，用来和线上入口文件比对。 */
+function localAssets(): string[] {
+  return [...document.querySelectorAll('script[src], link[href]')]
+    .map((element) => (element.getAttribute('src') ?? element.getAttribute('href') ?? '').split('/').pop() ?? '')
+    .filter(Boolean);
+}
+
 /** 线上入口已经换名，就是新版本。 */
 export async function checkForUpdate(): Promise<UpdateCheck> {
   if (ready) {
     void registration?.update();
     return 'fresh';
   }
+  const local = localAssets();
+  let html: string | null = null;
   try {
     // 带一个时间戳绕开 Service Worker 的缓存匹配，否则拿到的是旧的 index.html。
     const url = `${import.meta.env.BASE_URL}index.html?v=${Date.now()}`;
     const response = await fetch(url, { cache: 'no-cache' });
-    if (!response.ok) return 'failed';
-    const html = await response.text();
-
-    const online = [...html.matchAll(/(?:src|href)="([^"]*assets\/[^"]+)"/g)].map(
-      (match) => match[1].split('/').pop() ?? '',
-    );
-    // 页面没解析出资源，多半是拿到了错误页，别当成「已是最新」。
-    if (!online.length) return 'failed';
-
-    const local = [...document.querySelectorAll('script[src], link[href]')]
-      .map((element) => (element.getAttribute('src') ?? element.getAttribute('href') ?? '').split('/').pop() ?? '')
-      .filter(Boolean);
-
-    const fresh = online.some((name) => !local.includes(name));
-    void registration?.update();
-    if (!fresh) return 'current';
-    markReady();
-    return 'fresh';
+    if (response.ok) html = await response.text();
   } catch {
-    return 'failed';
+    html = null;
   }
+  const result = evaluateUpdate(html, local);
+  void registration?.update();
+  if (result === 'fresh') markReady();
+  return result;
 }
 
 /** 用户点「刷新」：有排队的 SW 先让它接管再刷新；没有就直接刷新。 */
