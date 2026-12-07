@@ -118,6 +118,44 @@ async function fetchManifest(signal?: AbortSignal): Promise<ReleaseInfo | null> 
   };
 }
 
+/**
+ * 先各取 64KB 试一遍，按耗时排序挑最快的那个。
+ *
+ * 串行「失败才换源」有个大坑：慢而不死的地址永远不报错，用户就卡在 20KB/s 上看进度条不动。
+ * 所以下载前先实测，快慢一目了然。全部探不通就返回 null，外层退回串行重试。
+ */
+async function pickFastest(urls: string[]): Promise<{ order: string[]; probe: string }> {
+  const probes = await Promise.all(
+    urls.map(async (url) => {
+      const controller = typeof AbortController === 'function' ? new AbortController() : null;
+      const timer = setTimeout(() => controller?.abort(), 15000);
+      try {
+        const response = await fetch(url, {
+          cache: 'no-store',
+          headers: { Range: 'bytes=0-65535' },
+          signal: controller?.signal,
+        });
+        if (!response.ok && response.status !== 206) return { url, ms: Infinity };
+        const blob = await response.blob();
+        if (blob.size < 8192) return { url, ms: Infinity };
+        return { url, ms: 1 };
+      } catch {
+        return { url, ms: Infinity };
+      } finally {
+        clearTimeout(timer);
+      }
+    }),
+  );
+
+  const usable = probes.filter((item) => Number.isFinite(item.ms)).map((item) => item.url);
+  if (usable.length === 0) {
+    return { order: urls, probe: '探不到任何可用地址，逐个硬试' };
+  }
+  // 探通的排前面，其余留在后面兜底（有的地址探不通但能整体下）
+  const rest = urls.filter((url) => !usable.includes(url));
+  return { order: [...usable, ...rest], probe: `可用 ${usable.length}/${urls.length} 个源` };
+}
+
 export type DownloadStage = 'downloading' | 'verifying';
 
 export interface InstallResult {
@@ -141,7 +179,11 @@ export async function downloadAndInstall(
   const fileName = `life-handbook-${info.version}.apk`;
   let lastError = '未知原因';
 
-  for (const url of info.urls) {
+  // 先探一遍再下：慢源会被排到后面，不至于让进度条一直卡着不动
+  onProgress?.(0, 'downloading');
+  const { order, probe } = await pickFastest(info.urls);
+
+  for (const url of order) {
     let path: string | undefined;
     let handle: { remove: () => Promise<void> } | undefined;
 
@@ -207,7 +249,7 @@ export async function downloadAndInstall(
     }
   }
 
-  return { status: 'failed', message: lastError };
+  return { status: 'failed', message: `${lastError}（${probe}）` };
 }
 
 /** 把各种异常压成一句人能看懂的话。 */

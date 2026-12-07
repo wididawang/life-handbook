@@ -11,7 +11,7 @@ const CSP = [
   "img-src 'self' data: blob:",
   "font-src 'self'",
   // App 里知识包、版本清单、意见表单都要从线上拉，放行这几个源。
-  "connect-src 'self' https://wididawang.github.io https://api.github.com https://formspree.io https://cdn.jsdelivr.net",
+  "connect-src 'self' https://wididawang.github.io https://api.github.com https://formspree.io https://cdn.jsdelivr.net https://github.com https://objects.githubusercontent.com",
   "object-src 'none'",
   "base-uri 'none'",
   "form-action 'none'",
