@@ -74,10 +74,21 @@ button:disabled {
   cursor: not-allowed;
 }
 
+/* Android WebView 点一下会给整块元素盖一层系统高亮（浅蓝矩形），看着像选中了。
+   这里关掉，交互反馈由各按钮自己的 :active 负责。 */
+* {
+  -webkit-tap-highlight-color: transparent;
+}
+
 /* 键盘操作时才出焦点环，鼠标点不留一圈蓝边。 */
 :where(button, [role='button'], a, input, textarea, select):focus-visible {
   outline: 2px solid rgba(47, 81, 61, 0.42);
   outline-offset: 2px;
+}
+
+/* 触屏点按后浏览器会把焦点留在按钮上，别让系统再画一圈蓝色焦点框。 */
+:where(button, [role='button'], a):focus:not(:focus-visible) {
+  outline: none;
 }
 
 /* iOS 在小于 16px 的输入框聚焦时会自动放大整页；手机上统一抬到 16px。 */
