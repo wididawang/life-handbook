@@ -1393,3 +1393,76 @@ html[data-theme="dark"] ::-webkit-scrollbar-thumb:hover {
   }
 }
 
+
+/* 下载新版本时的进度浮层（原生自更新用，网页版不会出现） */
+.upd-overlay {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 900;
+  display: flex;
+  justify-content: center;
+  padding: 0 14px calc(14px + env(safe-area-inset-bottom, 0px));
+  pointer-events: none;
+}
+
+.upd-card {
+  pointer-events: auto;
+  width: 100%;
+  max-width: 420px;
+  background: var(--paper-soft);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 14px 16px;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.18);
+}
+
+.upd-title {
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--ink);
+  margin-bottom: 10px;
+}
+
+.upd-bar {
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.09);
+  overflow: hidden;
+}
+
+.upd-bar span {
+  display: block;
+  height: 100%;
+  width: 0;
+  border-radius: inherit;
+  background: linear-gradient(180deg, #3a5e49, #294536);
+  transition: width 0.25s ease;
+}
+
+.upd-bar.is-error span {
+  background: #b4544a;
+}
+
+.upd-num {
+  margin-top: 8px;
+  font-size: 13px;
+  color: var(--ink-soft);
+  text-align: right;
+  min-height: 18px;
+}
+
+.upd-close {
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink);
+  font-size: 13px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+html[data-theme='dark'] .upd-bar {
+  background: rgba(255, 255, 255, 0.12);
+}

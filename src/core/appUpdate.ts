@@ -113,28 +113,54 @@ async function fetchManifest(signal?: AbortSignal): Promise<ReleaseInfo | null> 
   };
 }
 
+export type DownloadStage = 'downloading' | 'verifying';
+
 /**
  * 下载并交给系统安装器。返回：
  * - `installed` 已经拉起安装界面，接下来是用户点「安装」
  * - `blocked`   没有「安装未知应用」权限，已跳到那个设置页
  * - `failed`    下载或调用失败，旧版本继续用
  */
-export async function downloadAndInstall(info: ReleaseInfo): Promise<'installed' | 'blocked' | 'failed'> {
+export async function downloadAndInstall(
+  info: ReleaseInfo,
+  onProgress?: (percent: number, stage: DownloadStage) => void,
+): Promise<'installed' | 'blocked' | 'failed'> {
   if (!IS_NATIVE) return 'failed';
 
   const fileName = `life-handbook-${info.version}.apk`;
   let path: string | undefined;
+  let handle: { remove: () => Promise<void> } | undefined;
+
   try {
+    if (onProgress) {
+      onProgress(0, 'downloading');
+      handle = await Filesystem.addListener('progress', (event) => {
+        const total = event.contentLength || info.size || 0;
+        if (total <= 0) return;
+        onProgress((event.bytes / total) * 100, 'downloading');
+      });
+    }
     const result = await Filesystem.downloadFile({
       url: info.apkUrl,
       path: fileName,
       directory: Directory.Cache,
+      progress: Boolean(onProgress),
     });
     path = result.path;
   } catch {
     return 'failed';
+  } finally {
+    if (handle) {
+      try {
+        await handle.remove();
+      } catch {
+        // 监听器已经被回收，忽略
+      }
+    }
   }
   if (!path) return 'failed';
+
+  onProgress?.(100, 'verifying');
 
   // 大小对不上多半是下载断了，别把一个坏包交给安装器。
   try {

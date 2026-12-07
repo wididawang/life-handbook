@@ -2,6 +2,13 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './app/App';
 import { checkAppUpdate, downloadAndInstall } from './core/appUpdate';
+import {
+  failUpdate,
+  hideUpdateProgress,
+  setUpdateProgress,
+  setUpdateStage,
+  showUpdateProgress,
+} from './ui/updateOverlay';
 import { flushMirror, initNativeShell, IS_NATIVE, restoreFromDisk } from './core/native';
 import { refreshKnowledge } from './features/plan/knowledge';
 import { APP_VERSION } from './core/version';
@@ -59,11 +66,21 @@ async function promptUpdate(): Promise<void> {
 
   // 下载和安装期间 App 可能被系统杀掉，先把数据落到磁盘，别赌。
   flushMirror();
-  const result = await downloadAndInstall(info);
-  if (result === 'blocked') {
+
+  showUpdateProgress(info.version);
+  const result = await downloadAndInstall(info, (percent, stage) => {
+    setUpdateProgress(percent);
+    if (stage === 'verifying') setUpdateStage('下载完成，正在打开安装界面…');
+  });
+
+  if (result === 'installed') {
+    // 安装界面已经把 App 挡住，浮层留着没意义，等用户装完重开就是新版。
+    hideUpdateProgress();
+  } else if (result === 'blocked') {
+    hideUpdateProgress();
     window.alert('系统还没允许安装。去设置里打开「允许安装未知应用」，再回「更多」页点一次检查更新。');
-  } else if (result === 'failed') {
-    window.alert('这次没下载成功，旧版本照常能用，晚点再试一次。');
+  } else {
+    failUpdate('下载没成功，旧版本照常能用');
   }
 }
 
