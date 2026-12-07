@@ -19,19 +19,15 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.RandomAccessFile;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
-
-import okhttp3.OkHttpClient;
-import okhttp3.Request;
-import okhttp3.Response;
-import okhttp3.ResponseBody;
 
 /**
  * 多线程下载安装包。
@@ -40,6 +36,8 @@ import okhttp3.ResponseBody;
  * 1. 慢——单连接在国内链路上只有几十 KB/s，拆成 4 段并发能快上几倍；
  * 2. 退到后台被掐——下载跑在原生线程池里，不依赖 WebView，App 切走照样下，
  *    通知栏一直显示百分比，下完把路径交回 JS 去拉起系统安装器。
+ *
+ * 只用 HttpURLConnection，不额外引网络库，省得和 Capacitor 自带的 okhttp 打架。
  */
 @CapacitorPlugin(name = "FastDownload")
 public class FastDownloadPlugin extends Plugin {
@@ -48,12 +46,7 @@ public class FastDownloadPlugin extends Plugin {
     private static final int NOTICE_ID = 2001;
     /** 文件够大才值得拆分，太小反而多几次握手。 */
     private static final long SPLIT_MIN = 1_000_000L;
-
-    private final OkHttpClient client = new OkHttpClient.Builder()
-            .connectTimeout(15, TimeUnit.SECONDS)
-            .readTimeout(30, TimeUnit.SECONDS)
-            .retryOnConnectionFailure(true)
-            .build();
+    private static final int PARTS = 4;
 
     private final AtomicReference<File> pending = new AtomicReference<>();
 
@@ -117,7 +110,7 @@ public class FastDownloadPlugin extends Plugin {
                 }
                 fetch(url, out, call);
                 pending.set(out);
-                notifyDone();
+                clearNotice();
 
                 JSObject ret = new JSObject();
                 ret.put("path", out.getAbsolutePath());
@@ -130,35 +123,30 @@ public class FastDownloadPlugin extends Plugin {
             }
         }
 
-        notifyFail(lastError);
+        failNotice(lastError);
         call.reject("下载失败：" + lastError);
     }
 
     private void fetch(String url, File out, PluginCall call) throws Exception {
         long total = probe(url);
-        if (total <= 0) {
-            stream(url, out, call, 0);
-            return;
-        }
-        int parts = total >= SPLIT_MIN ? 4 : 1;
-        if (parts == 1) {
+        if (total <= 0 || total < SPLIT_MIN) {
             stream(url, out, call, total);
             return;
         }
 
-        long chunk = total / parts;
-        ExecutorService pool = Executors.newFixedThreadPool(parts);
+        long chunk = total / PARTS;
+        ExecutorService pool = Executors.newFixedThreadPool(PARTS);
         RandomAccessFile raf = new RandomAccessFile(out, "rw");
         raf.setLength(total);
 
         AtomicLong done = new AtomicLong(0);
         AtomicReference<Exception> failure = new AtomicReference<>();
-        CountDownLatch latch = new CountDownLatch(parts);
+        CountDownLatch latch = new CountDownLatch(PARTS);
         long started = System.currentTimeMillis();
 
-        for (int i = 0; i < parts; i += 1) {
+        for (int i = 0; i < PARTS; i += 1) {
             long start = i * chunk;
-            long end = i == parts - 1 ? total - 1 : (i + 1) * chunk - 1;
+            long end = i == PARTS - 1 ? total - 1 : (i + 1) * chunk - 1;
             pool.submit(() -> {
                 try {
                     pull(url, raf, start, end, total, done, started, call);
@@ -181,17 +169,13 @@ public class FastDownloadPlugin extends Plugin {
     /** 单段：Range 请求写到文件指定偏移。 */
     private void pull(String url, RandomAccessFile raf, long start, long end, long total,
                       AtomicLong done, long started, PluginCall call) throws IOException {
-        Request request = new Request.Builder()
-                .url(url)
-                .addHeader("Range", "bytes=" + start + "-" + end)
-                .build();
-        try (Response response = client.newCall(request).execute()) {
-            if (response.code() != 206 && response.code() != 200) {
-                throw new IOException("HTTP " + response.code());
-            }
-            ResponseBody body = response.body();
-            if (body == null) throw new IOException("没有响应内容");
-            InputStream in = body.byteStream();
+        HttpURLConnection conn = open(url);
+        try {
+            conn.setRequestProperty("Range", "bytes=" + start + "-" + end);
+            int code = conn.getResponseCode();
+            if (code != 206 && code != 200) throw new IOException("HTTP " + code);
+
+            InputStream in = conn.getInputStream();
             byte[] buffer = new byte[32 * 1024];
             long pos = start;
             int read;
@@ -209,22 +193,25 @@ public class FastDownloadPlugin extends Plugin {
                     push(call, got, total, started);
                 }
             }
-            body.close();
+            in.close();
             if (pos < end + 1) throw new IOException("这一段没下全");
+        } finally {
+            conn.disconnect();
         }
     }
 
     /** 服务端不支持分块时的兜底：一条流顺序写。 */
     private void stream(String url, File out, PluginCall call, long total) throws IOException {
-        Request request = new Request.Builder().url(url).build();
-        try (Response response = client.newCall(request).execute()) {
-            if (!response.isSuccessful()) throw new IOException("HTTP " + response.code());
-            ResponseBody body = response.body();
-            if (body == null) throw new IOException("没有响应内容");
-            long length = total > 0 ? total : body.contentLength();
-            try (RandomAccessFile raf = new RandomAccessFile(out, "rw")) {
+        HttpURLConnection conn = open(url);
+        try {
+            int code = conn.getResponseCode();
+            if (code < 200 || code >= 300) throw new IOException("HTTP " + code);
+
+            long length = total > 0 ? total : conn.getContentLengthLong();
+            InputStream in = conn.getInputStream();
+            RandomAccessFile raf = new RandomAccessFile(out, "rw");
+            try {
                 raf.setLength(0);
-                InputStream in = body.byteStream();
                 byte[] buffer = new byte[32 * 1024];
                 long got = 0;
                 long started = System.currentTimeMillis();
@@ -234,29 +221,45 @@ public class FastDownloadPlugin extends Plugin {
                     got += read;
                     push(call, got, length, started);
                 }
+            } finally {
+                raf.close();
+                in.close();
             }
-            body.close();
+        } finally {
+            conn.disconnect();
         }
+    }
+
+    private HttpURLConnection open(String url) throws IOException {
+        HttpURLConnection conn = (HttpURLConnection) new URL(url).openConnection();
+        conn.setConnectTimeout(15000);
+        conn.setReadTimeout(30000);
+        conn.setInstanceFollowRedirects(true);
+        conn.setRequestProperty("User-Agent", "LifeHandbook-Android");
+        conn.setRequestProperty("Accept-Encoding", "identity");
+        return conn;
     }
 
     /** 用 Range 0-0 探一下总大小，顺便确认支不支持分块。 */
     private long probe(String url) {
-        Request request = new Request.Builder()
-                .url(url)
-                .addHeader("Range", "bytes=0-0")
-                .build();
-        try (Response response = client.newCall(request).execute()) {
-            String range = response.header("Content-Range");
-            if (response.code() == 206 && range != null) {
+        HttpURLConnection conn = null;
+        try {
+            conn = open(url);
+            conn.setRequestProperty("Range", "bytes=0-0");
+            int code = conn.getResponseCode();
+            String range = conn.getHeaderField("Content-Range");
+            if (code == 206 && range != null) {
                 int slash = range.lastIndexOf('/');
                 if (slash > 0) return Long.parseLong(range.substring(slash + 1).trim());
             }
-            if (response.code() == 200) {
-                long length = response.body() != null ? response.body().contentLength() : -1;
+            if (code == 200) {
+                long length = conn.getContentLengthLong();
                 if (length > 0) return length;
             }
         } catch (Exception ignored) {
             // 探不出来就走单流
+        } finally {
+            if (conn != null) conn.disconnect();
         }
         return -1;
     }
@@ -270,7 +273,7 @@ public class FastDownloadPlugin extends Plugin {
         long elapsed = Math.max(1, System.currentTimeMillis() - started);
         data.put("speed", bytes * 1000 / elapsed);
         notifyListeners("progress", data);
-        if (percent >= 0) notifyProgress(percent);
+        if (percent >= 0) showProgress(percent);
     }
 
     private void ensureChannel() {
@@ -296,7 +299,7 @@ public class FastDownloadPlugin extends Plugin {
         return builder.build();
     }
 
-    private void notifyProgress(int percent) {
+    private void showProgress(int percent) {
         NotificationManager manager = (NotificationManager) getContext()
                 .getSystemService(Context.NOTIFICATION_SERVICE);
         if (manager == null) return;
@@ -307,7 +310,7 @@ public class FastDownloadPlugin extends Plugin {
         }
     }
 
-    private void notifyDone() {
+    private void clearNotice() {
         NotificationManager manager = (NotificationManager) getContext()
                 .getSystemService(Context.NOTIFICATION_SERVICE);
         if (manager == null) return;
@@ -318,8 +321,8 @@ public class FastDownloadPlugin extends Plugin {
         }
     }
 
-    private void notifyFail(String message) {
-        notifyDone();
+    private void failNotice(String message) {
+        clearNotice();
         JSObject data = new JSObject();
         data.put("message", message == null ? "未知原因" : message);
         notifyListeners("failed", data);
