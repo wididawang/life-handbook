@@ -2,18 +2,17 @@
  * App 自身的版本更新（整包 APK）。
  *
  * 网页版没有「安装包」这回事，那边走 Service Worker（见 core/update.ts）；
- * 这里是原生专属：先看 GitHub Pages 上的版本清单，比当前版本，新就提示、下载、交给系统安装器。
+ * 这里是原生专属：先看 Pages 上的版本清单，比当前版本，新就提示、下载、交给系统安装器。
  *
- * 为什么走 Pages 而不是 Release：国内直连 github.com 下 4MB 包经常断，
- * 实测同一条链路只下到 130KB 就超时。Pages 域名网页版本来就通，走它成功率更高。
- * Release 接口留作兜底，Pages 清单拿不到时才用。
+ * 下载源不止一个：国内网络对 github.com / *.github.io / cdn.jsdelivr.net 的连通性时好时坏，
+ * 清单里会给出几个候选地址，挨个试，全失败才算失败，并把手里的错误原因带回去显示。
  */
 import { registerPlugin } from '@capacitor/core';
 import { Directory, Filesystem } from '@capacitor/filesystem';
 import { IS_NATIVE } from './native';
 import { APP_VERSION } from './version';
 
-/** 版本清单：由发布流程在 public/dl/ 下生成，跟着 Pages 一起上线。 */
+/** 版本清单：由发布流程生成，跟着 Pages 一起上线。 */
 const MANIFEST_URL = 'https://wididawang.github.io/life-handbook/dl/latest.json';
 const APK_FALLBACK = 'https://wididawang.github.io/life-handbook/dl/life-handbook.apk';
 const RELEASE_API = 'https://api.github.com/repos/wididawang/life-handbook/releases/latest';
@@ -29,7 +28,8 @@ const ApkInstaller = registerPlugin<ApkInstallerPlugin>('ApkInstaller');
 export interface ReleaseInfo {
   version: string;
   notes: string;
-  apkUrl: string;
+  /** 候选下载地址，按顺序试。 */
+  urls: string[];
   size: number;
 }
 
@@ -42,6 +42,7 @@ interface ReleaseJson {
 interface ManifestJson {
   version?: string;
   url?: string;
+  urls?: string[];
   size?: number;
   notes?: string;
 }
@@ -63,7 +64,7 @@ export async function checkAppUpdate(): Promise<ReleaseInfo | null> {
   if (!IS_NATIVE) return null;
 
   const controller = typeof AbortController === 'function' ? new AbortController() : null;
-  const timer = setTimeout(() => controller?.abort(), 10000);
+  const timer = setTimeout(() => controller?.abort(), 12000);
 
   try {
     const manifest = await fetchManifest(controller?.signal);
@@ -89,7 +90,7 @@ export async function checkAppUpdate(): Promise<ReleaseInfo | null> {
     return {
       version,
       notes: (data.body ?? '').trim().slice(0, 400),
-      apkUrl: apk.browser_download_url,
+      urls: [apk.browser_download_url],
       size: apk.size ?? 0,
     };
   } catch {
@@ -105,80 +106,120 @@ async function fetchManifest(signal?: AbortSignal): Promise<ReleaseInfo | null> 
   const data = (await response.json()) as ManifestJson;
   const version = (data.version ?? '').replace(/^v/i, '').trim();
   if (!version || !isNewer(version, APP_VERSION)) return null;
+
+  const urls = [...(data.urls ?? []), data.url, APK_FALLBACK].filter(
+    (item): item is string => typeof item === 'string' && item.length > 0,
+  );
   return {
     version,
     notes: (data.notes ?? '').trim().slice(0, 400),
-    apkUrl: data.url || APK_FALLBACK,
+    urls: urls.length > 0 ? Array.from(new Set(urls)) : [APK_FALLBACK],
     size: data.size ?? 0,
   };
 }
 
 export type DownloadStage = 'downloading' | 'verifying';
 
+export interface InstallResult {
+  status: 'installed' | 'blocked' | 'failed';
+  /** 失败时给用户看的短原因，能截图就能定位问题。 */
+  message?: string;
+}
+
 /**
- * 下载并交给系统安装器。返回：
+ * 下载并交给系统安装器：
  * - `installed` 已经拉起安装界面，接下来是用户点「安装」
  * - `blocked`   没有「安装未知应用」权限，已跳到那个设置页
- * - `failed`    下载或调用失败，旧版本继续用
+ * - `failed`    所有地址都没下成功，旧版本继续用
  */
 export async function downloadAndInstall(
   info: ReleaseInfo,
   onProgress?: (percent: number, stage: DownloadStage) => void,
-): Promise<'installed' | 'blocked' | 'failed'> {
-  if (!IS_NATIVE) return 'failed';
+): Promise<InstallResult> {
+  if (!IS_NATIVE) return { status: 'failed', message: '网页版不支持应用内更新' };
 
   const fileName = `life-handbook-${info.version}.apk`;
-  let path: string | undefined;
-  let handle: { remove: () => Promise<void> } | undefined;
+  let lastError = '未知原因';
 
-  try {
-    if (onProgress) {
-      onProgress(0, 'downloading');
-      handle = await Filesystem.addListener('progress', (event) => {
-        const total = event.contentLength || info.size || 0;
-        if (total <= 0) return;
-        onProgress((event.bytes / total) * 100, 'downloading');
+  for (const url of info.urls) {
+    let path: string | undefined;
+    let handle: { remove: () => Promise<void> } | undefined;
+
+    try {
+      if (onProgress) {
+        onProgress(0, 'downloading');
+        // 监听器加不上也不能中断下载，那只是个进度显示
+        try {
+          handle = await Filesystem.addListener('progress', (event) => {
+            const total = event.contentLength || info.size || 0;
+            if (total <= 0) return;
+            onProgress((event.bytes / total) * 100, 'downloading');
+          });
+        } catch {
+          handle = undefined;
+        }
+      }
+      const result = await Filesystem.downloadFile({
+        url,
+        path: fileName,
+        directory: Directory.Cache,
+        progress: Boolean(onProgress),
       });
-    }
-    const result = await Filesystem.downloadFile({
-      url: info.apkUrl,
-      path: fileName,
-      directory: Directory.Cache,
-      progress: Boolean(onProgress),
-    });
-    path = result.path;
-  } catch {
-    return 'failed';
-  } finally {
-    if (handle) {
-      try {
-        await handle.remove();
-      } catch {
-        // 监听器已经被回收，忽略
+      path = result.path;
+    } catch (error) {
+      lastError = describe(error);
+      path = undefined;
+    } finally {
+      if (handle) {
+        try {
+          await handle.remove();
+        } catch {
+          // 监听器已经回收
+        }
       }
     }
-  }
-  if (!path) return 'failed';
 
-  onProgress?.(100, 'verifying');
+    if (!path) continue;
 
-  // 大小对不上多半是下载断了，别把一个坏包交给安装器。
-  try {
-    const stat = await Filesystem.stat({ path: fileName, directory: Directory.Cache });
-    if (info.size > 0 && stat.size !== info.size) return 'failed';
-  } catch {
-    // 读不到大小就按路径继续，安装器自己也会校验。
-  }
+    onProgress?.(100, 'verifying');
 
-  try {
-    const { allowed } = await ApkInstaller.canInstall();
-    if (!allowed) {
-      await ApkInstaller.openSettings();
-      return 'blocked';
+    // 大小对不上多半是下载断了，别把一个坏包交给安装器
+    try {
+      const stat = await Filesystem.stat({ path: fileName, directory: Directory.Cache });
+      if (info.size > 0 && stat.size !== info.size) {
+        lastError = `下载不完整（${stat.size}/${info.size} 字节）`;
+        continue;
+      }
+    } catch {
+      // 读不到大小就按路径继续，安装器自己也会校验
     }
-    await ApkInstaller.install({ path });
-    return 'installed';
-  } catch {
-    return 'failed';
+
+    try {
+      const { allowed } = await ApkInstaller.canInstall();
+      if (!allowed) {
+        await ApkInstaller.openSettings();
+        return { status: 'blocked' };
+      }
+      await ApkInstaller.install({ path });
+      return { status: 'installed' };
+    } catch (error) {
+      return { status: 'failed', message: describe(error) };
+    }
   }
+
+  return { status: 'failed', message: lastError };
+}
+
+/** 把各种异常压成一句人能看懂的话。 */
+function describe(error: unknown): string {
+  if (error instanceof Error) {
+    const name = error.name || '';
+    const text = error.message || '';
+    if (/abort|timeout|timed out/i.test(`${name} ${text}`)) return '连接超时';
+    if (/network|failed to connect|Unable to resolve host|ECONN/i.test(text)) return '网络连不上';
+    if (/404|not found/i.test(text)) return '文件不存在';
+    return text.slice(0, 80) || name || '未知原因';
+  }
+  if (typeof error === 'string' && error) return error.slice(0, 80);
+  return '未知原因';
 }

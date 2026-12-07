@@ -200,11 +200,11 @@ export default function MorePage({ store }: { store: LifeStore }) {
       say('正在下载新版本，大约 4 MB…');
       const result = await downloadAndInstall(info);
       say(
-        result === 'installed'
+        result.status === 'installed'
           ? '已打开安装界面，点「安装」就完成了'
-          : result === 'blocked'
+          : result.status === 'blocked'
             ? '系统还没允许安装，去设置里打开「允许安装未知应用」再回来'
-            : '下载没成功，旧版本照常能用，晚点再试',
+            : `下载没成功（${result.message ?? '未知原因'}），旧版本照常能用`,
       );
       return;
     }

@@ -73,14 +73,14 @@ async function promptUpdate(): Promise<void> {
     if (stage === 'verifying') setUpdateStage('下载完成，正在打开安装界面…');
   });
 
-  if (result === 'installed') {
+  if (result.status === 'installed') {
     // 安装界面已经把 App 挡住，浮层留着没意义，等用户装完重开就是新版。
     hideUpdateProgress();
-  } else if (result === 'blocked') {
+  } else if (result.status === 'blocked') {
     hideUpdateProgress();
     window.alert('系统还没允许安装。去设置里打开「允许安装未知应用」，再回「更多」页点一次检查更新。');
   } else {
-    failUpdate('下载没成功，旧版本照常能用');
+    failUpdate(`下载没成功（${result.message ?? '未知原因'}），旧版本照常能用`);
   }
 }
 
