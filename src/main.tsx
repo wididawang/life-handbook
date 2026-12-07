@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './app/App';
 import { initNativeShell, IS_NATIVE, restoreFromDisk } from './core/native';
+import { refreshKnowledge } from './features/plan/knowledge';
 import { initServiceWorker } from './core/update';
 import { initTheme } from './core/theme';
 import './app/base.css';
@@ -28,6 +29,14 @@ async function boot(): Promise<void> {
   }
 
   initNativeShell();
+
+  // 打开 App 就顺手查一次知识包：首屏先给内置版，等一两秒再把新版换上去。
+  // 失败只剩一句「没连上」，用户感知不到，也不会挡住任何操作。
+  if (IS_NATIVE) {
+    window.setTimeout(() => {
+      void refreshKnowledge();
+    }, 1200);
+  }
 }
 
 void boot();

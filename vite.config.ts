@@ -10,7 +10,8 @@ const CSP = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "font-src 'self'",
-  "connect-src 'self'",
+  // 知识包在 App 里要从线上拉（装进包里的那份不会变），放行这一个源。
+  "connect-src 'self' https://wididawang.github.io",
   "object-src 'none'",
   "base-uri 'none'",
   "form-action 'none'",

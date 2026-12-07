@@ -3,7 +3,7 @@ import { detachTask, setMin } from '../../core/mutations';
 import type { LifeStore } from '../../core/store';
 import { useTodayKey } from '../../core/useToday';
 import type { ToastAction } from '../../ui/Toast';
-import { checkedAtMs, loadKnowledge, refreshKnowledge, type KnowledgeState } from './knowledge';
+import { checkedAtMs, loadKnowledge, onKnowledgeChange, refreshKnowledge, type KnowledgeState } from './knowledge';
 import { analyzeWeek, applyAdvice, buildAdvice, summaryOf, type Advice } from './planner';
 import './plan.css';
 
@@ -27,6 +27,9 @@ export function AiPlanner({ store, onNotice }: Props) {
   const advice = useMemo(() => buildAdvice(stats, kb.pack), [stats, kb.pack]);
 
   const lastChecked = checkedAtMs(kb.checkedAt);
+
+  // 启动时的后台同步可能在本页已经挂载之后才拿到新版，跟着换掉。
+  useEffect(() => onKnowledgeChange(setKb), []);
 
   useEffect(() => {
     // 启动时安静地同步一次（刚同步过就跳过），失败不影响离线使用。

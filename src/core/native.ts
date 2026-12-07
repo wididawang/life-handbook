@@ -25,6 +25,17 @@ function localStorageOrNull(): Storage | null {
 
 export const IS_NATIVE: boolean = Capacitor.isNativePlatform();
 
+/**
+ * 知识包的下载地址。
+ *
+ * 装进 App 之后 `./plan-kb.json` 指向的是安装包里的那份，重装才变，
+ * 所以必须指向线上，打开 App 才有机会拿到新版本。
+ * 网页版继续用同源相对路径，不额外依赖外网。
+ */
+export const KNOWLEDGE_URL = IS_NATIVE
+  ? 'https://wididawang.github.io/life-handbook/plan-kb.json'
+  : './plan-kb.json';
+
 /** 放在 App 私有数据目录：卸载即清，不需要申请任何存储权限。 */
 const FILE_NAME = 'life-handbook.json';
 const DIR = Directory.Data;

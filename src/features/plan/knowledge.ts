@@ -4,6 +4,7 @@
 
 import { OFFLINE_KB, normalizePack } from '../../data/planKnowledge';
 import type { KnowledgePack } from '../../data/planKnowledge';
+import { KNOWLEDGE_URL } from '../../core/native';
 import { safeStorage } from '../../core/storage';
 import { pad2 } from '../../core/time';
 import { STORAGE_KEYS } from '../../core/types';
@@ -14,6 +15,28 @@ export interface KnowledgeState {
   pack: KnowledgePack;
   source: KnowledgeSource;
   checkedAt: string;
+}
+
+/** 知识包换了以后通知界面，避免它一直用挂载时读到的那份。 */
+const listeners = new Set<(state: KnowledgeState) => void>();
+
+export function onKnowledgeChange(fn: (state: KnowledgeState) => void): () => void {
+  listeners.add(fn);
+  return () => {
+    listeners.delete(fn);
+  };
+}
+
+function publish(state: KnowledgeState, changed: boolean): void {
+  // 没有变化就不用惊动界面，省掉一次重算建议。
+  if (!changed) return;
+  listeners.forEach((fn) => {
+    try {
+      fn(state);
+    } catch {
+      // 单个订阅者出错不该影响别人。
+    }
+  });
 }
 
 interface CachedShape {
@@ -75,7 +98,7 @@ export function checkedAtMs(checkedAt: string): number {
 
 /** 联网刷新；失败时保留当前可用版本。 */
 export async function refreshKnowledge(
-  url = './plan-kb.json',
+  url = KNOWLEDGE_URL,
 ): Promise<KnowledgeState & { message: string }> {
   const current = loadKnowledge();
   // 网络卡住时 fetch 会一直挂着，按钮也就一直「同步中…」，给它一个上限。
@@ -90,10 +113,13 @@ export async function refreshKnowledge(
     if (!pack) throw new Error('知识包格式不对');
     if (pack.version === current.pack.version) {
       const checkedAt = writeCache(pack);
+      publish({ pack, source: 'current', checkedAt }, false);
       return { pack, source: 'current', checkedAt, message: `知识包已是最新（${pack.version}）` };
     }
     const checkedAt = writeCache(pack);
-    return { pack, source: 'updated', checkedAt, message: `已更新到 ${pack.version}` };
+    const state: KnowledgeState = { pack, source: 'updated', checkedAt };
+    publish(state, true);
+    return { ...state, message: `已更新到 ${pack.version}` };
   } catch {
     return {
       ...current,
