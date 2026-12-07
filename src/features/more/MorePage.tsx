@@ -29,6 +29,7 @@ import { QG } from '../../data/builtin';
 import { APP_BUILD, APP_VERSION } from '../../core/version';
 import { checkForUpdate } from '../../core/update';
 import { checkAppUpdate, downloadAndInstall } from '../../core/appUpdate';
+import { useCardFold } from '../../ui/cardFold';
 import { buildFeedbackText, feedbackReady, submitFeedback } from '../../core/feedback';
 import { IS_NATIVE } from '../../core/native';
 import { reminderEnabled, reminderSupported, setReminderEnabled } from '../../core/remind';
@@ -56,6 +57,11 @@ const SECTIONS = [
 
 export default function MorePage({ store }: { store: LifeStore }) {
   const { state, update, replaceState } = store;
+  // 卡多页长，默认把不常动的几张收起来，其余展开
+  const { folded, toggle, openOnClick } = useCardFold(
+    ['anni', 'habit', 'remind', 'theme', 'data', 'feedback'],
+    ['anni', 'theme', 'data'],
+  );
   const todayKeyValue = useTodayKey();
   const [title, setTitle] = useState('');
   const [date, setDate] = useState(todayKey);
@@ -291,7 +297,23 @@ export default function MorePage({ store }: { store: LifeStore }) {
         ))}
       </nav>
 
-      <section className="card" id="sec-anni">
+            <section
+        className={`card${folded.anni ? ' is-folded' : ''}`}
+        id="sec-anni"
+        onClick={openOnClick('anni')}
+      >
+        <button
+          type="button"
+          className={`card-fold${folded.anni ? ' is-folded' : ''}`}
+          aria-expanded={!folded.anni}
+          aria-label="展开或收起"
+          onClick={(event) => {
+            event.stopPropagation();
+            toggle('anni');
+          }}
+        >
+          ⌄
+        </button>
         <div className="section-head">
           <h3>纪念日</h3>
         </div>
@@ -355,7 +377,23 @@ export default function MorePage({ store }: { store: LifeStore }) {
         </div>
       </section>
 
-      <section className="card" id="sec-habit">
+            <section
+        className={`card${folded.habit ? ' is-folded' : ''}`}
+        id="sec-habit"
+        onClick={openOnClick('habit')}
+      >
+        <button
+          type="button"
+          className={`card-fold${folded.habit ? ' is-folded' : ''}`}
+          aria-expanded={!folded.habit}
+          aria-label="展开或收起"
+          onClick={(event) => {
+            event.stopPropagation();
+            toggle('habit');
+          }}
+        >
+          ⌄
+        </button>
         <div className="section-head">
           <h3>戒习惯</h3>
         </div>
@@ -455,7 +493,23 @@ export default function MorePage({ store }: { store: LifeStore }) {
         </div>
       </section>
 
-      <section className="card" id="sec-remind">
+            <section
+        className={`card${folded.remind ? ' is-folded' : ''}`}
+        id="sec-remind"
+        onClick={openOnClick('remind')}
+      >
+        <button
+          type="button"
+          className={`card-fold${folded.remind ? ' is-folded' : ''}`}
+          aria-expanded={!folded.remind}
+          aria-label="展开或收起"
+          onClick={(event) => {
+            event.stopPropagation();
+            toggle('remind');
+          }}
+        >
+          ⌄
+        </button>
         <div className="section-head">
           <h3>到点提醒</h3>
         </div>
@@ -472,7 +526,23 @@ export default function MorePage({ store }: { store: LifeStore }) {
         </p>
       </section>
 
-      <section className="card" id="sec-theme">
+            <section
+        className={`card${folded.theme ? ' is-folded' : ''}`}
+        id="sec-theme"
+        onClick={openOnClick('theme')}
+      >
+        <button
+          type="button"
+          className={`card-fold${folded.theme ? ' is-folded' : ''}`}
+          aria-expanded={!folded.theme}
+          aria-label="展开或收起"
+          onClick={(event) => {
+            event.stopPropagation();
+            toggle('theme');
+          }}
+        >
+          ⌄
+        </button>
         <div className="section-head">
           <h3>外观</h3>
           <p className="hint">白天用浅色，夜里换深色；跟着系统走就不用每次手动切。</p>
@@ -492,7 +562,23 @@ export default function MorePage({ store }: { store: LifeStore }) {
         </div>
       </section>
 
-      <section className="card" id="sec-data">
+            <section
+        className={`card${folded.data ? ' is-folded' : ''}`}
+        id="sec-data"
+        onClick={openOnClick('data')}
+      >
+        <button
+          type="button"
+          className={`card-fold${folded.data ? ' is-folded' : ''}`}
+          aria-expanded={!folded.data}
+          aria-label="展开或收起"
+          onClick={(event) => {
+            event.stopPropagation();
+            toggle('data');
+          }}
+        >
+          ⌄
+        </button>
         <div className="section-head">
           <h3>数据</h3>
           <p className="hint">数据只存在这台设备。换设备前先备份。</p>
@@ -556,7 +642,23 @@ export default function MorePage({ store }: { store: LifeStore }) {
         <p className="hint">CSV 可以直接用 Excel、WPS 打开。</p>
       </section>
 
-      <section className="card" id="sec-feedback">
+            <section
+        className={`card${folded.feedback ? ' is-folded' : ''}`}
+        id="sec-feedback"
+        onClick={openOnClick('feedback')}
+      >
+        <button
+          type="button"
+          className={`card-fold${folded.feedback ? ' is-folded' : ''}`}
+          aria-expanded={!folded.feedback}
+          aria-label="展开或收起"
+          onClick={(event) => {
+            event.stopPropagation();
+            toggle('feedback');
+          }}
+        >
+          ⌄
+        </button>
         <div className="section-head">
           <h3>提个意见</h3>
           <p className="hint">

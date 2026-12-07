@@ -454,7 +454,7 @@ button:disabled {
   grid-template-columns: 62px 1fr auto;
   gap: 12px;
   align-items: center;
-  padding: 13px 15px;
+  padding: 10px 13px;
   border-radius: var(--r-md);
   background: linear-gradient(180deg, #fdfbf5, #fbf6ec);
   border: 1px solid #e9decb;
@@ -606,6 +606,7 @@ button:disabled {
 
 /* 卡片里面的小标题不需要再顶出一截外边距。 */
 .card .section-head {
+  padding-right: 30px;
   margin-top: 0;
 }
 
@@ -777,8 +778,9 @@ button:disabled {
 }
 
 .card {
+  position: relative;
   margin-top: 14px;
-  padding: 16px;
+  padding: 14px 16px 16px;
   border-radius: var(--r-lg);
   background: linear-gradient(180deg, #fdfaf3, #faf4e8);
   border: 1px solid var(--line);
@@ -1466,3 +1468,41 @@ html[data-theme="dark"] ::-webkit-scrollbar-thumb:hover {
 html[data-theme='dark'] .upd-bar {
   background: rgba(255, 255, 255, 0.12);
 }
+
+/* 折叠卡：收起时只露标题行，剩下的压到 96px 以内，底部一道淡出提示「还有内容」。
+   手机上卡片一多整页就老长，这样一屏能看到更多张卡。 */
+.card.is-folded {
+  cursor: pointer;
+  padding-bottom: 14px;
+}
+
+/* 收起后只留标题那一块：直接把别的子元素藏掉，不留半截内容，也不用手动算高度 */
+.card.is-folded > :not(.section-head):not(.card-fold) {
+  display: none;
+}
+
+.card-fold {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 34px;
+  height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ink-soft);
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+  transition: transform 0.18s ease, background 0.18s ease;
+}
+
+.card-fold:hover { background: rgba(34, 59, 44, 0.06); }
+.card-fold.is-folded { transform: rotate(-90deg); }
+
+
+html[data-theme="dark"] .card-fold { color: rgba(236, 232, 220, 0.7); }
+html[data-theme="dark"] .card-fold:hover { background: rgba(236, 232, 220, 0.1); }
