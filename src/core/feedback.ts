@@ -8,8 +8,8 @@
 import { APP_VERSION } from './version';
 import { IS_NATIVE } from './native';
 
-/** 作者的表单地址。留空时界面会走「复制内容」。 */
-export const FEEDBACK_ENDPOINT = '';
+/** 作者的表单地址（Formspree）。留空时界面会走「复制内容」。 */
+export const FEEDBACK_ENDPOINT = 'https://formspree.io/f/mvkrojdd';
 
 export type FeedbackResult = 'sent' | 'offline' | 'nocked';
 
@@ -37,7 +37,7 @@ export async function submitFeedback(idea: string): Promise<FeedbackResult> {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify({
-        idea: text,
+        message: text,
         version: APP_VERSION,
         platform: IS_NATIVE ? 'android' : 'web',
         at: new Date().toISOString(),
