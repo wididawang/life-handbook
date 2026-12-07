@@ -16,14 +16,16 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
-    // 自签名密钥跟着仓库走：只为「发给别人装、以后能覆盖升级」，
-    // 不进任何商店。真要上架 Play，必须换成不公开的密钥（见 README）。
+    // 签名密钥不进仓库。CI 通过 Secrets 注入（LH_KEYSTORE_BASE64 解码成文件，
+    // 路径由 LH_KEYSTORE_FILE 指定）；本地想打 release 包就把 jks 自己放到
+    // android/keystore/ 下（该目录已被 .gitignore 忽略）。
+    def ksPath = System.getenv("LH_KEYSTORE_FILE") ?: "../keystore/release.jks"
     signingConfigs {
         release {
-            storeFile file("../keystore/release.jks")
-            storePassword "lifehandbook"
-            keyAlias "lifehandbook"
-            keyPassword "lifehandbook"
+            storeFile file(ksPath)
+            storePassword System.getenv("LH_KEYSTORE_PASSWORD") ?: "lifehandbook"
+            keyAlias System.getenv("LH_KEY_ALIAS") ?: "lifehandbook"
+            keyPassword System.getenv("LH_KEY_PASSWORD") ?: "lifehandbook"
         }
     }
     buildTypes {
