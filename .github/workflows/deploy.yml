@@ -36,6 +36,16 @@ jobs:
       - name: Build
         run: npm run build
 
+      # 更新包放在仓库根的 dl/，不进 vite 的 public 目录（否则会被打进 APK，包体越来越大）
+      - name: Attach update package
+        run: |
+          if [ -d dl ]; then
+            mkdir -p dist/dl
+            cp dl/latest.json dist/dl/ 2>/dev/null || true
+            cp dl/life-handbook.apk dist/dl/ 2>/dev/null || true
+            ls -l dist/dl
+          fi
+
       - name: Configure Pages
         uses: actions/configure-pages@v6
 
