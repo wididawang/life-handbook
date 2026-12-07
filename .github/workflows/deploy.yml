@@ -42,7 +42,7 @@ jobs:
           if [ -d dl ]; then
             mkdir -p dist/dl
             cp dl/latest.json dist/dl/ 2>/dev/null || true
-            cp dl/life-handbook.apk dist/dl/ 2>/dev/null || true
+            cp dl/*.apk dist/dl/ 2>/dev/null || true
             ls -l dist/dl
           fi
 
