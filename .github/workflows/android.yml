@@ -36,8 +36,26 @@ jobs:
       - name: Sync Capacitor
         run: npx cap sync android
 
+      - name: Prepare keystore
+        env:
+          KS_B64: ${{ secrets.LH_KEYSTORE_BASE64 }}
+        run: |
+          set -e
+          if [ -z "$KS_B64" ]; then
+            echo "::error::缺少 secret LH_KEYSTORE_BASE64（签名密钥已移出仓库）"
+            exit 1
+          fi
+          mkdir -p android/keystore
+          printf '%s' "$KS_B64" | base64 -d > android/keystore/release.jks
+          ls -l android/keystore/release.jks
+
       - name: Build release APK
         working-directory: android
+        env:
+          LH_KEYSTORE_FILE: ${{ github.workspace }}/android/keystore/release.jks
+          LH_KEYSTORE_PASSWORD: ${{ secrets.LH_KEYSTORE_PASSWORD }}
+          LH_KEY_ALIAS: ${{ secrets.LH_KEY_ALIAS }}
+          LH_KEY_PASSWORD: ${{ secrets.LH_KEY_PASSWORD }}
         run: |
           chmod +x gradlew
           ./gradlew assembleRelease --no-daemon --stacktrace
