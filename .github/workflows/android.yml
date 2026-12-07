@@ -7,7 +7,7 @@ on:
       - 'v*'
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   apk:
@@ -46,10 +46,12 @@ jobs:
         run: |
           set -e
           VERSION=$(sed -n "s/^export const APP_VERSION = '\([^']*\)'.*/\1/p" src/core/version.ts | head -1)
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "version=$VERSION"
           mkdir -p out
           cp android/app/build/outputs/apk/release/app-release.apk "out/life-handbook-${VERSION}.apk"
           ls -lh out
+        id: collect
 
       - uses: actions/upload-artifact@v7
         with:
@@ -57,3 +59,15 @@ jobs:
           path: out/*.apk
           retention-days: 90
           if-no-files-found: error
+
+      # 打了 v* 标签就是「发布」：APK 挂到 Release，装了旧版的人下次打开就会收到更新提示。
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: out/*.apk
+          fail_on_unmatched_files: true
+          body: |
+            生活手帐 ${{ steps.collect.outputs.version }}
+
+            更新只替换程序本体，手机里的记录不会被清掉。
