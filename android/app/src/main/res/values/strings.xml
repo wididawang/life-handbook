@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">生活手帐</string>
+    <string name="title_activity_main">生活手帐</string>
+    <string name="package_name">com.wididawang.lifehandbook</string>
+    <string name="custom_url_scheme">com.wididawang.lifehandbook</string>
+</resources>

@@ -180,3 +180,8 @@
 **/visual/diff/
 **/test-results/
 **/playwright-report/
+
+# Capacitor Android：gradle wrapper 必须跟仓库走，否则 CI 没有构建入口
+!android/gradlew
+!android/gradlew.bat
+!android/gradle/wrapper/gradle-wrapper.jar

@@ -1,3 +1,4 @@
+import { mirrorState } from './native';
 import { emptyState, isObj, normalizeState, type NormalizeResult } from './schema';
 import { STORAGE_KEYS, type LifeState } from './types';
 
@@ -51,7 +52,10 @@ export function saveState(state: LifeState): boolean {
   const store = safeStorage();
   if (!store) return false;
   try {
-    store.setItem(STORAGE_KEYS.life, JSON.stringify(state));
+    const json = JSON.stringify(state);
+    store.setItem(STORAGE_KEYS.life, json);
+    // 装上 App 之后 localStorage 是会被系统回收的，另外存一份到 App 私有目录。
+    mirrorState(json);
     return true;
   } catch {
     return false;

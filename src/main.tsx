@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './app/App';
+import { initNativeShell, IS_NATIVE, restoreFromDisk } from './core/native';
 import { initServiceWorker } from './core/update';
 import { initTheme } from './core/theme';
 import './app/base.css';
@@ -8,18 +9,28 @@ import './app/base.css';
 const root = document.getElementById('root');
 if (!root) throw new Error('Missing #root element');
 
-initTheme();
+async function boot(): Promise<void> {
+  // 装成 App 之后，数据可能只在私有目录里（localStorage 被系统回收过），
+  // 先把它补回本地再挂载，界面侧读到的就是完整数据。
+  if (IS_NATIVE) await restoreFromDisk();
 
-try {
-  createRoot(root).render(
-    <StrictMode>
-      <App />
-    </StrictMode>,
-  );
-} catch (error) {
-  // 渲染直接抛错时至少别让页面停在开机画面上什么都不说。
-  console.error(error);
+  initTheme();
+
+  try {
+    createRoot(root as HTMLElement).render(
+      <StrictMode>
+        <App />
+      </StrictMode>,
+    );
+  } catch (error) {
+    // 渲染直接抛错时至少别让页面停在开机画面上什么都不说。
+    console.error(error);
+  }
+
+  initNativeShell();
 }
+
+void boot();
 
 // 分包加载失败、离线缓存缺文件、旧缓存版本对不上时，JS 不会走到这里，
 // #boot 就会一直停在「正在打开今天…」。给它一个能点的退路。
@@ -45,4 +56,5 @@ window.setTimeout(() => {
 }, 4000);
 
 // 注册离线缓存，并盯着线上入口文件有没有换新版（「更多」页也能手动查）。
-initServiceWorker();
+// App 内不需要：资源就在本地，版本由商店管，SW 在 capacitor:// 下还会捣乱。
+if (!IS_NATIVE) initServiceWorker();
