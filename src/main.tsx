@@ -1,8 +1,10 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './app/App';
-import { initNativeShell, IS_NATIVE, restoreFromDisk } from './core/native';
+import { checkAppUpdate, downloadAndInstall } from './core/appUpdate';
+import { flushMirror, initNativeShell, IS_NATIVE, restoreFromDisk } from './core/native';
 import { refreshKnowledge } from './features/plan/knowledge';
+import { APP_VERSION } from './core/version';
 import { initServiceWorker } from './core/update';
 import { initTheme } from './core/theme';
 import './app/base.css';
@@ -36,6 +38,32 @@ async function boot(): Promise<void> {
     window.setTimeout(() => {
       void refreshKnowledge();
     }, 1200);
+
+    // 再往后一点问一次要不要换新版：整包更新要点系统安装界面，
+    // 所以先给用户看清楚「只换程序、记录不动」，不同意就什么都不发生。
+    window.setTimeout(() => void promptUpdate(), 2600);
+  }
+}
+
+/** 查线上有没有新版本，有就问一句，用户同意才下载。 */
+async function promptUpdate(): Promise<void> {
+  const info = await checkAppUpdate();
+  if (!info) return;
+
+  const go = window.confirm(
+    `有新版本 ${info.version}（当前 ${APP_VERSION}）\n\n${
+      info.notes ? `${info.notes}\n\n` : ''
+    }现在更新？只会替换程序，你的记录一条都不会动。`,
+  );
+  if (!go) return;
+
+  // 下载和安装期间 App 可能被系统杀掉，先把数据落到磁盘，别赌。
+  flushMirror();
+  const result = await downloadAndInstall(info);
+  if (result === 'blocked') {
+    window.alert('系统还没允许安装。去设置里打开「允许安装未知应用」，再回「更多」页点一次检查更新。');
+  } else if (result === 'failed') {
+    window.alert('这次没下载成功，旧版本照常能用，晚点再试一次。');
   }
 }
 

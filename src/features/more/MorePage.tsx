@@ -28,6 +28,9 @@ import { useFlash } from '../../ui/useFlash';
 import { QG } from '../../data/builtin';
 import { APP_BUILD, APP_VERSION } from '../../core/version';
 import { checkForUpdate } from '../../core/update';
+import { checkAppUpdate, downloadAndInstall } from '../../core/appUpdate';
+import { buildFeedbackText, feedbackReady, submitFeedback } from '../../core/feedback';
+import { IS_NATIVE } from '../../core/native';
 import { reminderEnabled, reminderSupported, setReminderEnabled } from '../../core/remind';
 import { readTheme, setThemeMode, THEME_MODES, type ThemeMode } from '../../core/theme';
 import { anniInfo } from './anni';
@@ -41,13 +44,14 @@ const thisMonth = (): string => {
   return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}`;
 };
 
-/** 本页五张卡，页顶给一条跳到各卡的目录。 */
+/** 本页六张卡，页顶给一条跳到各卡的目录。 */
 const SECTIONS = [
   { id: 'sec-anni', label: '纪念日' },
   { id: 'sec-habit', label: '戒习惯' },
   { id: 'sec-remind', label: '到点提醒' },
   { id: 'sec-theme', label: '外观' },
   { id: 'sec-data', label: '数据' },
+  { id: 'sec-feedback', label: '意见' },
 ];
 
 export default function MorePage({ store }: { store: LifeStore }) {
@@ -61,6 +65,8 @@ export default function MorePage({ store }: { store: LifeStore }) {
   const [remember, setRemember] = useState(reminderEnabled);
   const [themeMode, setThemeModeState] = useState<ThemeMode>(readTheme);
   const [checking, setChecking] = useState(false);
+  const [idea, setIdea] = useState('');
+  const [sending, setSending] = useState(false);
   const { items: notices, say } = useFlash(5000);
   const fileRef = useRef<HTMLInputElement>(null);
   /** 导入前的数据快照：万一选错文件，还能一键退回去。 */
@@ -176,6 +182,33 @@ export default function MorePage({ store }: { store: LifeStore }) {
   };
 
   const checkUpdate = async (): Promise<void> => {
+    // App 里没有「刷新页面」这回事，只能是下载整包再装一次。
+    if (IS_NATIVE) {
+      setChecking(true);
+      const info = await checkAppUpdate();
+      setChecking(false);
+      if (!info) {
+        say('已经是最新的了');
+        return;
+      }
+      const go = window.confirm(
+        `发现新版本 ${info.version}（当前 ${APP_VERSION}）\n\n${
+          info.notes ? `${info.notes}\n\n` : ''
+        }现在更新？只会替换程序，你的记录一条都不会动。`,
+      );
+      if (!go) return;
+      say('正在下载新版本，大约 4 MB…');
+      const result = await downloadAndInstall(info);
+      say(
+        result === 'installed'
+          ? '已打开安装界面，点「安装」就完成了'
+          : result === 'blocked'
+            ? '系统还没允许安装，去设置里打开「允许安装未知应用」再回来'
+            : '下载没成功，旧版本照常能用，晚点再试',
+      );
+      return;
+    }
+
     setChecking(true);
     const result = await checkForUpdate();
     setChecking(false);
@@ -186,6 +219,33 @@ export default function MorePage({ store }: { store: LifeStore }) {
           ? '已经是最新的了'
           : '没连上网，更新没查成，晚点再试',
     );
+  };
+
+  const sendIdea = async (): Promise<void> => {
+    const text = idea.trim();
+    if (!text) {
+      say('先写两句想改的地方');
+      return;
+    }
+    setSending(true);
+    const result = await submitFeedback(text);
+    setSending(false);
+    if (result === 'sent') {
+      setIdea('');
+      say('想法已经发出去了，谢谢');
+      return;
+    }
+    // 发不出去也不能让写好的内容丢了，退回复制。
+    try {
+      await navigator.clipboard.writeText(buildFeedbackText(text));
+      say(
+        result === 'offline'
+          ? '这次没发出去，内容已复制，粘给作者就行'
+          : '作者还没配接收地址，内容已复制，粘给作者就行',
+      );
+    } catch {
+      say('没发出去，内容还留在输入框里，可以手动复制');
+    }
   };
 
   const toggleRemind = async (on: boolean): Promise<void> => {
@@ -494,6 +554,39 @@ export default function MorePage({ store }: { store: LifeStore }) {
           )
         )}
         <p className="hint">CSV 可以直接用 Excel、WPS 打开。</p>
+      </section>
+
+      <section className="card" id="sec-feedback">
+        <div className="section-head">
+          <h3>提个意见</h3>
+          <p className="hint">
+            哪里不顺手、想加什么功能，写在这里。作者看到并改好后，下次打开 App 会问你要不要更新。
+          </p>
+        </div>
+        <textarea
+          className="idea-box"
+          rows={4}
+          maxLength={800}
+          placeholder="比如：想把三餐提醒做得更轻一点；或者某个按钮总是点不到…"
+          aria-label="想改进的地方"
+          value={idea}
+          onChange={(e) => setIdea(e.target.value)}
+        />
+        <div className="form-row">
+          <button
+            type="button"
+            className="btn btn-primary"
+            disabled={sending}
+            onClick={() => void sendIdea()}
+          >
+            {sending ? '发送中…' : '提交想法'}
+          </button>
+          <span className="hint">
+            {feedbackReady()
+              ? `还能写 ${800 - idea.length} 字，提交后作者会收到`
+              : '作者还没配接收地址，提交后会自动复制，粘给他就行'}
+          </span>
+        </div>
       </section>
 
       <footer className="foot">
