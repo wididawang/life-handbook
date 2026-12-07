@@ -208,8 +208,10 @@ export default function MorePage({ store }: { store: LifeStore }) {
       say(
         result.status === 'installed'
           ? '已打开安装界面，点「安装」就完成了'
-          : result.status === 'blocked'
-            ? '系统还没允许安装，去设置里打开「允许安装未知应用」再回来'
+          : result.status === 'pending'
+            ? '后台下完了，回到页面会自动打开安装界面'
+            : result.status === 'blocked'
+              ? '系统还没允许安装，去设置里打开「允许安装未知应用」再回来'
             : `下载没成功（${result.message ?? '未知原因'}），旧版本照常能用`,
       );
       return;

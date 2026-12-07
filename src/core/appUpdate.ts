@@ -23,7 +23,18 @@ interface ApkInstallerPlugin {
   openSettings(): Promise<void>;
 }
 
+interface FastDownloadPlugin {
+  download(options: { urls: string[]; fileName: string }): Promise<{ path: string; size: number }>;
+  peek(): Promise<{ path?: string; size?: number }>;
+  consume(): Promise<{ path?: string }>;
+  addListener(
+    event: 'progress',
+    listener: (data: { bytes: number; contentLength: number; percent: number; speed: number }) => void,
+  ): Promise<{ remove: () => Promise<void> }>;
+}
+
 const ApkInstaller = registerPlugin<ApkInstallerPlugin>('ApkInstaller');
+const FastDownload = registerPlugin<FastDownloadPlugin>('FastDownload');
 
 export interface ReleaseInfo {
   version: string;
@@ -157,9 +168,11 @@ async function pickFastest(urls: string[]): Promise<{ order: string[]; probe: st
 }
 
 export type DownloadStage = 'downloading' | 'verifying';
+export type ProgressFn = (percent: number, stage: DownloadStage, speed?: number) => void;
 
 export interface InstallResult {
-  status: 'installed' | 'blocked' | 'failed';
+  /** `pending`：后台下完了，等回到前台再拉起安装界面（系统不许后台启动 Activity）。 */
+  status: 'installed' | 'blocked' | 'pending' | 'failed';
   /** 失败时给用户看的短原因，能截图就能定位问题。 */
   message?: string;
 }
@@ -168,11 +181,12 @@ export interface InstallResult {
  * 下载并交给系统安装器：
  * - `installed` 已经拉起安装界面，接下来是用户点「安装」
  * - `blocked`   没有「安装未知应用」权限，已跳到那个设置页
+ * - `pending`   在后台下完，回前台会自动接上
  * - `failed`    所有地址都没下成功，旧版本继续用
  */
 export async function downloadAndInstall(
   info: ReleaseInfo,
-  onProgress?: (percent: number, stage: DownloadStage) => void,
+  onProgress?: ProgressFn,
 ): Promise<InstallResult> {
   if (!IS_NATIVE) return { status: 'failed', message: '网页版不支持应用内更新' };
 
@@ -183,73 +197,123 @@ export async function downloadAndInstall(
   onProgress?.(0, 'downloading');
   const { order, probe } = await pickFastest(info.urls);
 
-  for (const url of order) {
-    let path: string | undefined;
-    let handle: { remove: () => Promise<void> } | undefined;
-
-    try {
-      if (onProgress) {
-        onProgress(0, 'downloading');
-        // 监听器加不上也不能中断下载，那只是个进度显示
-        try {
-          handle = await Filesystem.addListener('progress', (event) => {
-            const total = event.contentLength || info.size || 0;
-            if (total <= 0) return;
-            onProgress((event.bytes / total) * 100, 'downloading');
-          });
-        } catch {
-          handle = undefined;
-        }
+  // 优先走原生多线程下载：4 段并发更快，而且跑在原生线程里，切到别的应用也不会断
+  let path: string | null = null;
+  let nativeMissing = false;
+  try {
+    let listener: { remove: () => Promise<void> } | null = null;
+    if (onProgress) {
+      try {
+        listener = await FastDownload.addListener('progress', (event) => {
+          onProgress(event.percent >= 0 ? event.percent : 0, 'downloading', event.speed);
+        });
+      } catch {
+        listener = null;
       }
-      const result = await Filesystem.downloadFile({
-        url,
-        path: fileName,
-        directory: Directory.Cache,
-        progress: Boolean(onProgress),
-      });
-      path = result.path;
-    } catch (error) {
-      lastError = describe(error);
-      path = undefined;
+    }
+    try {
+      const result = await FastDownload.download({ urls: order, fileName });
+      if (info.size > 0 && result.size > 0 && result.size !== info.size) {
+        lastError = `下载不完整（${result.size}/${info.size} 字节）`;
+      } else {
+        path = result.path;
+      }
     } finally {
-      if (handle) {
+      if (listener) {
         try {
-          await handle.remove();
+          await listener.remove();
         } catch {
           // 监听器已经回收
         }
       }
     }
+  } catch (error) {
+    lastError = describe(error);
+    nativeMissing = /not implemented|does not have|is not available|not supported/i.test(lastError);
+  }
 
-    if (!path) continue;
-
-    onProgress?.(100, 'verifying');
-
-    // 大小对不上多半是下载断了，别把一个坏包交给安装器
-    try {
-      const stat = await Filesystem.stat({ path: fileName, directory: Directory.Cache });
-      if (info.size > 0 && stat.size !== info.size) {
-        lastError = `下载不完整（${stat.size}/${info.size} 字节）`;
-        continue;
+  // 原生插件没注册上（老包或调试环境）才退回单连接下载，其余情况别重下第二遍
+  if (!path && nativeMissing) {
+    for (const url of order) {
+      let handle: { remove: () => Promise<void> } | undefined;
+      let saved: string | undefined;
+      try {
+        if (onProgress) {
+          handle = await Filesystem.addListener('progress', (event) => {
+            const total = event.contentLength || info.size || 0;
+            if (total <= 0) return;
+            onProgress((event.bytes / total) * 100, 'downloading');
+          });
+        }
+        const result = await Filesystem.downloadFile({
+          url,
+          path: fileName,
+          directory: Directory.Cache,
+          progress: Boolean(onProgress),
+        });
+        saved = result.path;
+      } catch (error) {
+        lastError = describe(error);
+      } finally {
+        if (handle) {
+          try {
+            await handle.remove();
+          } catch {
+            // 监听器已经回收
+          }
+        }
       }
-    } catch {
-      // 读不到大小就按路径继续，安装器自己也会校验
-    }
+      if (!saved) continue;
 
-    try {
-      const { allowed } = await ApkInstaller.canInstall();
-      if (!allowed) {
-        await ApkInstaller.openSettings();
-        return { status: 'blocked' };
+      try {
+        const stat = await Filesystem.stat({ path: fileName, directory: Directory.Cache });
+        if (info.size > 0 && stat.size !== info.size) {
+          lastError = `下载不完整（${stat.size}/${info.size} 字节）`;
+          continue;
+        }
+      } catch {
+        // 读不到大小就按路径继续，安装器自己也会校验
       }
-      await ApkInstaller.install({ path });
-      return { status: 'installed' };
-    } catch (error) {
-      return { status: 'failed', message: describe(error) };
+      path = saved;
+      break;
     }
   }
 
-  return { status: 'failed', message: `${lastError}（${probe}）` };
+  if (!path) return { status: 'failed', message: `${lastError}（${probe}）` };
+
+  onProgress?.(100, 'verifying');
+
+  // 人不在 App 里时不硬拉安装界面，否则会被系统拦下来还莫名其妙；等回前台补上
+  if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+    return { status: 'pending' };
+  }
+  return installFrom(path);
+}
+
+/** 后台下完、回到前台时接着装，不用用户再点一次。 */
+export async function resumePendingInstall(): Promise<InstallResult | null> {
+  if (!IS_NATIVE) return null;
+  try {
+    const { path } = await FastDownload.consume();
+    if (!path) return null;
+    return installFrom(path);
+  } catch {
+    return null;
+  }
+}
+
+async function installFrom(path: string): Promise<InstallResult> {
+  try {
+    const { allowed } = await ApkInstaller.canInstall();
+    if (!allowed) {
+      await ApkInstaller.openSettings();
+      return { status: 'blocked' };
+    }
+    await ApkInstaller.install({ path });
+    return { status: 'installed' };
+  } catch (error) {
+    return { status: 'failed', message: describe(error) };
+  }
 }
 
 /** 把各种异常压成一句人能看懂的话。 */

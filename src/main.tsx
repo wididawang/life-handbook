@@ -1,7 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './app/App';
-import { checkAppUpdate, downloadAndInstall } from './core/appUpdate';
+import { checkAppUpdate, downloadAndInstall, resumePendingInstall } from './core/appUpdate';
 import {
   failUpdate,
   hideUpdateProgress,
@@ -68,14 +68,17 @@ async function promptUpdate(): Promise<void> {
   flushMirror();
 
   showUpdateProgress(info.version);
-  const result = await downloadAndInstall(info, (percent, stage) => {
-    setUpdateProgress(percent);
+  const result = await downloadAndInstall(info, (percent, stage, speed) => {
+    setUpdateProgress(percent, speed, info.size);
     if (stage === 'verifying') setUpdateStage('下载完成，正在打开安装界面…');
   });
 
   if (result.status === 'installed') {
     // 安装界面已经把 App 挡住，浮层留着没意义，等用户装完重开就是新版。
     hideUpdateProgress();
+  } else if (result.status === 'pending') {
+    // 后台下完了，这会儿人不在 App 里，回前台再拉起安装器
+    setUpdateStage('下载完成，回到页面后自动打开安装界面');
   } else if (result.status === 'blocked') {
     hideUpdateProgress();
     window.alert('系统还没允许安装。去设置里打开「允许安装未知应用」，再回「更多」页点一次检查更新。');
@@ -84,6 +87,16 @@ async function promptUpdate(): Promise<void> {
   }
 }
 
+// 切回前台时看看有没有在后台下完的包，有就直接接着装，不用用户再点一次。
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible') return;
+  void (async () => {
+    const resumed = await resumePendingInstall();
+    if (resumed && (resumed.status === 'installed' || resumed.status === 'blocked')) {
+      hideUpdateProgress();
+    }
+  })();
+});
 void boot();
 
 // 分包加载失败、离线缓存缺文件、旧缓存版本对不上时，JS 不会走到这里，

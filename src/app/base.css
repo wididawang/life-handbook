@@ -1399,38 +1399,84 @@ html[data-theme="dark"] ::-webkit-scrollbar-thumb:hover {
 /* 下载新版本时的进度浮层（原生自更新用，网页版不会出现） */
 .upd-overlay {
   position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
+  inset: 0;
   z-index: 900;
   display: flex;
+  align-items: flex-end;
   justify-content: center;
-  padding: 0 14px calc(14px + env(safe-area-inset-bottom, 0px));
+  padding: 0 14px calc(16px + env(safe-area-inset-bottom, 0px));
+  background: radial-gradient(120% 80% at 50% 100%, rgba(20, 26, 21, 0.42), rgba(20, 26, 21, 0.16) 58%, transparent);
   pointer-events: none;
+  animation: upd-fade 0.2s ease both;
 }
 
 .upd-card {
   pointer-events: auto;
   width: 100%;
   max-width: 420px;
-  background: var(--paper-soft);
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  padding: 14px 16px;
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.18);
+  padding: 16px 18px 14px;
+  border-radius: 22px;
+  background: linear-gradient(180deg, #fdfaf3, #f7f0e2);
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  box-shadow: 0 18px 40px rgba(26, 38, 30, 0.26), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+  animation: upd-rise 0.26s cubic-bezier(0.2, 0.9, 0.3, 1.05) both;
 }
 
+@keyframes upd-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes upd-rise {
+  from { transform: translateY(14px) scale(0.985); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+
+.upd-head {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+
+.upd-badge {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  font-size: 17px;
+  font-weight: 700;
+  color: #f2f7f3;
+  background: linear-gradient(160deg, #5b8a6c, #3a6046);
+  box-shadow: 0 6px 14px rgba(58, 96, 70, 0.32);
+}
+
+.upd-text { min-width: 0; }
+
 .upd-title {
-  font-size: 14px;
-  line-height: 1.4;
+  font-size: 14.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
   color: var(--ink);
-  margin-bottom: 10px;
+}
+
+.upd-sub {
+  margin-top: 2px;
+  font-size: 11.5px;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .upd-bar {
-  height: 6px;
+  margin-top: 14px;
+  height: 9px;
   border-radius: 999px;
-  background: rgba(0, 0, 0, 0.09);
+  background: linear-gradient(180deg, #ece2cd, #f2e9d7);
+  box-shadow: inset 0 1px 2px rgba(90, 70, 40, 0.12);
   overflow: hidden;
 }
 
@@ -1439,36 +1485,68 @@ html[data-theme="dark"] ::-webkit-scrollbar-thumb:hover {
   height: 100%;
   width: 0;
   border-radius: inherit;
-  background: linear-gradient(180deg, #3a5e49, #294536);
-  transition: width 0.25s ease;
+  background: linear-gradient(90deg, #3a6046, #6ba081);
+  box-shadow: 0 0 10px rgba(76, 122, 96, 0.5);
+  transition: width 0.3s ease;
 }
 
 .upd-bar.is-error span {
-  background: #b4544a;
+  background: linear-gradient(90deg, #a8503f, #c9745f);
+  box-shadow: 0 0 10px rgba(168, 80, 63, 0.4);
+}
+
+.upd-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 9px;
 }
 
 .upd-num {
-  margin-top: 8px;
-  font-size: 13px;
-  color: var(--ink-soft);
-  text-align: right;
-  min-height: 18px;
+  font-size: 21px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
 }
 
 .upd-close {
   border: 1px solid var(--line);
-  background: transparent;
-  color: var(--ink);
-  font-size: 13px;
-  padding: 5px 12px;
+  background: #fffdf8;
+  color: var(--ink-soft);
+  font-size: 12px;
+  padding: 6px 14px;
   border-radius: 999px;
   cursor: pointer;
 }
 
-html[data-theme='dark'] .upd-bar {
-  background: rgba(255, 255, 255, 0.12);
+.upd-close:active { transform: scale(0.97); }
+
+.upd-tip {
+  margin: 9px 0 0;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--ink-soft);
 }
 
+html[data-theme='dark'] .upd-overlay {
+  background: radial-gradient(120% 80% at 50% 100%, rgba(0, 0, 0, 0.6), rgba(0, 0, 0, 0.22) 58%, transparent);
+}
+
+html[data-theme='dark'] .upd-card {
+  background: linear-gradient(180deg, #262019, #1e1914);
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+html[data-theme='dark'] .upd-bar {
+  background: rgba(255, 255, 255, 0.1);
+  box-shadow: none;
+}
+
+html[data-theme='dark'] .upd-close {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.14);
+}
 /* 折叠卡：收起时只露标题行，剩下的压到 96px 以内，底部一道淡出提示「还有内容」。
    手机上卡片一多整页就老长，这样一屏能看到更多张卡。 */
 .card.is-folded {
