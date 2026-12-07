@@ -21,6 +21,26 @@ export function AiPlanner({ store, onNotice }: Props) {
   const [kb, setKb] = useState<KnowledgeState>(loadKnowledge);
   const [syncing, setSyncing] = useState(false);
   const [applied, setApplied] = useState<string[]>([]);
+  // 折叠状态记在本地，下次打开保持上次的样子
+  const [open, setOpen] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem('lh-ai-open') !== '0';
+    } catch {
+      return true;
+    }
+  });
+
+  const toggleOpen = (): void => {
+    setOpen((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem('lh-ai-open', next ? '1' : '0');
+      } catch {
+        /* 存不进去就只在这一次生效 */
+      }
+      return next;
+    });
+  };
 
   const endKey = useTodayKey();
   const stats = useMemo(() => analyzeWeek(state, endKey), [state, endKey]);
@@ -91,12 +111,26 @@ export function AiPlanner({ store, onNotice }: Props) {
           <span className="ai-badge">AI 生活规划师</span>
           <h2>这周该怎么排</h2>
         </div>
-        <button type="button" className="btn btn-sm" onClick={() => void sync()} disabled={syncing}>
-          {syncing ? '同步中…' : '更新知识包'}
-        </button>
+        <div className="ai-tools">
+          <button type="button" className="btn btn-sm" onClick={() => void sync()} disabled={syncing}>
+            {syncing ? '同步中…' : '更新知识包'}
+          </button>
+          <button
+            type="button"
+            className="ai-fold"
+            aria-expanded={open}
+            aria-controls="ai-body"
+            onClick={toggleOpen}
+          >
+            {open ? '收起' : '展开'}
+          </button>
+        </div>
       </div>
 
-      <p className="ai-summary">{summaryOf(stats)}</p>
+      {!open && <p className="ai-peek">{summaryOf(stats)}</p>}
+
+      <div className="ai-body" id="ai-body" hidden={!open}>
+        <p className="ai-summary">{summaryOf(stats)}</p>
 
       <div className="ai-kpis">
         <span>必做 {stats.mustPct}%</span>
@@ -144,6 +178,7 @@ export function AiPlanner({ store, onNotice }: Props) {
         <br />
         建议由本地规则引擎根据你的真实打卡算出，断网也能用。
       </p>
+      </div>
     </section>
   );
 }

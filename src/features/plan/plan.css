@@ -250,3 +250,42 @@ html[data-theme="dark"] .ai-foot {
     display: none;
   }
 }
+
+/* AI 卡片右上角的两个按钮 + 折叠后的一行摘要 */
+.ai-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+}
+
+.ai-fold {
+  border: 1px solid rgba(47, 81, 61, 0.28);
+  background: transparent;
+  color: #2f513d;
+  font-size: 12.5px;
+  line-height: 1;
+  padding: 7px 11px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.ai-fold:active {
+  background: rgba(47, 81, 61, 0.08);
+}
+
+.ai-peek {
+  margin: 12px 0 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--ink-soft);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+html[data-theme='dark'] .ai-fold {
+  border-color: rgba(255, 255, 255, 0.22);
+  color: #cfe3d6;
+}
