@@ -150,6 +150,29 @@ async function main() {
     await page.waitForTimeout(300);
     check('点确定后滚轮关掉', (await page.locator('.tw-mask').count()) === 0);
 
+    // 建表向导里点时间也要弹出来：滚轮当初被弹层盖住，点了没反应
+    const wizard = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'zh-CN' });
+    const wp = await wizard.newPage();
+    await wp.route('**/sw.js', (route) => route.abort());
+    await wp.addInitScript(() => {
+      localStorage.setItem('lc_intro_seen_v1', 'v1');
+      localStorage.removeItem('lc_build_v1');
+    });
+    await openTab(wp, `${base}/`);
+    await wp.getByRole('button', { name: '下一步' }).click();
+    await wp.waitForTimeout(200);
+    await wp.getByRole('button', { name: '下一步' }).click();
+    await wp.waitForTimeout(200);
+    await wp.getByRole('button', { name: '生成我的表' }).click();
+    await wp.waitForTimeout(300);
+    await wp.getByRole('button', { name: '改', exact: true }).first().click();
+    await wp.waitForTimeout(200);
+    await wp.locator('.tf-btn').first().click();
+    await wp.waitForTimeout(300);
+    const wz = await wp.locator('.tw-mask').evaluate((el) => Number(getComputedStyle(el).zIndex)).catch(() => 0);
+    check('向导里点时间弹得出来', (await wp.locator('.tw-mask').count()) === 1 && wz >= 60, `层级 ${wz}`);
+    await wizard.close();
+
     await context.close();
 
     // 4. 安卓 WebView 里没有 Notification 这个对象，到这里必须照样能打开

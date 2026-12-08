@@ -1,7 +1,7 @@
 /* 时间滚轮：双列 + 还原 + 圆勾。 */
 
 /* 时间按钮长得像输入框。 */
-.field .tf-btn {
+.tf-btn {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -18,13 +18,13 @@
   text-align: left;
 }
 
-.field .tf-btn::after {
+.tf-btn::after {
   content: '▾';
   font-size: 11px;
   color: var(--ink-faint);
 }
 
-html[data-theme="dark"] .field .tf-btn {
+html[data-theme="dark"] .tf-btn {
   background: #191510;
   border-color: #3a3326;
 }
@@ -32,7 +32,7 @@ html[data-theme="dark"] .field .tf-btn {
 .tw-mask {
   position: fixed;
   inset: 0;
-  z-index: 40;
+  z-index: 80;
   display: flex;
   align-items: flex-end;
   justify-content: center;
