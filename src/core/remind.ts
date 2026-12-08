@@ -327,12 +327,18 @@ export function startReminderLoop(getState: () => LifeState): () => void {
   const tick = (): void => {
     const state = getState();
 
-    // App 版：不管前台后台，只要有变化就把系统闹钟对齐
-    if (IS_NATIVE) void refreshNativeReminders(state);
+    // App 版：不管前台后台，只要有变化就把系统闹钟对齐。
+    // WebView 里没有 Notification 这个对象，页内提醒这条路在 App 里必须直接跳过，
+    // 否则一读 Notification.permission 就抛错，整个应用会卡在开机封面上。
+    if (IS_NATIVE) {
+      void refreshNativeReminders(state);
+      return;
+    }
 
     if (!reminderEnabled()) return;
     if (document.visibilityState !== 'visible') return;
-    if (!reminderSupported() || Notification.permission !== 'granted') return;
+    if (!reminderSupported()) return;
+    if (Notification.permission !== 'granted') return;
 
     const now = new Date();
     const dayKey = keyOf(now);

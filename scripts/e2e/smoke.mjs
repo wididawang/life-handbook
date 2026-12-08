@@ -132,6 +132,32 @@ async function main() {
     check('刷新后折叠状态保持', reloaded === after, `${after} → ${reloaded}`);
 
     await context.close();
+
+    // 3. 安卓 WebView 里没有 Notification 这个对象，到这里必须照样能打开
+    const bare = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'zh-CN' });
+    const barePage = await bare.newPage();
+    await barePage.route('**/sw.js', (route) => route.abort());
+    await barePage.addInitScript(() => {
+      try {
+        // 安卓 WebView 的现状：window.Notification 不存在
+        delete window.Notification;
+        localStorage.setItem('lc_intro_seen_v1', 'v1');
+        localStorage.setItem('lc_build_v1', '1');
+        localStorage.setItem('lc_remind_v1', '1');
+      } catch {
+        // 存不下就按空状态跑，这条断言仍然有效
+      }
+    });
+    await openTab(barePage, `${base}/`);
+    check('WebView 没有 Notification 也能打开', (await barePage.locator('.tab').count()) === 6);
+    await barePage.locator('.tab').nth(1).click();
+    await barePage.waitForTimeout(300);
+    check(
+      '打开后标签还能点',
+      (await barePage.locator('.tab.on').innerText()) === '计划',
+      await barePage.locator('.tab.on').innerText(),
+    );
+    await bare.close();
   } finally {
     await browser.close();
     await new Promise((resolve) => server.close(resolve));

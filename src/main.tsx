@@ -57,6 +57,12 @@ async function boot(): Promise<void> {
     setBootLine(`打开失败：${error instanceof Error ? error.message : String(error)}`);
   }
 
+  // 界面已经画出来了就撤掉开机封面；不靠 App 里的 effect 兜底去撤，
+  // 免得某段 effect 抛错时用户一直停在这张封面上，看着像打不开。
+  window.requestAnimationFrame(() => {
+    if (root && root.innerHTML.length > 0) document.getElementById('boot')?.remove();
+  });
+
   initNativeShell();
 
   // 打开 App 就顺手查一次知识包：首屏先给内置版，等一两秒再把新版换上去。
