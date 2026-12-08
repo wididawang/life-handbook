@@ -20,10 +20,28 @@ import './app/base.css';
 const root = document.getElementById('root');
 if (!root) throw new Error('Missing #root element');
 
+/** 开机封面那行小字，兼作启动阶段提示：卡在哪一步，截图就能看出来。 */
+function setBootLine(text: string): void {
+  const line = document.querySelector('#boot .boot-line');
+  if (line) line.textContent = text;
+}
+
 async function boot(): Promise<void> {
   // 装成 App 之后，数据可能只在私有目录里（localStorage 被系统回收过），
   // 先把它补回本地再挂载，界面侧读到的就是完整数据。
-  if (IS_NATIVE) await restoreFromDisk();
+  // 读盘只是补数据，不该挡住开机：超过 2 秒就不再等它。
+  if (IS_NATIVE) {
+    setBootLine('正在读本机记录…');
+    try {
+      await Promise.race([
+        restoreFromDisk(),
+        new Promise<void>((done) => window.setTimeout(done, 2000)),
+      ]);
+    } catch (error) {
+      console.error('restoreFromDisk failed', error);
+    }
+  }
+  setBootLine('正在准备界面…');
 
   initTheme();
 
@@ -36,6 +54,7 @@ async function boot(): Promise<void> {
   } catch (error) {
     // 渲染直接抛错时至少别让页面停在开机画面上什么都不说。
     console.error(error);
+    setBootLine(`打开失败：${error instanceof Error ? error.message : String(error)}`);
   }
 
   initNativeShell();
@@ -100,7 +119,11 @@ document.addEventListener('visibilitychange', () => {
     }
   })();
 });
-void boot();
+// 启动链任何一环抛错，都把原因留在封面上，别停在一句「打开得有点慢」。
+void boot().catch((error: unknown) => {
+  console.error('boot failed', error);
+  setBootLine(`打开失败：${error instanceof Error ? error.message : String(error)}`);
+});
 
 // 分包加载失败、离线缓存缺文件、旧缓存版本对不上时，JS 不会走到这里，
 // #boot 就会一直停在「正在打开今天…」。给它一个能点的退路。

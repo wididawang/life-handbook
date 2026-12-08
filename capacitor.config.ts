@@ -6,6 +6,9 @@ const config: CapacitorConfig = {
   webDir: 'dist',
   android: {
     allowMixedContent: false,
+    // 排查启动卡住：先开日志与 WebView 调试，定位完再关。
+    loggingEnabled: true,
+    webContentsDebuggingEnabled: true,
   },
   plugins: {
     // 输入框被键盘顶起来时用系统原生压缩，比 JS 自己算高度稳。
