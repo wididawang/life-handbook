@@ -5,7 +5,9 @@ import InstallPrompt from './InstallPrompt';
 import IntroScreen from './IntroScreen';
 import { markIntroSeen, readIntroSeen, shouldShowIntro } from './intro';
 import BuildPlan from '../features/onboard/BuildPlan';
+import YesterdaySheet from '../features/plan/YesterdaySheet';
 import { markBuilt, shouldBuild } from '../features/onboard/flag';
+import { yesterdayMade } from '../core/yesterday';
 import { useLifeState } from '../core/store';
 import { downloadText } from '../core/download';
 import { exportBackup, markBackupDone } from '../core/storage';
@@ -53,6 +55,9 @@ export default function App() {
   const [tab, setTab] = useState<Tab>(initialTab);
   const [introOpen, setIntroOpen] = useState(() => shouldShowIntro(readIntroSeen()));
   const [buildOpen, setBuildOpen] = useState(() => !shouldShowIntro(readIntroSeen()) && shouldBuild());
+  /** 昨天确认过表的话，今天头一次打开问一句要不要接着用。 */
+  const [yday, setYday] = useState<{ blocks: number } | null>(null);
+  const askedYday = useRef(false);
   const [updateReady, setUpdateReady] = useState(false);
   const [online, setOnline] = useState(() => navigator.onLine);
   const { warnings, saveFailed, loaded, state, retrySave } = store;
@@ -94,6 +99,15 @@ export default function App() {
   }, []);
 
   useEffect(() => startReminderLoop(() => stateRef.current), []);
+
+  // 开场和建表都过去了，才轮到「昨天的表」；一天只问一次。
+  useEffect(() => {
+    if (askedYday.current || introOpen || buildOpen) return;
+    const made = yesterdayMade();
+    if (!made) return;
+    askedYday.current = true;
+    setYday({ blocks: made.blocks });
+  }, [introOpen, buildOpen]);
 
   useEffect(() => {
     // 静态开机封面只负责撑住第一帧，React 一挂载就撤，和开场弹层无关。
@@ -167,6 +181,20 @@ export default function App() {
           onDone={() => {
             markBuilt();
             setBuildOpen(false);
+          }}
+        />
+      )}
+      {yday && !introOpen && !buildOpen && (
+        <YesterdaySheet
+          blocks={yday.blocks}
+          onKeep={() => setYday(null)}
+          onTweak={() => {
+            setYday(null);
+            goTab('plan');
+          }}
+          onRebuild={() => {
+            setYday(null);
+            setBuildOpen(true);
           }}
         />
       )}

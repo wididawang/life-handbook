@@ -2,11 +2,17 @@ package com.wididawang.lifehandbook;
 
 import android.Manifest;
 import android.app.AlarmManager;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.media.AudioAttributes;
+import android.media.RingtoneManager;
+import android.net.Uri;
 import android.os.Build;
+import android.provider.Settings;
 
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
@@ -21,6 +27,10 @@ import com.getcapacitor.annotation.PermissionCallback;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 /**
  * 到点提醒的原生一半。
  *
@@ -42,6 +52,39 @@ public class ReminderPlugin extends Plugin {
     static final String KEY_ITEMS = "items";
     static final String CHANNEL_ID = "lh-remind";
     private static final int MAX_ITEMS = 60;
+
+    /**
+     * 闹钟类通道：重要性拉到 HIGH，声音用系统闹钟铃声、走闹钟音轨。
+     * 用 DEFAULT 的话，免打扰一开就静音，用户以为「开了却没响」。
+     */
+    static void ensureChannel(Context context) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
+        NotificationManager manager =
+                (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (manager == null) return;
+        NotificationChannel channel = new NotificationChannel(
+                CHANNEL_ID, "到点提醒", NotificationManager.IMPORTANCE_HIGH);
+        channel.setDescription("时间块开始时提醒；免打扰下也能响");
+        channel.enableVibration(true);
+        channel.setVibrationPattern(new long[]{0, 800, 400, 800});
+        try {
+            channel.setBypassDnd(true);
+        } catch (Exception ignored) {
+            // 没拿到免打扰访问权限时忽略；通道本身仍是 HIGH，前台照样弹
+        }
+        AudioAttributes attrs = new AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_ALARM)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build();
+        Uri sound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM);
+        if (sound == null) sound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION);
+        try {
+            channel.setSound(sound, attrs);
+        } catch (Exception ignored) {
+            // 取不到铃声就留给系统默认
+        }
+        manager.createNotificationChannel(channel);
+    }
 
     /** 请求通知权限：Android 13 起不主动要就是静默丢弃。 */
     @PluginMethod
@@ -68,10 +111,10 @@ public class ReminderPlugin extends Plugin {
     }
 
     /**
-     * 把未来的提醒整批换成新的。
+     * 把未来的提醒对齐成新的清单。
      *
-     * 每次都全量替换而不是增量：计划一改，旧的那些时间点就都不作数了，
-     * 留着反而会在错的时间响。
+     * 只取消真正被删掉的那几条：以前每次全量 cancelAll 再重排，
+     * 赶上正好要到点的闹钟，会把它撤掉重设，那一响就丢了。
      */
     @PluginMethod
     public void sync(PluginCall call) {
@@ -81,30 +124,112 @@ public class ReminderPlugin extends Plugin {
             return;
         }
 
-        cancelAll(getContext());
-        JSONArray saved = new JSONArray();
-        AlarmManager manager = (AlarmManager) getContext().getSystemService(Context.ALARM_SERVICE);
-        boolean exact = true;
-        long now = System.currentTimeMillis();
+        Context context = getContext();
+        ensureChannel(context);
+        AlarmManager manager = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
 
+        // 新清单里的 id
+        Set<String> keep = new HashSet<>();
+        JSONArray saved = new JSONArray();
+        List<JSONObject> incoming = new ArrayList<>();
         for (int i = 0; i < items.length() && saved.length() < MAX_ITEMS; i += 1) {
             try {
                 JSONObject item = items.getJSONObject(i);
                 String id = item.optString("id", "");
+                if (id.isEmpty()) continue;
+                keep.add(id);
+                incoming.add(item);
+            } catch (Exception ignored) {
+                // 坏一条不影响其余
+            }
+        }
+
+        JSONArray old = readItems(context);
+        for (int i = 0; i < old.length(); i += 1) {
+            JSONObject item = old.optJSONObject(i);
+            if (item == null) continue;
+            String id = item.optString("id", "");
+            if (id.isEmpty() || keep.contains(id)) continue;
+            cancelOne(context, manager, id);
+        }
+
+        boolean exact = true;
+        for (JSONObject item : incoming) {
+            try {
                 long at = item.optLong("at", 0);
-                if (id.isEmpty() || at <= now + 30_000) continue;
+                if (at <= System.currentTimeMillis() + 30_000) continue;
                 saved.put(item);
-                exact = scheduleOne(getContext(), manager, item) && exact;
+                exact = scheduleOne(context, manager, item) && exact;
             } catch (Exception ignored) {
                 // 一条排不进去不影响其余的
             }
         }
 
-        writeItems(getContext(), saved);
+        writeItems(context, saved);
         JSObject ret = new JSObject();
         ret.put("count", saved.length());
         ret.put("exact", exact);
         call.resolve(ret);
+    }
+
+    /** 当前的真实状态，给界面上「能不能真响」那几行用。 */
+    @PluginMethod
+    public void status(PluginCall call) {
+        Context context = getContext();
+        AlarmManager manager = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
+        NotificationManager notifier =
+                (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+
+        JSObject ret = new JSObject();
+        ret.put("granted", getPermissionState("notifications") == PermissionState.GRANTED);
+        ret.put("exact", canExact(manager));
+        JSONArray saved = readItems(context);
+        ret.put("count", saved.length());
+
+        int importance = 0;
+        boolean sound = false;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && notifier != null) {
+            NotificationChannel channel = notifier.getNotificationChannel(CHANNEL_ID);
+            if (channel != null) {
+                importance = channel.getImportance();
+                sound = channel.getSound() != null;
+            }
+        }
+        ret.put("channel", importance);
+        ret.put("sound", sound);
+
+        long next = 0;
+        for (int i = 0; i < saved.length(); i += 1) {
+            JSONObject item = saved.optJSONObject(i);
+            if (item == null) continue;
+            long at = item.optLong("at", 0);
+            if (next == 0 || (at > 0 && at < next)) next = at;
+        }
+        ret.put("nextAt", next);
+        call.resolve(ret);
+    }
+
+    /** 去系统设置：通知开关 / 精确闹钟。 */
+    @PluginMethod
+    public void openSettings(PluginCall call) {
+        String target = call.getString("target", "notifications");
+        Context context = getContext();
+        try {
+            Intent open = new Intent();
+            if ("exact".equals(target) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                open.setAction(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM);
+                open.setData(Uri.parse("package:" + context.getPackageName()));
+            } else {
+                open.setAction("android.settings.APP_NOTIFICATION_SETTINGS");
+                open.putExtra("android.provider.extra.APP_PACKAGE", context.getPackageName());
+            }
+            open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            context.startActivity(open);
+        } catch (Exception error) {
+            call.reject("打不开设置页", error);
+            return;
+        }
+        call.resolve();
     }
 
     @PluginMethod
@@ -112,6 +237,44 @@ public class ReminderPlugin extends Plugin {
         cancelAll(getContext());
         writeItems(getContext(), new JSONArray());
         call.resolve();
+    }
+
+    /** 自测：多少秒之后响一声，用来确认权限、通道、音量这一路是不是真的通。 */
+    @PluginMethod
+    public void test(PluginCall call) {
+        Integer given = call.getInt("seconds", 10);
+        int seconds = given == null ? 10 : given;
+        int delay = Math.max(3, Math.min(600, seconds));
+        JSObject ret = new JSObject();
+        ret.put("at", scheduleTest(getContext(), delay));
+        call.resolve(ret);
+    }
+
+    static long scheduleTest(Context context, int seconds) {
+        ensureChannel(context);
+        AlarmManager manager = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
+        long at = System.currentTimeMillis() + seconds * 1000L;
+        try {
+            JSONObject item = new JSONObject();
+            item.put("id", "test-" + at);
+            item.put("at", at);
+            item.put("title", "测试提醒 · 生活手帐");
+            item.put("body", "看到这条就说明到点提醒真的能响");
+            scheduleOne(context, manager, item);
+        } catch (Exception ignored) {
+            // JSON 拼不出来不该发生，兜住不影响调用方
+        }
+        return at;
+    }
+
+    static boolean canExact(AlarmManager manager) {
+        if (manager == null) return false;
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return true;
+        try {
+            return manager.canScheduleExactAlarms();
+        } catch (Exception ignored) {
+            return false;
+        }
     }
 
     static boolean scheduleOne(Context context, AlarmManager manager, JSONObject item) {
@@ -133,7 +296,7 @@ public class ReminderPlugin extends Plugin {
 
         // Android 12 起「精确闹钟」是单独一个开关，没开就只能排个大概时间。
         // 差几分钟也比不响强，所以这里降级而不是直接放弃。
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !manager.canScheduleExactAlarms()) {
+        if (!canExact(manager)) {
             manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending);
             return false;
         }
@@ -141,26 +304,31 @@ public class ReminderPlugin extends Plugin {
         return true;
     }
 
+    static void cancelOne(Context context, AlarmManager manager, String id) {
+        try {
+            Intent intent = new Intent(context, ReminderReceiver.class);
+            PendingIntent pending = PendingIntent.getBroadcast(
+                    context,
+                    id.hashCode(),
+                    intent,
+                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+            );
+            if (manager != null) manager.cancel(pending);
+            pending.cancel();
+        } catch (Exception ignored) {
+            // 这一条取消失败就算了
+        }
+    }
+
     static void cancelAll(Context context) {
-        JSONArray items = readItems(context);
         AlarmManager manager = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
+        JSONArray items = readItems(context);
         for (int i = 0; i < items.length(); i += 1) {
-            try {
-                JSONObject item = items.getJSONObject(i);
-                String id = item.optString("id", "");
-                if (id.isEmpty()) continue;
-                Intent intent = new Intent(context, ReminderReceiver.class);
-                PendingIntent pending = PendingIntent.getBroadcast(
-                        context,
-                        id.hashCode(),
-                        intent,
-                        PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
-                );
-                if (manager != null) manager.cancel(pending);
-                pending.cancel();
-            } catch (Exception ignored) {
-                // 这一条取消失败就算了
-            }
+            JSONObject item = items.optJSONObject(i);
+            if (item == null) continue;
+            String id = item.optString("id", "");
+            if (id.isEmpty()) continue;
+            cancelOne(context, manager, id);
         }
     }
 

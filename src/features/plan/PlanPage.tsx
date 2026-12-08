@@ -25,10 +25,12 @@ import type {
   Weekday,
 } from '../../core/types';
 import { useTodayKey } from '../../core/useToday';
+import { markPlanMade } from '../../core/yesterday';
 import { Toast } from '../../ui/Toast';
 import { useFlash } from '../../ui/useFlash';
 import { KIND } from '../../data/builtin';
 import AiPlanner from './AiPlanner';
+import TimeField from './TimeField';
 import './plan.css';
 
 const KIND_KEYS = Object.keys(KIND) as TaskKind[];
@@ -159,11 +161,11 @@ function TaskForm({
       </label>
       <label className="field">
         <span>开始</span>
-        <input type="time" value={draft.s} onChange={(e) => set('s', e.target.value)} />
+        <TimeField value={draft.s} title="开始时间" onChange={(v) => set('s', v)} />
       </label>
       <label className="field">
         <span>结束</span>
-        <input type="time" value={draft.e} onChange={(e) => set('e', e.target.value)} />
+        <TimeField value={draft.e} title="结束时间" onChange={(v) => set('e', v)} />
       </label>
       <label className="field">
         <span>性质</span>
@@ -352,6 +354,8 @@ export default function PlanPage({ store }: { store: LifeStore }) {
         return minChanged ? setMin(next, item.id, draft.min) : next;
       });
       setNotice(fixed ? '改好了，结束时间已补齐' : '改好了');
+      // 记一笔「今天这张表定过」，明天打开才有得可问
+      markPlanMade(build(store.state, 'wk').length);
     }
     setEditingId(null);
   };

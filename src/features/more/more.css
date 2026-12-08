@@ -302,3 +302,14 @@ html[data-theme="dark"] .btn-on {
 .quiet-time .field {
   flex: 1;
 }
+
+/* 到点提醒：预览通知的入口 */
+.remind-tools {
+  margin: 10px 0 2px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: flex-start;
+}
+
+.remind-tools .btn { align-self: flex-start; }

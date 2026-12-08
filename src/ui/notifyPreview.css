@@ -1,0 +1,149 @@
+/* 通知预览弹窗 */
+
+.np-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 41;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  background: rgba(18, 15, 11, 0.46);
+  backdrop-filter: blur(4px);
+  animation: np-in 0.18s ease-out;
+}
+
+@keyframes np-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.np-sheet {
+  width: min(380px, 100%);
+  padding: 18px;
+  border-radius: var(--r-xl);
+  background: var(--paper-soft);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-lg);
+}
+
+.np-kicker {
+  margin: 0 0 12px;
+  font-size: 12px;
+  letter-spacing: 0.14em;
+  color: var(--ink-faint);
+  text-align: center;
+}
+
+/* 一张“手机通知”的样张 */
+.np-phone {
+  padding: 10px;
+  border-radius: var(--r-md);
+  background: linear-gradient(180deg, var(--paper-deep), var(--paper));
+  border: 1px solid var(--line-soft);
+}
+
+.np-notice {
+  display: flex;
+  gap: 10px;
+  padding: 11px 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.72);
+  box-shadow: 0 8px 18px rgba(40, 30, 18, 0.12);
+}
+
+html[data-theme="dark"] .np-notice {
+  background: rgba(38, 33, 26, 0.92);
+}
+
+.np-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  background: var(--core);
+  color: #fff;
+  font-size: 13px;
+}
+
+.np-text { min-width: 0; }
+
+.np-app,
+.np-title,
+.np-body {
+  margin: 0;
+  line-height: 1.45;
+}
+
+.np-app {
+  font-size: 11px;
+  color: var(--ink-faint);
+}
+
+.np-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.np-body {
+  font-size: 12px;
+  color: var(--ink-soft);
+}
+
+.np-rows {
+  margin-top: 14px;
+  display: grid;
+  gap: 8px;
+}
+
+.np-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+
+.np-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ink-faint);
+}
+
+.np-row.ok .np-dot { background: #2f8f5b; }
+.np-row.warn .np-dot { background: #c98a24; }
+.np-row.bad .np-dot { background: #c0492c; }
+
+.np-label { flex: none; }
+.np-value { flex: 1; color: var(--ink); }
+
+.np-fix {
+  flex: none;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--core);
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 12px;
+}
+
+.np-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.np-actions .btn { flex: 1; }
+
+.np-note {
+  margin: 10px 0 0;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--ink-faint);
+  text-align: center;
+}

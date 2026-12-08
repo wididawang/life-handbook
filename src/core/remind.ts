@@ -98,9 +98,52 @@ interface ReminderPlugin {
   ensurePermission(): Promise<{ granted: boolean }>;
   sync(options: { items: NativeReminder[] }): Promise<{ count: number; exact: boolean }>;
   clear(): Promise<void>;
+  status(): Promise<ReminderStatus>;
+  test(options: { seconds: number }): Promise<{ at: number }>;
+  openSettings(options: { target: 'notifications' | 'exact' }): Promise<void>;
+}
+
+/** 手机这边的真实状态：能不能真响，看的就是这几行。 */
+export interface ReminderStatus {
+  granted: boolean;
+  exact: boolean;
+  count: number;
+  /** 通道重要性；0 表示还没建出来。 */
+  channel: number;
+  sound: boolean;
+  nextAt: number;
 }
 
 const Reminder = registerPlugin<ReminderPlugin>('Reminder');
+
+export async function reminderStatus(): Promise<ReminderStatus | null> {
+  if (!IS_NATIVE) return null;
+  try {
+    return await Reminder.status();
+  } catch (error) {
+    logDiag('warn', '读提醒状态失败', String(error));
+    return null;
+  }
+}
+
+/** 现在排一条测试提醒，多少秒后响。 */
+export async function testReminder(seconds = 10): Promise<number | null> {
+  if (!IS_NATIVE) return null;
+  try {
+    const { at } = await Reminder.test({ seconds });
+    return at;
+  } catch (error) {
+    logDiag('warn', '测试提醒失败', String(error));
+    return null;
+  }
+}
+
+export function openReminderSettings(target: 'notifications' | 'exact'): void {
+  if (!IS_NATIVE) return;
+  void Reminder.openSettings({ target }).catch(() => {
+    // 跳不过去就留在当前页，界面上还有状态可看
+  });
+}
 
 function readFlag(): string | null {
   try {
@@ -226,8 +269,9 @@ export function nativeReminders(state: LifeState): NativeReminder[] {
     }
     for (const item of items) {
       const at = atOf(day, item.s);
-      // 半分钟以内排不进去，系统闹钟本身也有延迟
-      if (at <= now + 30_000) continue;
+      // 到点前后两分钟内都算「还要响的那一条」：以前用 now+30s 卡掉，
+      // 正好赶上到点那一分钟内 tick 一次，就把自己的闹钟撤掉了。
+      if (at <= now - 120_000) continue;
       if (statuses[item.id]) continue;
       if (!shouldRing(item, day, toMin(item.s))) continue;
       list.push({

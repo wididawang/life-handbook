@@ -26,6 +26,8 @@ import type { Anniversary, LifeState, QuitGroup } from '../../core/types';
 import { useTodayKey } from '../../core/useToday';
 import { Toast } from '../../ui/Toast';
 import { useFlash } from '../../ui/useFlash';
+import NotifyPreview from '../../ui/NotifyPreview';
+import TimeField from '../plan/TimeField';
 import { QG } from '../../data/builtin';
 import { APP_BUILD, APP_VERSION } from '../../core/version';
 import { checkForUpdate } from '../../core/update';
@@ -79,6 +81,7 @@ export default function MorePage({ store }: { store: LifeStore }) {
   const [month, setMonth] = useState(thisMonth);
   const [remember, setRemember] = useState(reminderEnabled);
   const [quiet, setQuiet] = useState<QuietRule>(quietRule);
+  const [noticeOpen, setNoticeOpen] = useState(false);
   const [themeMode, setThemeModeState] = useState<ThemeMode>(readTheme);
   const [checking, setChecking] = useState(false);
   const [idea, setIdea] = useState('');
@@ -334,6 +337,8 @@ export default function MorePage({ store }: { store: LifeStore }) {
     setRemember(on);
     // App 里立刻排一次系统闹钟，不用等下一轮的定时器
     if (on && IS_NATIVE) void refreshNativeReminders(state);
+    // 刚打开就把「通知长什么样 / 权限够不够」摊开给用户看
+    if (on) setNoticeOpen(true);
     say(
       on
         ? IS_NATIVE
@@ -595,9 +600,19 @@ export default function MorePage({ store }: { store: LifeStore }) {
           />
           到点提醒我
         </label>
+        {IS_NATIVE && (
+          <div className="remind-tools">
+            <button type="button" className="btn btn-sm" onClick={() => setNoticeOpen(true)}>
+              预览通知 / 检查能不能响
+            </button>
+            <p className="hint">
+              通知、精确闹钟、已排条数都在这一个弹窗里查；不放心就点进去测一次。
+            </p>
+          </div>
+        )}
         <p className="hint">
           {IS_NATIVE
-            ? '时间一到由系统闹钟提醒，退出应用、锁屏也会响。少数机型的省电策略会推迟几分钟，把本应用加进「后台不限制」名单最稳。'
+            ? '时间一到由系统闹钟提醒，退出应用、锁屏也会响；免打扰下也照响。少数机型的省电策略会推迟几分钟，把本应用加进「后台不限制」名单最稳。'
             : '只在应用开着时生效：到点后 5 分钟内还没勾，会弹一条通知。关掉页面就不会响。'}
         </p>
 
@@ -633,15 +648,11 @@ export default function MorePage({ store }: { store: LifeStore }) {
             <div className="quiet-time">
               <label className="field">
                 <span>从</span>
-                <input
-                  type="time"
-                  value={quiet.from}
-                  onChange={(e) => changeQuiet({ from: e.target.value })}
-                />
+                <TimeField value={quiet.from} title="静音开始" onChange={(v) => changeQuiet({ from: v })} />
               </label>
               <label className="field">
                 <span>到</span>
-                <input type="time" value={quiet.to} onChange={(e) => changeQuiet({ to: e.target.value })} />
+                <TimeField value={quiet.to} title="静音结束" onChange={(v) => changeQuiet({ to: v })} />
               </label>
             </div>
           )}
@@ -880,6 +891,7 @@ export default function MorePage({ store }: { store: LifeStore }) {
       </footer>
 
       <Toast items={notices} />
+      {noticeOpen && <NotifyPreview onClose={() => setNoticeOpen(false)} />}
     </>
   );
 }
