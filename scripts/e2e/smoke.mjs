@@ -100,6 +100,8 @@ async function main() {
       try {
         localStorage.setItem('lc_intro_seen_v1', 'v1');
         localStorage.setItem('lc_install_asked_v1', '9999999999999');
+        // 首次建表向导会盖住页面，冒烟里选「先用默认表」，测的是默认模板那条路径
+        localStorage.setItem('lc_build_v1', '1');
       } catch {
         // 隐私模式里存不下，这时冒烟本身会失败，也算一个信号
       }

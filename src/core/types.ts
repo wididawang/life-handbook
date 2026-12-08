@@ -34,6 +34,8 @@ export interface ScheduleItem {
   min: string;
   /** Restrict to specific weekdays. Absent means every day. */
   only?: Weekday[];
+  /** 1 = 到点响铃，0 = 不响。缺省按性质判断：必做响，弹性不响。 */
+  remind?: 0 | 1;
 }
 
 /** A user edit applied on top of a built-in template item. */
@@ -45,6 +47,9 @@ export interface PlanEdit {
   t?: string;
   k?: TaskKind;
   m?: string;
+  remind?: 0 | 1;
+  /** 改这块只在哪几天出现；缺省沿用模板的。 */
+  only?: Weekday[];
 }
 
 /** A template item after user edits have been applied. */
@@ -69,6 +74,8 @@ export interface Task {
   days?: Weekday[];
   /** false marks a task as not yet placed on the schedule. */
   on?: boolean;
+  /** 1 = 到点响铃，0 = 不响。缺省按性质判断。 */
+  remind?: 0 | 1;
 }
 
 /** Everything recorded for one day. */
@@ -123,6 +130,21 @@ export interface QuitHabit {
   log: Record<DateKey, 1>;
 }
 
+/** 身体数据，只在本机使用；用来算每日配额，不做医疗建议。 */
+export interface BodyProfile {
+  /** m = 男，f = 女。 */
+  sex: 'm' | 'f';
+  age: number;
+  /** 身高 cm。 */
+  h: number;
+  /** 当前体重 kg。 */
+  w: number;
+  /** 期望体重 kg。 */
+  tw: number;
+  /** 活动量 1 久坐 / 2 轻度 / 3 中等 / 4 大。 */
+  act: 1 | 2 | 3 | 4;
+}
+
 /** Root object persisted under `lc_life_v1`. */
 export interface LifeState {
   days: Record<DateKey, DayRecord>;
@@ -135,6 +157,14 @@ export interface LifeState {
   notes: Record<DateKey, Note[]>;
   anni: Anniversary[];
   quit: QuitHabit[];
+  /** 哪几天算休息日；缺省周六周日。单休就只留周日。 */
+  restDays?: Weekday[];
+  /** 身体数据；没填就用定性建议。 */
+  body?: BodyProfile;
+  /** 日期 -> 体重 kg，用来算趋势。 */
+  weigh?: Record<DateKey, number>;
+  /** 图片分组键（如 "2-0" 表示周二早餐）-> 图片 id 列表。图片本身不在这里。 */
+  photo?: Record<string, string[]>;
 }
 
 /** Weather cache persisted under `lc_wx_v1`. */
@@ -150,5 +180,6 @@ export interface WeatherCache {
 export const STORAGE_KEYS = {
   life: 'lc_life_v1',
   knowledge: 'lc_kn_v2',
+  health: 'lc_hkb_v1',
   weather: 'lc_wx_v1',
 } as const;

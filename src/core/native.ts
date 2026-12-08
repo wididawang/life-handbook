@@ -37,6 +37,11 @@ export const KNOWLEDGE_URL = IS_NATIVE
   ? 'https://wididawang.github.io/life-handbook/plan-kb.json'
   : './plan-kb.json';
 
+/** 健康/减脂知识包：同样放到线上，App 里必须走绝对地址。 */
+export const HEALTH_KB_URL = IS_NATIVE
+  ? 'https://wididawang.github.io/life-handbook/health-kb.json'
+  : './health-kb.json';
+
 /** 放在 App 私有数据目录：卸载即清，不需要申请任何存储权限。 */
 const FILE_NAME = 'life-handbook.json';
 const DIR = Directory.Data;

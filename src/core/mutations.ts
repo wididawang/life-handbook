@@ -3,6 +3,7 @@
 
 import type {
   Anniversary,
+  BodyProfile,
   Clock,
   DateKey,
   DayRecord,
@@ -368,6 +369,40 @@ export function restoreNote(
 
 export function setDiet(state: LifeState, weekday: number, diet: DietDay): LifeState {
   return { ...state, diet: { ...state.diet, [String(weekday)]: diet } };
+}
+
+/** 身体数据整份替换；传 null 就是清掉，回到定性建议。 */
+export function setBody(state: LifeState, body: BodyProfile | null): LifeState {
+  if (!body) {
+    if (!state.body) return state;
+    const next = { ...state };
+    delete next.body;
+    return next;
+  }
+  return { ...state, body };
+}
+
+/** 记一次体重；同一个日子重复记以最后一次为准。 */
+export function logWeight(state: LifeState, dayKey: DateKey, kg: number): LifeState {
+  const value = Math.round(kg * 10) / 10;
+  if (!Number.isFinite(value) || value < 25 || value > 250) return state;
+  return { ...state, weigh: { ...(state.weigh ?? {}), [dayKey]: value } };
+}
+
+/** 给某一餐加一张图（最多 3 张）。 */
+export function addPhotoRef(state: LifeState, slot: string, id: string): LifeState {
+  const list = state.photo?.[slot] ?? [];
+  if (list.includes(id) || list.length >= 3) return state;
+  return { ...state, photo: { ...(state.photo ?? {}), [slot]: [...list, id] } };
+}
+
+/** 从某一餐拿掉一张图；空了就把这一格删掉。 */
+export function removePhotoRef(state: LifeState, slot: string, id: string): LifeState {
+  const list = (state.photo?.[slot] ?? []).filter((x) => x !== id);
+  const photo = { ...(state.photo ?? {}) };
+  if (list.length) photo[slot] = list;
+  else delete photo[slot];
+  return { ...state, photo };
 }
 
 export function resetDiet(state: LifeState, weekday: number): LifeState {

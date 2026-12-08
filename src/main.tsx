@@ -11,6 +11,7 @@ import {
 } from './ui/updateOverlay';
 import { flushMirror, initNativeShell, IS_NATIVE, restoreFromDisk } from './core/native';
 import { refreshKnowledge } from './features/plan/knowledge';
+import { refreshHealthKb } from './features/diet/healthKb';
 import { APP_VERSION } from './core/version';
 import { initServiceWorker } from './core/update';
 import { initTheme } from './core/theme';
@@ -41,11 +42,12 @@ async function boot(): Promise<void> {
 
   // 打开 App 就顺手查一次知识包：首屏先给内置版，等一两秒再把新版换上去。
   // 失败只剩一句「没连上」，用户感知不到，也不会挡住任何操作。
-  if (IS_NATIVE) {
-    window.setTimeout(() => {
-      void refreshKnowledge();
-    }, 1200);
+  window.setTimeout(() => {
+    void refreshKnowledge();
+    void refreshHealthKb();
+  }, 1200);
 
+  if (IS_NATIVE) {
     // 再往后一点问一次要不要换新版：整包更新要点系统安装界面，
     // 所以先给用户看清楚「只换程序、记录不动」，不同意就什么都不发生。
     window.setTimeout(() => void promptUpdate(), 2600);

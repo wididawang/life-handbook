@@ -51,7 +51,13 @@ interface Draft {
   m: string;
   min: string;
   days: Weekday[];
+  /** 1 = 到点响铃；缺省时必做响、弹性不响。 */
+  remind: 0 | 1;
 }
+
+/** 没显式设过就按性质给默认：必做响，弹性不响。 */
+const remindOf = (item: { remind?: 0 | 1; k?: TaskKind }): 0 | 1 =>
+  item.remind ?? (item.k === 'core' || item.k === 'hard' ? 1 : 0);
 
 const daysLabel = (days: Weekday[]): string =>
   days.length === 0 || days.length === 7
@@ -187,6 +193,14 @@ function TaskForm({
           placeholder={asCard ? '做到多少也算' : '留空表示用默认'}
         />
       </label>
+      <label className="check field-wide">
+        <input
+          type="checkbox"
+          checked={draft.remind === 1}
+          onChange={(e) => set('remind', e.target.checked ? 1 : 0)}
+        />
+        到点响铃（周末和夜间按「更多 → 到点提醒」里的静音设置）
+      </label>
       {showDays && (
         <div className="field field-wide">
           <span>哪天</span>
@@ -308,6 +322,7 @@ export default function PlanPage({ store }: { store: LifeStore }) {
       min: draft.min,
       days: draft.days,
       on,
+      remind: draft.remind,
     };
     update((prev) => addTask(prev, task));
     const tail = [
@@ -325,6 +340,7 @@ export default function PlanPage({ store }: { store: LifeStore }) {
     if (draft.t !== item.t) patch.t = draft.t;
     if (draft.k !== item.k) patch.k = draft.k;
     if (draft.m !== item.m) patch.m = draft.m;
+    if (draft.remind !== remindOf(item)) patch.remind = draft.remind;
     const minChanged = draft.min !== minOf(state, item);
 
     if (Object.keys(patch).length === 0 && !minChanged) {
@@ -382,6 +398,7 @@ export default function PlanPage({ store }: { store: LifeStore }) {
           m: item.m,
           min: minOf(state, item) === '—' ? '' : minOf(state, item),
           days: [],
+          remind: remindOf(item),
         }}
         submitLabel="保存"
         onInvalid={() => setNotice('内容不能为空')}
@@ -570,6 +587,7 @@ export default function PlanPage({ store }: { store: LifeStore }) {
                 m: task.m ?? '',
                 min: task.min ?? '',
                 days: task.days ?? [],
+                remind: remindOf(task),
               }}
               submitLabel="保存"
               onInvalid={() => setNotice('内容不能为空')}
@@ -584,6 +602,7 @@ export default function PlanPage({ store }: { store: LifeStore }) {
                     m: draft.m || '自定义',
                     min: draft.min,
                     days: draft.days,
+                    remind: draft.remind,
                   }),
                 );
                 setEditingTaskId(null);
@@ -655,6 +674,7 @@ export default function PlanPage({ store }: { store: LifeStore }) {
           m: '',
           min: '',
           days: [...WEEK_ORDER],
+          remind: 1,
         }}
         onSubmit={handleAdd}
         onInvalid={() => setNotice('先写一句要做什么')}

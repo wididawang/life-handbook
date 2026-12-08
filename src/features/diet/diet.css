@@ -192,3 +192,194 @@ html[data-theme="dark"] .status-btn.is-bad {
     border-color: #8d4030;
     color: #fdf0ec;
   }
+
+/* ---- 身体数据 / 分析师 ---- */
+
+.body-card {
+  margin-bottom: 6px;
+}
+
+.body-line {
+  margin: 2px 0 10px;
+  font-size: 12.5px;
+  line-height: 1.8;
+  color: var(--ink-soft);
+}
+
+.body-line b {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.body-form {
+  margin-top: 4px;
+}
+
+.weigh-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.weigh-row .field {
+  flex: 1;
+}
+
+.coach-card {
+  margin: 12px 0;
+}
+
+.coach-gaps {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin: 6px 0 10px;
+}
+
+.coach-gap {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 6px 9px;
+  border-radius: 8px;
+  background: rgba(47, 81, 61, 0.06);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-soft);
+}
+
+.coach-gap b {
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.coach-lines {
+  margin: 0;
+  padding-left: 16px;
+  font-size: 12.5px;
+  line-height: 1.85;
+  color: var(--ink-soft);
+}
+
+/* ---- 每餐照片 ---- */
+
+.item-meal .item-body {
+  min-width: 0;
+}
+
+.photo-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.photo-thumb {
+  position: relative;
+  width: 64px;
+  height: 64px;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+}
+
+.photo-open {
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: rgba(0, 0, 0, 0.05);
+}
+
+.photo-open img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.photo-loading {
+  font-size: 12px;
+  color: var(--ink-soft);
+}
+
+.photo-del {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 0;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  font-size: 11px;
+  line-height: 1;
+}
+
+.photo-add {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 10px;
+  border: 1px dashed var(--line);
+  font-size: 11.5px;
+  color: var(--ink-soft);
+  cursor: pointer;
+  text-align: center;
+}
+
+.photo-add input {
+  display: none;
+}
+
+.photo-pick {
+  width: 100%;
+  margin-top: 4px;
+  padding: 8px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: rgba(47, 81, 61, 0.04);
+}
+
+.photo-pick img {
+  width: 100%;
+  max-height: 220px;
+  object-fit: contain;
+  border-radius: 8px;
+  display: block;
+  margin-bottom: 6px;
+}
+
+.photo-pick-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.photo-zoom {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.86);
+  padding: 18px;
+}
+
+.photo-zoom img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  border-radius: 8px;
+}
+
+@media (max-width: 520px) {
+  .coach-gaps {
+    grid-template-columns: 1fr;
+  }
+}

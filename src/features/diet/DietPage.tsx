@@ -1,11 +1,13 @@
-import { useMemo, useState } from 'react';
-import { resetDiet, setDiet } from '../../core/mutations';
+import { useEffect, useMemo, useState } from 'react';
+import { logWeight, resetDiet, setBody, setDiet } from '../../core/mutations';
 import type { LifeStore } from '../../core/store';
-import { WEEK_ORDER, WEEKDAY_LABELS, parseKey } from '../../core/time';
-import type { DietDay, Weekday } from '../../core/types';
+import { WEEK_ORDER, WEEKDAY_LABELS, parseKey, todayKey } from '../../core/time';
+import type { BodyProfile, DietDay, Weekday } from '../../core/types';
 import { useTodayKey } from '../../core/useToday';
 import { Toast } from '../../ui/Toast';
 import { useFlash } from '../../ui/useFlash';
+import { targetsOf } from './body';
+import { coachReport } from './coach';
 import {
   DIET_LIMITS,
   analyzeDiet,
@@ -15,13 +17,22 @@ import {
   MEAL_LABELS,
   mealsOf,
 } from './diet';
-import type { Nutrition } from './diet';
+import { healthCheckedMs, loadHealthKb, onHealthKbChange, refreshHealthKb } from './healthKb';
+import type { HealthKbState } from './healthKb';
+import PhotoStrip from './PhotoStrip';
 import './diet.css';
 
-const proteinLabel = (p: number): string =>
-  p < DIET_LIMITS.proteinLow ? '偏少' : p > DIET_LIMITS.proteinHigh ? '偏多' : '够';
-const vegLabel = (v: number): string => (v >= DIET_LIMITS.veg ? '够' : '偏少');
-const stapleLabel = (st: number): string => (st >= DIET_LIMITS.staple ? '够' : '偏少');
+const proteinLabel = (p: number, low: number, high: number): string =>
+  p < low ? '偏少' : p > high ? '偏多' : '够';
+const vegLabel = (v: number, target: number): string => (v >= target * 0.85 ? '够' : '偏少');
+const stapleLabel = (st: number, target: number): string => (st >= target * 0.8 ? '够' : '偏少');
+
+const ACT_LABELS: Record<BodyProfile['act'], string> = {
+  1: '久坐（几乎不运动）',
+  2: '轻度（每周 1–2 次）',
+  3: '中等（每周 3–4 次）',
+  4: '大（体力工作或天天练）',
+};
 
 function DietEditForm({
   diet,
@@ -76,34 +87,221 @@ function DietEditForm({
   );
 }
 
+/** 身体数据：第一次让用户自己填，填完才有「差多少克」这种建议。 */
+function BodyCard({
+  body,
+  weight,
+  onSave,
+  onWeight,
+  onClear,
+}: {
+  body?: BodyProfile;
+  weight: number | null;
+  onSave: (body: BodyProfile) => void;
+  onWeight: (kg: number) => void;
+  onClear: () => void;
+}) {
+  const [open, setOpen] = useState(!body);
+  const [sex, setSex] = useState<BodyProfile['sex']>(body?.sex ?? 'm');
+  const [age, setAge] = useState(String(body?.age ?? 30));
+  const [h, setH] = useState(String(body?.h ?? 170));
+  const [w, setW] = useState(String(body?.w ?? 65));
+  const [tw, setTw] = useState(String(body?.tw ?? 60));
+  const [act, setAct] = useState<BodyProfile['act']>(body?.act ?? 2);
+  const [weighIn, setWeighIn] = useState(weight ? String(weight) : '');
+
+  const targets = body ? targetsOf(body) : null;
+
+  const save = (): void => {
+    const profile: BodyProfile = {
+      sex,
+      age: Number(age),
+      h: Number(h),
+      w: Number(w),
+      tw: Number(tw),
+      act,
+    };
+    onSave(profile);
+    setOpen(false);
+  };
+
+  return (
+    <section className="card body-card">
+      <div className="section-head">
+        <div>
+          <h3>身体数据</h3>
+          <p className="hint">
+            {body
+              ? `${body.sex === 'm' ? '男' : '女'} · ${body.age} 岁 · ${body.h} cm · 目标 ${body.tw} kg`
+              : '填一次，之后的建议按克数算，不再只说「偏少」。'}
+          </p>
+        </div>
+        <div className="form-actions">
+          {body && (
+            <button type="button" className="btn btn-sm" onClick={() => setOpen((v) => !v)}>
+              {open ? '收起' : '改'}
+            </button>
+          )}
+        </div>
+      </div>
+
+      {body && targets && !open && (
+        <>
+          <p className="body-line">
+            每天大约 <b>{targets.kcal}</b> kcal · 蛋白 <b>{targets.p}</b> g · 蔬菜 <b>{targets.veg}</b> g · 碳水{' '}
+            <b>{targets.carb}</b> g
+          </p>
+          <div className="weigh-row">
+            <label className="field">
+              <span>今天体重（kg）</span>
+              <input
+                type="number"
+                inputMode="decimal"
+                step="0.1"
+                value={weighIn}
+                onChange={(e) => setWeighIn(e.target.value)}
+                placeholder="比如 64.8"
+              />
+            </label>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => {
+                const kg = Number(weighIn);
+                if (Number.isFinite(kg) && kg > 20) onWeight(kg);
+              }}
+            >
+              记下
+            </button>
+          </div>
+          <p className="hint">参考值，不代替医生或营养师的意见；数据只在本机。</p>
+        </>
+      )}
+
+      {open && (
+        <div className="form-grid body-form">
+          <div className="field field-wide">
+            <span>性别</span>
+            <div className="segmented">
+              {(['m', 'f'] as const).map((key) => (
+                <button
+                  key={key}
+                  type="button"
+                  className={sex === key ? 'on' : ''}
+                  onClick={() => setSex(key)}
+                >
+                  {key === 'm' ? '男' : '女'}
+                </button>
+              ))}
+            </div>
+          </div>
+          <label className="field">
+            <span>年龄</span>
+            <input type="number" inputMode="numeric" value={age} onChange={(e) => setAge(e.target.value)} />
+          </label>
+          <label className="field">
+            <span>身高（cm）</span>
+            <input type="number" inputMode="decimal" value={h} onChange={(e) => setH(e.target.value)} />
+          </label>
+          <label className="field">
+            <span>现在体重（kg）</span>
+            <input type="number" inputMode="decimal" step="0.1" value={w} onChange={(e) => setW(e.target.value)} />
+          </label>
+          <label className="field">
+            <span>期望体重（kg）</span>
+            <input type="number" inputMode="decimal" step="0.1" value={tw} onChange={(e) => setTw(e.target.value)} />
+          </label>
+          <label className="field field-wide">
+            <span>活动量</span>
+            <select value={act} onChange={(e) => setAct(Number(e.target.value) as BodyProfile['act'])}>
+              {([1, 2, 3, 4] as const).map((key) => (
+                <option key={key} value={key}>
+                  {ACT_LABELS[key]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="form-actions">
+            <button type="button" className="btn btn-primary" onClick={save}>
+              保存
+            </button>
+            {body && (
+              <button type="button" className="btn" onClick={onClear}>
+                清掉
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
 export default function DietPage({ store }: { store: LifeStore }) {
   const { state, update } = store;
   const todayWeekday = parseKey(useTodayKey()).getDay() as Weekday;
-  // 没手动挑星期几时跟着「今天」走：跨过零点（或页面一直开着）不会停在昨天的星期。
   const [picked, setPicked] = useState<Weekday | null>(null);
   const weekday = picked ?? todayWeekday;
   const [editing, setEditing] = useState(false);
+  const [kb, setKb] = useState<HealthKbState>(loadHealthKb);
+  const [syncing, setSyncing] = useState(false);
   const { items: notices, say: setNotice } = useFlash(5000);
   const isToday = weekday === todayWeekday;
 
   const diet = dietOf(state, weekday);
   const meals = mealsOf(diet);
-  const { total, tips } = useMemo(() => analyzeDiet(diet), [diet]);
+  const body = state.body;
+  const { total, tips, targets } = useMemo(() => analyzeDiet(diet, body), [diet, body]);
+  const coach = useMemo(() => coachReport(state, diet), [state, diet]);
+  const slots = state.photo ?? {};
 
-  // 和 proteinLabel 用同一组阈值，改上限时这里不用再改一遍。
-  const stats = [
-    {
-      label: '蛋白',
-      value: proteinLabel(total.p),
-      bad: total.p < DIET_LIMITS.proteinLow || total.p > DIET_LIMITS.proteinHigh,
-    },
-    { label: '蔬菜', value: vegLabel(total.veg), bad: total.veg < DIET_LIMITS.veg },
-    { label: '主食', value: stapleLabel(total.st), bad: total.st < DIET_LIMITS.staple },
-    { label: '奶', value: total.da ? '✓' : '—', bad: !total.da },
-    { label: '豆', value: total.so ? '✓' : '—', bad: !total.so },
-    { label: '水果', value: total.f ? '✓' : '—', bad: !total.f },
-    { label: '坚果', value: total.nu ? '✓' : '—', bad: !total.nu },
-  ];
+  const lastChecked = healthCheckedMs(kb.checkedAt);
+
+  // 打开饮食页时顺手同步一次健康知识包，6 小时内不重复拉。
+  useEffect(() => {
+    if (lastChecked && Date.now() - lastChecked < 6 * 60 * 60 * 1000) return;
+    void refreshHealthKb().then(setKb);
+  }, [lastChecked]);
+
+  // 启动时后台同步可能在页面挂载之后才拿到新版。
+  useEffect(() => onHealthKbChange(setKb), []);
+
+  const stats = targets
+    ? [
+        { label: '蛋白', value: `${total.p} / ${targets.p} g`, bad: total.p < targets.p * 0.85 },
+        {
+          label: '蔬菜',
+          value: `${total.veg} / ${targets.veg} g`,
+          bad: total.veg < targets.veg * 0.85,
+        },
+        {
+          label: '碳水',
+          value: `${total.st} / ${targets.carb} g`,
+          bad: total.st < targets.carb * 0.7,
+        },
+        { label: '热量', value: `${total.kcal} / ${targets.kcal}`, bad: total.kcal > targets.kcal * 1.1 },
+      ]
+    : [
+        {
+          label: '蛋白',
+          value: proteinLabel(total.p, DIET_LIMITS.proteinLow, DIET_LIMITS.proteinHigh),
+          bad: total.p < DIET_LIMITS.proteinLow || total.p > DIET_LIMITS.proteinHigh,
+        },
+        {
+          label: '蔬菜',
+          value: vegLabel(total.veg, DIET_LIMITS.veg),
+          bad: total.veg < DIET_LIMITS.veg,
+        },
+        {
+          label: '主食',
+          value: stapleLabel(total.st, DIET_LIMITS.staple),
+          bad: total.st < DIET_LIMITS.staple,
+        },
+        { label: '奶', value: total.da ? '✓' : '—', bad: !total.da },
+        { label: '豆', value: total.so ? '✓' : '—', bad: !total.so },
+        { label: '水果', value: total.f ? '✓' : '—', bad: !total.f },
+        { label: '坚果', value: total.nu ? '✓' : '—', bad: !total.nu },
+      ];
 
   const adjust = () => {
     const before = diet;
@@ -119,16 +317,55 @@ export default function DietPage({ store }: { store: LifeStore }) {
     });
   };
 
+  const setSlotPhotos = (slot: string, next: string[]): void => {
+    update((prev) => {
+      const photo = { ...(prev.photo ?? {}) };
+      if (next.length) photo[slot] = next;
+      else delete photo[slot];
+      return { ...prev, photo };
+    });
+  };
+
+  const latestWeight = useMemo(() => {
+    const entries = Object.entries(state.weigh ?? {}).sort((a, b) => b[0].localeCompare(a[0]));
+    return entries.length ? entries[0][1] : null;
+  }, [state.weigh]);
+
+  const sync = async (): Promise<void> => {
+    setSyncing(true);
+    const next = await refreshHealthKb();
+    setKb(next);
+    setSyncing(false);
+    setNotice(next.message);
+  };
+
   return (
     <>
       <div className="section-head">
         <div>
           <h2>吃得明白，也吃得开心</h2>
-          <p className="hint">按杯、碗、个、块来记，不用称克重。</p>
+          <p className="hint">按杯、碗、个、块来记；填了身高体重，就能算出还差多少。</p>
         </div>
       </div>
 
       <Toast items={notices} />
+
+      <BodyCard
+        body={body}
+        weight={latestWeight}
+        onSave={(next) => {
+          update((prev) => setBody(prev, next));
+          setNotice('身体数据已保存，下面的建议按它来算');
+        }}
+        onWeight={(kg) => {
+          update((prev) => logWeight(prev, todayKey(), kg));
+          setNotice(`记下了 ${kg} kg`);
+        }}
+        onClear={() => {
+          update((prev) => setBody(prev, null));
+          setNotice('已清掉身体数据，回到定性建议');
+        }}
+      />
 
       <section className="hero diet-hero">
         <div className="day-chips chips-even weekday-chips">
@@ -172,6 +409,49 @@ export default function DietPage({ store }: { store: LifeStore }) {
         </div>
       </section>
 
+      {coach && (
+        <section className="card coach-card">
+          <div className="section-head">
+            <div>
+              <h3>饮食分析师</h3>
+              <p className="hint">
+                体重 {coach.weight} kg · BMI {coach.bmi} ·
+                {coach.trend === null
+                  ? `已记 ${coach.samples} 次`
+                  : `每周 ${coach.trend > 0 ? '+' : ''}${Math.round(coach.trend * 10) / 10} kg`}
+              </p>
+            </div>
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => void sync()}
+              disabled={syncing}
+            >
+              {syncing ? '同步中…' : '更新知识包'}
+            </button>
+          </div>
+          <div className="coach-gaps">
+            {coach.gaps.map((gap) => (
+              <div key={gap.label} className="coach-gap">
+                <span>{gap.label}</span>
+                <b>
+                  {gap.now} / {gap.target} {gap.unit}
+                </b>
+              </div>
+            ))}
+          </div>
+          <ul className="coach-lines">
+            {coach.lines.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+          <p className="hint">
+            健康知识包 v{kb.pack.version} · {kb.source === 'offline' ? '离线内置' : '已同步'}
+            {kb.checkedAt ? ` · ${kb.checkedAt}` : ''}
+          </p>
+        </section>
+      )}
+
       {editing ? (
         <DietEditForm
           key={weekday}
@@ -191,10 +471,15 @@ export default function DietPage({ store }: { store: LifeStore }) {
       ) : (
         <ul className="list">
           {MEAL_LABELS.map((label, index) => (
-            <li key={label} className="item">
+            <li key={label} className="item item-meal">
               <div className="item-time meal-label">{label}</div>
               <div className="item-body">
                 <div className="meal-text">{meals[index] || '还没写'}</div>
+                <PhotoStrip
+                  label={`${label}照片`}
+                  ids={slots[`${weekday}-${index}`] ?? []}
+                  onChange={(next) => setSlotPhotos(`${weekday}-${index}`, next)}
+                />
               </div>
             </li>
           ))}
@@ -210,8 +495,8 @@ export default function DietPage({ store }: { store: LifeStore }) {
 
       <ul className="list">
         {WEEK_ORDER.map((d) => {
-          const dayTotal: Nutrition = analyzeDiet(dietOf(state, d)).total;
-          const ok = isDietBalanced(dayTotal);
+          const dayTotal = analyzeDiet(dietOf(state, d), body).total;
+          const ok = isDietBalanced(dayTotal, body);
           return (
             <li
               key={d}
@@ -236,8 +521,7 @@ export default function DietPage({ store }: { store: LifeStore }) {
               </div>
               <div className="item-body">
                 <div className="item-meta">
-                  蛋白 {proteinLabel(dayTotal.p)} · 蔬菜 {vegLabel(dayTotal.veg)} · 主食{' '}
-                  {stapleLabel(dayTotal.st)}
+                  蛋白 {dayTotal.p} g · 蔬菜 {dayTotal.veg} g · 碳水 {dayTotal.st} g
                 </div>
               </div>
               <span className={`tag ${ok ? 'tag-ok' : 'tag-bad'}`}>{ok ? '达标' : '未达标'}</span>
@@ -247,8 +531,8 @@ export default function DietPage({ store }: { store: LifeStore }) {
       </ul>
 
       <footer className="foot">
-        <span>营养估算是按常见分量粗略计算。</span>
-        <span>数据只存在这个浏览器里。</span>
+        <span>营养估算是按常见分量粗略计算，参考值不作医疗建议。</span>
+        <span>数据只存在这台设备里。</span>
       </footer>
     </>
   );

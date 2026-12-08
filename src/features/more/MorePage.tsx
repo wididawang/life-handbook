@@ -34,10 +34,13 @@ import { useCardFold } from '../../ui/cardFold';
 import { buildFeedbackText, feedbackReady, submitFeedback } from '../../core/feedback';
 import { IS_NATIVE, listBackups, readBackup, type BackupEntry } from '../../core/native';
 import {
+  quietRule,
   refreshNativeReminders,
   reminderEnabled,
   reminderSupported,
+  setQuietRule,
   setReminderEnabled,
+  type QuietRule,
 } from '../../core/remind';
 import { readTheme, setThemeMode, THEME_MODES, type ThemeMode } from '../../core/theme';
 import { anniInfo } from './anni';
@@ -75,6 +78,7 @@ export default function MorePage({ store }: { store: LifeStore }) {
   const [quitName, setQuitName] = useState('');
   const [month, setMonth] = useState(thisMonth);
   const [remember, setRemember] = useState(reminderEnabled);
+  const [quiet, setQuiet] = useState<QuietRule>(quietRule);
   const [themeMode, setThemeModeState] = useState<ThemeMode>(readTheme);
   const [checking, setChecking] = useState(false);
   const [idea, setIdea] = useState('');
@@ -310,8 +314,14 @@ export default function MorePage({ store }: { store: LifeStore }) {
     }
   };
 
-  const toggleRemind = async (on: boolean): Promise<void> => {
-    if (on && !reminderSupported()) {
+  /** 静音规则改了就立刻重排系统闹钟，不然要等下一轮定时器才生效。 */
+  const changeQuiet = (patch: Partial<QuietRule>): void => {
+    const next = setQuietRule(patch);
+    setQuiet(next);
+    void refreshNativeReminders(state);
+  };
+
+  const toggleRemind = async (on: boolean): Promise<void> => {    if (on && !reminderSupported()) {
       say('这台浏览器不支持通知');
       return;
     }
@@ -590,6 +600,53 @@ export default function MorePage({ store }: { store: LifeStore }) {
             ? '时间一到由系统闹钟提醒，退出应用、锁屏也会响。少数机型的省电策略会推迟几分钟，把本应用加进「后台不限制」名单最稳。'
             : '只在应用开着时生效：到点后 5 分钟内还没勾，会弹一条通知。关掉页面就不会响。'}
         </p>
+
+        <div className="quiet-box">
+          <p className="hint">这些时候不响</p>
+          <div className="quiet-chips">
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={quiet.sat}
+                onChange={(e) => changeQuiet({ sat: e.target.checked })}
+              />
+              周六
+            </label>
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={quiet.sun}
+                onChange={(e) => changeQuiet({ sun: e.target.checked })}
+              />
+              周日
+            </label>
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={quiet.night}
+                onChange={(e) => changeQuiet({ night: e.target.checked })}
+              />
+              夜间
+            </label>
+          </div>
+          {quiet.night && (
+            <div className="quiet-time">
+              <label className="field">
+                <span>从</span>
+                <input
+                  type="time"
+                  value={quiet.from}
+                  onChange={(e) => changeQuiet({ from: e.target.value })}
+                />
+              </label>
+              <label className="field">
+                <span>到</span>
+                <input type="time" value={quiet.to} onChange={(e) => changeQuiet({ to: e.target.value })} />
+              </label>
+            </div>
+          )}
+          <p className="hint">单个块要不要响，去「计划」里改那块时勾掉「到点响铃」。</p>
+        </div>
       </section>
 
             <section

@@ -13,12 +13,14 @@ import type {
   TaskStatus,
   Weekday,
 } from './types';
-import { hm, isRestDay, toMin, weekdayOf } from './time';
+import { hm, toMin, weekdayOf } from './time';
 
 export const baseTable = (table: PlanTable): ScheduleItem[] =>
   table === 'rest' ? RS : WK;
 
-export const tableFor = (d: Date): PlanTable => (isRestDay(d) ? 'rest' : 'wk');
+/** 哪几天算休息日由用户定：单休的人只留周日，周六就按工作日表走。 */
+export const tableFor = (d: Date, restDays: Weekday[] = [0, 6]): PlanTable =>
+  restDays.includes(weekdayOf(d)) ? 'rest' : 'wk';
 
 /**
  * 结束不晚于开始时，补成「开始后 30 分钟」；开始太晚就贴着 23:59，
@@ -75,6 +77,8 @@ export function build(state: LifeState, table: PlanTable): PlanItem[] {
       t: edit.t ?? item.t,
       k: edit.k ?? item.k,
       m: edit.m ?? item.m,
+      ...(edit.remind === undefined ? {} : { remind: edit.remind }),
+      ...(edit.only ? { only: edit.only } : {}),
       ed: 1,
     });
   }
@@ -83,7 +87,7 @@ export function build(state: LifeState, table: PlanTable): PlanItem[] {
 
 /** Built-in template items plus the user's own tasks for a given date. */
 export function planFor(state: LifeState, d: Date): PlanItem[] {
-  const list = build(state, tableFor(d));
+  const list = build(state, tableFor(d, state.restDays));
   const wd = weekdayOf(d);
   for (const task of state.tasks) {
     if (task.on === false) continue;
@@ -97,6 +101,7 @@ export function planFor(state: LifeState, d: Date): PlanItem[] {
       m: task.m || '自定义',
       min: task.min || '—',
       cu: 1,
+      ...(task.remind === undefined ? {} : { remind: task.remind }),
     });
   }
   return list.sort(byStart);

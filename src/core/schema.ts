@@ -7,6 +7,7 @@
 
 import type {
   Anniversary,
+  BodyProfile,
   Clock,
   DateKey,
   DayRecord,
@@ -67,6 +68,9 @@ const asWeekday = (v: unknown): Weekday | null => {
   return Number.isInteger(n) && n >= 0 && n <= 6 ? (n as Weekday) : null;
 };
 
+/** 提醒开关只认 0 / 1；别的值当作没设，交给默认规则。 */
+const asRemind = (v: unknown): 0 | 1 | undefined => (v === 1 ? 1 : v === 0 ? 0 : undefined);
+
 const asStringRecord = (v: unknown): Record<string, string> => {
   const out: Record<string, string> = {};
   if (!isObj(v)) return out;
@@ -120,6 +124,12 @@ function normalizePlanEdit(raw: unknown): Record<string, PlanEdit> {
     if (typeof value.t === 'string') edit.t = value.t;
     if (value.k !== undefined) edit.k = asKind(value.k);
     if (typeof value.m === 'string') edit.m = value.m;
+    const remind = asRemind(value.remind);
+    if (remind !== undefined) edit.remind = remind;
+    if (Array.isArray(value.only)) {
+      const days = [...new Set(value.only.map(asWeekday).filter((d): d is Weekday => d !== null))];
+      if (days.length) edit.only = days;
+    }
     if (Object.keys(edit).length) out[id] = edit;
   }
   return out;
@@ -170,6 +180,8 @@ function normalizeTask(raw: unknown): Task | null {
     if (days.length) task.days = days;
   }
   if (typeof raw.on === 'boolean') task.on = raw.on;
+  const remind = asRemind(raw.remind);
+  if (remind !== undefined) task.remind = remind;
   return task;
 }
 
@@ -238,6 +250,63 @@ function normalizeQuit(raw: unknown): QuitHabit | null {
   };
 }
 
+const asNum = (v: unknown, min: number, max: number): number | null => {
+  const n = typeof v === 'number' ? v : Number(v);
+  return Number.isFinite(n) && n >= min && n <= max ? n : null;
+};
+
+/** 身体数据：缺一项就整体作废，宁可回到定性建议，也不要拿半套数据算配额。 */
+function normalizeBody(raw: unknown): BodyProfile | null {
+  if (!isObj(raw)) return null;
+  const sex = raw.sex === 'm' || raw.sex === 'f' ? raw.sex : null;
+  if (!sex) return null;
+  const age = asNum(raw.age, 12, 90);
+  const h = asNum(raw.h, 120, 230);
+  const w = asNum(raw.w, 25, 250);
+  const tw = asNum(raw.tw, 25, 250);
+  if (age === null || h === null || w === null || tw === null) return null;
+  const act = asNum(raw.act, 1, 4);
+  return {
+    sex,
+    age: Math.round(age),
+    h: Math.round(h * 10) / 10,
+    w: Math.round(w * 10) / 10,
+    tw: Math.round(tw * 10) / 10,
+    act: (act ? Math.round(act) : 2) as 1 | 2 | 3 | 4,
+  };
+}
+
+function normalizeWeigh(raw: unknown): Record<DateKey, number> {
+  const out: Record<DateKey, number> = {};
+  if (!isObj(raw)) return out;
+  for (const [key, value] of Object.entries(raw)) {
+    if (!asDateKey(key)) continue;
+    const kg = asNum(value, 25, 250);
+    if (kg !== null) out[key] = Math.round(kg * 10) / 10;
+  }
+  return out;
+}
+
+/** 图片引用：只存 id，真图在原生目录或 IndexedDB 里，备份 JSON 不会因此变大。 */
+function normalizePhoto(raw: unknown): Record<string, string[]> {
+  const out: Record<string, string[]> = {};
+  if (!isObj(raw)) return out;
+  for (const [key, value] of Object.entries(raw)) {
+    if (!/^[0-9]+-[0-9]+$|^n:[a-zA-Z0-9_-]+$/.test(key)) continue;
+    const ids = asArr(value)
+      .filter((id): id is string => typeof id === 'string' && /^p[a-zA-Z0-9_-]{4,40}$/.test(id))
+      .slice(0, 4);
+    if (ids.length) out[key] = ids;
+  }
+  return out;
+}
+
+function normalizeRestDays(raw: unknown): Weekday[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const days = [...new Set(raw.map(asWeekday).filter((d): d is Weekday => d !== null))];
+  return days.length ? days : undefined;
+}
+
 export interface NormalizeResult {
   state: LifeState;
   warnings: string[];
@@ -276,6 +345,15 @@ export function normalizeState(raw: unknown): NormalizeResult {
     anni,
     quit,
   };
+
+  const restDays = normalizeRestDays(source.restDays);
+  if (restDays) state.restDays = restDays;
+  const body = normalizeBody(source.body);
+  if (body) state.body = body;
+  const weigh = normalizeWeigh(source.weigh);
+  if (Object.keys(weigh).length) state.weigh = weigh;
+  const photo = normalizePhoto(source.photo);
+  if (Object.keys(photo).length) state.photo = photo;
 
   if (days.dropped > 0) {
     warnings.push('有部分打卡记录格式不对，已跳过。');

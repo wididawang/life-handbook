@@ -277,3 +277,28 @@ html[data-theme="dark"] .btn-on {
 #sec-feedback {
   scroll-margin-top: 124px;
 }
+
+/* 静音时段：周末两天 + 夜里一段 */
+.quiet-box {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--line);
+}
+
+.quiet-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin: 6px 0 8px;
+}
+
+.quiet-time {
+  display: flex;
+  gap: 10px;
+  align-items: flex-end;
+  margin-bottom: 6px;
+}
+
+.quiet-time .field {
+  flex: 1;
+}

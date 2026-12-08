@@ -9,10 +9,76 @@ import { logDiag } from './diag';
 import { IS_NATIVE } from './native';
 import { planFor, minOf } from './plan';
 import { keyOf, nowMinutes, toMin } from './time';
-import type { LifeState } from './types';
+import type { Clock, LifeState } from './types';
 
 const ENABLED_KEY = 'lc_remind_v1';
 const SENT_KEY = 'lc_reminded_v1';
+const QUIET_KEY = 'lc_remind_quiet_v1';
+
+/** 什么时候不响：周末两天、夜里一段；缺省周末静音、22:00–06:30 静音。 */
+export interface QuietRule {
+  sat: boolean;
+  sun: boolean;
+  night: boolean;
+  from: Clock;
+  to: Clock;
+}
+
+const QUIET_DEFAULT: QuietRule = { sat: true, sun: true, night: true, from: '22:00', to: '06:30' };
+
+export function quietRule(): QuietRule {
+  try {
+    const raw = window.localStorage.getItem(QUIET_KEY);
+    if (!raw) return { ...QUIET_DEFAULT };
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') return { ...QUIET_DEFAULT };
+    const value = parsed as Partial<QuietRule>;
+    return {
+      sat: typeof value.sat === 'boolean' ? value.sat : QUIET_DEFAULT.sat,
+      sun: typeof value.sun === 'boolean' ? value.sun : QUIET_DEFAULT.sun,
+      night: typeof value.night === 'boolean' ? value.night : QUIET_DEFAULT.night,
+      from: /^\d{2}:\d{2}$/.test(String(value.from)) ? String(value.from) : QUIET_DEFAULT.from,
+      to: /^\d{2}:\d{2}$/.test(String(value.to)) ? String(value.to) : QUIET_DEFAULT.to,
+    };
+  } catch {
+    return { ...QUIET_DEFAULT };
+  }
+}
+
+export function setQuietRule(patch: Partial<QuietRule>): QuietRule {
+  const next = { ...quietRule(), ...patch };
+  try {
+    window.localStorage.setItem(QUIET_KEY, JSON.stringify(next));
+  } catch {
+    // 存不下就只在这次生效，提醒照默认规则走。
+  }
+  lastSignature = '';
+  return next;
+}
+
+/** 这一时刻是否落在静音时段；跨零点（22:00→06:30）也算。 */
+function inQuiet(atMin: number, rule: QuietRule): boolean {
+  if (!rule.night) return false;
+  const from = toMin(rule.from);
+  const to = toMin(rule.to);
+  if (from === to) return false;
+  return from < to ? atMin >= from && atMin < to : atMin >= from || atMin < to;
+}
+
+/** 这一块要不要响：用户显式设过就听他的，没设过按性质——必做响，弹性不响。 */
+export function remindOn(item: { remind?: 0 | 1; k?: string }): boolean {
+  if (item.remind !== undefined) return item.remind === 1;
+  return item.k === 'core' || item.k === 'hard';
+}
+
+/** 某一天的某一分钟该不该响（周末静音 + 夜间静音）。 */
+export function quietAt(day: Date, atMin: number): boolean {
+  const rule = quietRule();
+  const wd = day.getDay();
+  if (wd === 6 && rule.sat) return true;
+  if (wd === 0 && rule.sun) return true;
+  return inQuiet(atMin, rule);
+}
 
 interface NativeReminder {
   id: string;
@@ -156,6 +222,8 @@ export function nativeReminders(state: LifeState): NativeReminder[] {
       // 半分钟以内排不进去，系统闹钟本身也有延迟
       if (at <= now + 30_000) continue;
       if (statuses[item.id]) continue;
+      if (!remindOn(item)) continue;
+      if (quietAt(day, toMin(item.s))) continue;
       list.push({
         id: `${dayKey}-${item.id}`,
         at,
@@ -226,6 +294,7 @@ export function startReminderLoop(getState: () => LifeState): () => void {
       // 只补「刚过点」的：打开应用时 09:00 的块不该在 23:00 还弹一次。
       if (minutes < start || minutes - start > 5) continue;
       if (statuses[item.id] || hasSent(dayKey, item.id)) continue;
+      if (!remindOn(item) || quietAt(now, start)) continue;
       try {
         const notification = new Notification(`该做：${item.t}`, {
           body: `${item.s}${item.e !== item.s ? `–${item.e}` : ''} · 最低：${minOf(state, item)}`,

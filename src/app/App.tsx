@@ -4,6 +4,8 @@ import ErrorBoundary from './ErrorBoundary';
 import InstallPrompt from './InstallPrompt';
 import IntroScreen from './IntroScreen';
 import { markIntroSeen, readIntroSeen, shouldShowIntro } from './intro';
+import BuildPlan from '../features/onboard/BuildPlan';
+import { markBuilt, shouldBuild } from '../features/onboard/flag';
 import { useLifeState } from '../core/store';
 import { downloadText } from '../core/download';
 import { exportBackup, markBackupDone } from '../core/storage';
@@ -50,6 +52,7 @@ export default function App() {
   useAutoDone(store);
   const [tab, setTab] = useState<Tab>(initialTab);
   const [introOpen, setIntroOpen] = useState(() => shouldShowIntro(readIntroSeen()));
+  const [buildOpen, setBuildOpen] = useState(() => !shouldShowIntro(readIntroSeen()) && shouldBuild());
   const [updateReady, setUpdateReady] = useState(false);
   const [online, setOnline] = useState(() => navigator.onLine);
   const { warnings, saveFailed, loaded, state, retrySave } = store;
@@ -151,11 +154,22 @@ export default function App() {
   const closeIntro = () => {
     setIntroOpen(false);
     markIntroSeen();
+    // 开场之后立刻问「要不要排一张自己的表」，看过就不再问。
+    if (shouldBuild()) setBuildOpen(true);
   };
 
   return (
     <main className="app">
       {introOpen && <IntroScreen onDone={closeIntro} />}
+      {buildOpen && !introOpen && (
+        <BuildPlan
+          store={store}
+          onDone={() => {
+            markBuilt();
+            setBuildOpen(false);
+          }}
+        />
+      )}
       <header className="topbar">
         <div className="brand">
           <span className="brand-en">LIFE LOG</span>
