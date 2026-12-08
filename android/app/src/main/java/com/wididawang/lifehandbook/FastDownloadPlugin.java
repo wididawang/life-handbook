@@ -259,10 +259,10 @@ public class FastDownloadPlugin extends Plugin {
             if (code != 206) throw new IOException("HTTP " + code);
 
             InputStream in = conn.getInputStream();
+            long pos = offset;
             FileOutputStream fos = new FileOutputStream(part, true);
             try {
                 byte[] buffer = new byte[32 * 1024];
-                long pos = offset;
                 long lastPush = 0;
                 int read;
                 while ((read = in.read(buffer)) > 0) {
