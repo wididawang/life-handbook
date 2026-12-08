@@ -391,32 +391,32 @@
 
 .auto-bar {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
   margin: 14px 2px 0;
-  padding: 10px 12px;
+  padding: 12px;
   border-radius: 12px;
   border: 1px dashed rgba(176, 106, 34, 0.3);
   background: rgba(176, 106, 34, 0.06);
 }
 
 .auto-bar-text {
-  flex: 1 1 150px;
-  font-size: 12px;
-  line-height: 1.5;
+  font-size: 12.5px;
+  line-height: 1.65;
   color: #7c571f;
 }
 
-/* 320 宽时文字独占一行，按钮下一行。 */
-@media (max-width: 360px) {
-  .auto-bar-text {
-    flex: 1 1 100%;
-  }
-  .auto-bar .btn {
-    flex: 1 1 0;
-    justify-content: center;
-  }
+/* 两个确认键并排、等宽，指头够得着。 */
+.auto-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.auto-actions .btn {
+  flex: 1 1 0;
+  justify-content: center;
+  min-height: 36px;
 }
 
 .hero-main {

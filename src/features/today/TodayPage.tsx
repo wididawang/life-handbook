@@ -226,15 +226,15 @@ export default function TodayPage({
 
       {autoIds.length > 0 && (
         <div className="auto-bar">
-          <span className="auto-bar-text">
-            {autoIds.length} 块到点自动，还没确认
-          </span>
-          <button type="button" className="btn btn-sm" onClick={() => bulkAuto('done')}>
-            这些都做了
-          </button>
-          <button type="button" className="btn btn-sm" onClick={() => bulkAuto('skip')}>
-            这些都没做
-          </button>
+          <span className="auto-bar-text">在你不在的时候，还有这些卡片没确认哦。</span>
+          <div className="auto-actions">
+            <button type="button" className="btn btn-sm" onClick={() => bulkAuto('done')}>
+              这些都做了
+            </button>
+            <button type="button" className="btn btn-sm" onClick={() => bulkAuto('skip')}>
+              这些都没做
+            </button>
+          </div>
         </div>
       )}
 

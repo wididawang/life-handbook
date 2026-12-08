@@ -1,6 +1,6 @@
 // 离线缓存。Vite 给文件名带哈希，新部署自然换新文件；改这里的缓存逻辑时才动 CACHE_VERSION。
 
-const CACHE_VERSION = 'life-handbook-v39';
+const CACHE_VERSION = 'life-handbook-v40';
 const CORE = [
   './',
   './index.html',
