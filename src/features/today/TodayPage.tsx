@@ -226,9 +226,12 @@ export default function TodayPage({
 
       {autoIds.length > 0 && (
         <div className="auto-bar">
-          <span className="auto-bar-text">在你不在的时候，还有这些卡片没确认哦。</span>
+          <div className="auto-line">
+            <span className="auto-bar-text">在你不在的时候，还有这些卡片没确认哦。</span>
+            <span className="auto-count">共 {autoIds.length} 张</span>
+          </div>
           <div className="auto-actions">
-            <button type="button" className="btn btn-sm" onClick={() => bulkAuto('done')}>
+            <button type="button" className="btn btn-sm btn-primary" onClick={() => bulkAuto('done')}>
               这些都做了
             </button>
             <button type="button" className="btn btn-sm" onClick={() => bulkAuto('skip')}>

@@ -407,6 +407,21 @@
   color: #7c571f;
 }
 
+/* 一句话 + 右上角张数，张数不抢句子。 */
+.auto-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.auto-count {
+  flex: 0 0 auto;
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  color: #a07a45;
+}
+
 /* 两个确认键并排、等宽，指头够得着。 */
 .auto-actions {
   display: flex;
@@ -740,6 +755,10 @@ html[data-theme="dark"] .auto-bar {
 
 html[data-theme="dark"] .auto-bar-text {
     color: #dcb98d;
+  }
+
+html[data-theme="dark"] .auto-count {
+    color: #b08f63;
   }
 
 html[data-theme="dark"] .ring-track {
