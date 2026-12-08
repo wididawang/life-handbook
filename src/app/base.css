@@ -468,7 +468,8 @@ button:disabled {
 .item:hover {
   border-color: #dccbab;
   box-shadow: 0 8px 18px rgba(88, 68, 44, 0.08);
-  transform: translateY(-1px);
+  /* 这里不能给 transform：触屏上点完会一直保留 :hover，
+     卡片带着 transform 就成了 fixed 元素的包含块，弹层会被困在卡片里跑出屏幕。 */
 }
 
 .item-off {

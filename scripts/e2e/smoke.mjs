@@ -131,9 +131,23 @@ async function main() {
     const reloaded = await page.locator('#sec-remind').getAttribute('class');
     check('刷新后折叠状态保持', reloaded === after, `${after} → ${reloaded}`);
 
+    // 3. 计划卡里改时间：滚轮必须贴着屏幕底，不能被卡片的 transform 困在卡片里
+    await openTab(page, `${base}/?tab=plan`);
+    await page.getByRole('button', { name: '改', exact: true }).first().click();
+    await page.waitForTimeout(300);
+    await page.locator('.tf-btn').first().click();
+    await page.waitForTimeout(300);
+    const okBox = await page.locator('.tw-ok').boundingBox();
+    const vh = page.viewportSize()?.height ?? 0;
+    const okBottom = okBox ? okBox.y + okBox.height : -1;
+    check('时间滚轮的确定键在屏幕内', okBottom > 0 && okBottom <= vh, `底边 ${Math.round(okBottom)} / 屏高 ${vh}`);
+    await page.locator('.tw-ok').click();
+    await page.waitForTimeout(300);
+    check('点确定后滚轮关掉', (await page.locator('.tw-mask').count()) === 0);
+
     await context.close();
 
-    // 3. 安卓 WebView 里没有 Notification 这个对象，到这里必须照样能打开
+    // 4. 安卓 WebView 里没有 Notification 这个对象，到这里必须照样能打开
     const bare = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'zh-CN' });
     const barePage = await bare.newPage();
     await barePage.route('**/sw.js', (route) => route.abort());

@@ -3,6 +3,7 @@
 // 用滚动吸附（scroll-snap）而不是自己算惯性：WebView 和各家浏览器的原生滚动都更跟手，
 // 停下就自动对齐到中间那一行，再读 scrollTop 得到选中的是哪个数。
 
+import { createPortal } from 'react-dom';
 import { useEffect, useRef, useState } from 'react';
 import './timeWheel.css';
 
@@ -94,7 +95,7 @@ export default function TimeWheel({ title = '选择时间', value, original, onC
     setM(om);
   };
 
-  return (
+  return createPortal(
     <div className="tw-mask" role="dialog" aria-modal="true" aria-label={title} onClick={onCancel}>
       <div className="tw-sheet" onClick={(e) => e.stopPropagation()}>
         <p className="tw-title">{title}</p>
@@ -123,6 +124,8 @@ export default function TimeWheel({ title = '选择时间', value, original, onC
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    // 挂到 body 上：不受任何卡片容器的影响，位置永远相对屏幕。
+    document.body,
   );
 }
