@@ -9,6 +9,7 @@
  */
 import { registerPlugin } from '@capacitor/core';
 import { Directory, Filesystem } from '@capacitor/filesystem';
+import { logDiag } from './diag';
 import { IS_NATIVE } from './native';
 import { APP_VERSION } from './version';
 
@@ -27,6 +28,7 @@ interface FastDownloadPlugin {
   download(options: { urls: string[]; fileName: string }): Promise<{ path: string; size: number }>;
   peek(): Promise<{ path?: string; size?: number }>;
   consume(): Promise<{ path?: string }>;
+  sha256(options: { path: string }): Promise<{ hash: string; size: number }>;
   addListener(
     event: 'progress',
     listener: (data: { bytes: number; contentLength: number; percent: number; speed: number }) => void,
@@ -42,12 +44,14 @@ export interface ReleaseInfo {
   /** 候选下载地址，按顺序试。 */
   urls: string[];
   size: number;
+  /** 安装包的 SHA-256（大写十六进制）；拿不到就不校验。 */
+  sha256?: string;
 }
 
 interface ReleaseJson {
   tag_name?: string;
   body?: string;
-  assets?: { name?: string; browser_download_url?: string; size?: number }[];
+  assets?: { name?: string; browser_download_url?: string; size?: number; digest?: string }[];
 }
 
 interface ManifestJson {
@@ -56,6 +60,14 @@ interface ManifestJson {
   urls?: string[];
   size?: number;
   notes?: string;
+  sha256?: string;
+}
+
+/** 清单里的哈希统一成大写、去掉 `sha256:` 前缀，方便直接比。 */
+function normalizeHash(value: string | undefined | null): string | undefined {
+  if (!value) return undefined;
+  const hex = value.replace(/^sha256:/i, '').trim().toUpperCase();
+  return /^[0-9A-F]{64}$/.test(hex) ? hex : undefined;
 }
 
 /** 按数字逐段比：'0.3.5' 与 '0.3.10' 不能靠字符串比。 */
@@ -84,6 +96,7 @@ export async function checkAppUpdate(): Promise<ReleaseInfo | null> {
     // 清单不存在或被墙，往下走 Release
   }
 
+  logDiag('info', '清单没拿到，改查 GitHub Release');
   try {
     const response = await fetch(RELEASE_API, {
       cache: 'no-store',
@@ -103,6 +116,7 @@ export async function checkAppUpdate(): Promise<ReleaseInfo | null> {
       notes: (data.body ?? '').trim().slice(0, 400),
       urls: [apk.browser_download_url],
       size: apk.size ?? 0,
+      sha256: normalizeHash(apk.digest),
     };
   } catch {
     return null;
@@ -126,6 +140,7 @@ async function fetchManifest(signal?: AbortSignal): Promise<ReleaseInfo | null> 
     notes: (data.notes ?? '').trim().slice(0, 400),
     urls: urls.length > 0 ? Array.from(new Set(urls)) : [APK_FALLBACK],
     size: data.size ?? 0,
+    sha256: normalizeHash(data.sha256),
   };
 }
 
@@ -167,7 +182,7 @@ async function pickFastest(urls: string[]): Promise<{ order: string[]; probe: st
   return { order: [...usable, ...rest], probe: `可用 ${usable.length}/${urls.length} 个源` };
 }
 
-export type DownloadStage = 'downloading' | 'verifying';
+export type DownloadStage = 'downloading' | 'checking' | 'verifying';
 export type ProgressFn = (percent: number, stage: DownloadStage, speed?: number) => void;
 
 export interface InstallResult {
@@ -175,6 +190,34 @@ export interface InstallResult {
   status: 'installed' | 'blocked' | 'pending' | 'failed';
   /** 失败时给用户看的短原因，能截图就能定位问题。 */
   message?: string;
+}
+
+/** 原生流式算哈希；插件不在（老包）就返回 null。 */
+async function hashWithPlugin(path: string): Promise<string | null> {
+  try {
+    const result = await FastDownload.sha256({ path });
+    return normalizeHash(result.hash) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** 退路：读成 base64 再在 JS 里算。只在原生插件缺失时走，4 MB 的解码内存扛得住。 */
+async function hashInJs(fileName: string): Promise<string | null> {
+  try {
+    const file = await Filesystem.readFile({ path: fileName, directory: Directory.Cache });
+    if (typeof file.data !== 'string') return null;
+    const binary = atob(file.data);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+    const digest = await crypto.subtle.digest('SHA-256', bytes);
+    return Array.from(new Uint8Array(digest))
+      .map((byte) => byte.toString(16).padStart(2, '0'))
+      .join('')
+      .toUpperCase();
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -192,14 +235,17 @@ export async function downloadAndInstall(
 
   const fileName = `life-handbook-${info.version}.apk`;
   let lastError = '未知原因';
+  logDiag('info', `开始下载 ${info.version}`, `${info.urls.length} 个源`);
 
   // 先探一遍再下：慢源会被排到后面，不至于让进度条一直卡着不动
   onProgress?.(0, 'downloading');
   const { order, probe } = await pickFastest(info.urls);
+  logDiag('info', '探源结果', probe);
 
   // 优先走原生多线程下载：4 段并发更快，而且跑在原生线程里，切到别的应用也不会断
   let path: string | null = null;
   let nativeMissing = false;
+  let fromPlugin = false;
   try {
     let listener: { remove: () => Promise<void> } | null = null;
     if (onProgress) {
@@ -215,8 +261,11 @@ export async function downloadAndInstall(
       const result = await FastDownload.download({ urls: order, fileName });
       if (info.size > 0 && result.size > 0 && result.size !== info.size) {
         lastError = `下载不完整（${result.size}/${info.size} 字节）`;
+        logDiag('error', '字节数不符', lastError);
       } else {
         path = result.path;
+        fromPlugin = true;
+        logDiag('info', '下载完成', `${result.size} 字节`);
       }
     } finally {
       if (listener) {
@@ -230,10 +279,12 @@ export async function downloadAndInstall(
   } catch (error) {
     lastError = describe(error);
     nativeMissing = /not implemented|does not have|is not available|not supported/i.test(lastError);
+    logDiag('error', '原生下载失败', lastError);
   }
 
   // 原生插件没注册上（老包或调试环境）才退回单连接下载，其余情况别重下第二遍
   if (!path && nativeMissing) {
+    logDiag('warn', '退回单连接下载');
     for (const url of order) {
       let handle: { remove: () => Promise<void> } | undefined;
       let saved: string | undefined;
@@ -279,12 +330,32 @@ export async function downloadAndInstall(
     }
   }
 
-  if (!path) return { status: 'failed', message: `${lastError}（${probe}）` };
+  if (!path) {
+    logDiag('error', '下载最终失败', `${lastError}（${probe}）`);
+    return { status: 'failed', message: `${lastError}（${probe}）` };
+  }
+
+  // 下完先核一遍内容，对不上就不交给安装器：中间被替换的包看不出大小差别。
+  onProgress?.(100, 'checking');
+  if (info.sha256) {
+    const actual = (fromPlugin ? await hashWithPlugin(path) : null) ?? (await hashInJs(fileName));
+    if (!actual) {
+      logDiag('warn', '算不出安装包哈希，这次跳过校验');
+    } else if (actual !== info.sha256) {
+      logDiag('error', '哈希不符', `${actual} ≠ ${info.sha256}`);
+      return { status: 'failed', message: '安装包校验不通过（可能被替换过），已停止安装' };
+    } else {
+      logDiag('info', '哈希校验通过');
+    }
+  } else {
+    logDiag('warn', '清单里没有哈希，跳过校验');
+  }
 
   onProgress?.(100, 'verifying');
 
   // 人不在 App 里时不硬拉安装界面，否则会被系统拦下来还莫名其妙；等回前台补上
   if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+    logDiag('info', '在后台下完，等回前台再装');
     return { status: 'pending' };
   }
   return installFrom(path);
@@ -306,12 +377,15 @@ async function installFrom(path: string): Promise<InstallResult> {
   try {
     const { allowed } = await ApkInstaller.canInstall();
     if (!allowed) {
+      logDiag('warn', '没有安装未知应用权限');
       await ApkInstaller.openSettings();
       return { status: 'blocked' };
     }
     await ApkInstaller.install({ path });
+    logDiag('info', '已拉起安装界面');
     return { status: 'installed' };
   } catch (error) {
+    logDiag('error', '拉起安装器失败', describe(error));
     return { status: 'failed', message: describe(error) };
   }
 }

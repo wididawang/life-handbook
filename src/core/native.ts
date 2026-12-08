@@ -12,6 +12,7 @@ import { Capacitor } from '@capacitor/core';
 import { Directory, Encoding, Filesystem } from '@capacitor/filesystem';
 import { SplashScreen } from '@capacitor/splash-screen';
 import { StatusBar, Style } from '@capacitor/status-bar';
+import { logDiag } from './diag';
 import { STORAGE_KEYS } from './types';
 
 /** 这里不 import storage：两边互相引用没必要，只是取一下 localStorage。 */
@@ -53,10 +54,92 @@ async function writeOnce(json: string): Promise<void> {
   writing = true;
   try {
     await Filesystem.writeFile({ path: FILE_NAME, directory: DIR, data: json, encoding: Encoding.UTF8 });
+    await backupOnce(json);
   } catch {
     // 写不进去（空间满、权限异常）不该打断用户操作，localStorage 那份还在。
   } finally {
     writing = false;
+  }
+}
+
+/** 自动备份的目录与保留份数。 */
+const BACKUP_DIR = 'backups';
+const BACKUP_KEEP = 7;
+let backupDay = '';
+
+function dayStamp(date = new Date()): string {
+  const pad = (value: number): string => String(value).padStart(2, '0');
+  return `${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}`;
+}
+
+/**
+ * 每天留一份带日期的备份，只保留最近 7 份。
+ *
+ * 主文件是「最新状态」，被写坏或被误覆盖时只能靠它；备份不显示在界面上，
+ * 只有「更多 → 数据 → 从本机备份恢复」会去读。
+ */
+async function backupOnce(json: string): Promise<void> {
+  if (!IS_NATIVE) return;
+  const day = dayStamp();
+  if (day === backupDay) return;
+  backupDay = day;
+  try {
+    await Filesystem.mkdir({ path: BACKUP_DIR, directory: DIR, recursive: true });
+    await Filesystem.writeFile({
+      path: `${BACKUP_DIR}/life-handbook-${day}.json`,
+      directory: DIR,
+      data: json,
+      encoding: Encoding.UTF8,
+    });
+
+    const listing = await Filesystem.readdir({ path: BACKUP_DIR, directory: DIR });
+    const names = listing.files
+      .map((item) => item.name)
+      .filter((name) => name.startsWith('life-handbook-') && name.endsWith('.json'))
+      .sort();
+    for (const name of names.slice(0, Math.max(0, names.length - BACKUP_KEEP))) {
+      await Filesystem.deleteFile({ path: `${BACKUP_DIR}/${name}`, directory: DIR }).catch(() => {});
+    }
+    logDiag('info', `自动备份 ${day}`);
+  } catch (error) {
+    // 备份失败不该影响正常保存，记一条就够
+    logDiag('warn', '自动备份失败', String(error));
+  }
+}
+
+export interface BackupEntry {
+  name: string;
+  /** 20261208 这种八位日期，用来显示和排序。 */
+  day: string;
+}
+
+/** 列出本机自动备份，新的在前。 */
+export async function listBackups(): Promise<BackupEntry[]> {
+  if (!IS_NATIVE) return [];
+  try {
+    const listing = await Filesystem.readdir({ path: BACKUP_DIR, directory: DIR });
+    return listing.files
+      .map((item) => item.name)
+      .filter((name) => /^life-handbook-\d{8}\.json$/.test(name))
+      .map((name) => ({ name, day: name.slice('life-handbook-'.length, -'.json'.length) }))
+      .sort((a, b) => b.day.localeCompare(a.day));
+  } catch {
+    return [];
+  }
+}
+
+/** 读某一份自动备份，读不出来返回 null。 */
+export async function readBackup(name: string): Promise<string | null> {
+  if (!IS_NATIVE) return null;
+  try {
+    const file = await Filesystem.readFile({
+      path: `${BACKUP_DIR}/${name}`,
+      directory: DIR,
+      encoding: Encoding.UTF8,
+    });
+    return typeof file.data === 'string' && file.data.length > 1 ? file.data : null;
+  } catch {
+    return null;
   }
 }
 

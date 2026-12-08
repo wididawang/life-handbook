@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { readDiag } from '../../core/diag';
 import { downloadText } from '../../core/download';
 import { newId } from '../../core/ids';
 import {
@@ -31,8 +32,13 @@ import { checkForUpdate } from '../../core/update';
 import { checkAppUpdate, downloadAndInstall } from '../../core/appUpdate';
 import { useCardFold } from '../../ui/cardFold';
 import { buildFeedbackText, feedbackReady, submitFeedback } from '../../core/feedback';
-import { IS_NATIVE } from '../../core/native';
-import { reminderEnabled, reminderSupported, setReminderEnabled } from '../../core/remind';
+import { IS_NATIVE, listBackups, readBackup, type BackupEntry } from '../../core/native';
+import {
+  refreshNativeReminders,
+  reminderEnabled,
+  reminderSupported,
+  setReminderEnabled,
+} from '../../core/remind';
 import { readTheme, setThemeMode, THEME_MODES, type ThemeMode } from '../../core/theme';
 import { anniInfo } from './anni';
 import { buildMonthDetailCsv, buildMonthSummaryCsv } from './exportCsv';
@@ -78,6 +84,9 @@ export default function MorePage({ store }: { store: LifeStore }) {
   /** 导入前的数据快照：万一选错文件，还能一键退回去。 */
   const undoRef = useRef<LifeState | null>(null);
   const [canUndo, setCanUndo] = useState(false);
+  /** 本机自动备份列表；null 表示还没展开查过。 */
+  const [autoBackups, setAutoBackups] = useState<BackupEntry[] | null>(null);
+  const [busyBackup, setBusyBackup] = useState(false);
 
   const backupAt = lastBackupAt();
   const backupDays = backupAt ? Math.floor((Date.now() - backupAt) / 86_400_000) : -1;
@@ -187,6 +196,51 @@ export default function MorePage({ store }: { store: LifeStore }) {
     say('记录已导出');
   };
 
+  /** 本机每天自动留的那几份：不出现在界面上，只有这里能看见。 */
+  const showAutoBackups = async (): Promise<void> => {
+    if (!IS_NATIVE) {
+      say('自动备份只存在于 App 里');
+      return;
+    }
+    if (autoBackups) {
+      setAutoBackups(null);
+      return;
+    }
+    setBusyBackup(true);
+    const list = await listBackups();
+    setBusyBackup(false);
+    setAutoBackups(list);
+    say(list.length ? `找到 ${list.length} 份自动备份` : '还没有自动备份，改点东西再回来看看');
+  };
+
+  const restoreAuto = async (entry: BackupEntry): Promise<void> => {
+    const label = `${entry.day.slice(4, 6)}月${entry.day.slice(6, 8)}日`;
+    if (!window.confirm(`用 ${label} 的自动备份覆盖现在的数据？`)) return;
+    setBusyBackup(true);
+    const text = await readBackup(entry.name);
+    setBusyBackup(false);
+    if (!text) {
+      say('这份备份读不出来');
+      return;
+    }
+    const result = importBackup(text);
+    if (!result.ok) {
+      say(`恢复失败：${result.error}`);
+      return;
+    }
+    undoRef.current = state;
+    setCanUndo(true);
+    replaceState(result.state);
+    setAutoBackups(null);
+    say(`已恢复到 ${label}，点「撤回导入」可以退回去`);
+  };
+
+  const exportDiagLog = async (): Promise<void> => {
+    const text = await readDiag();
+    downloadText(`生活手帐诊断-${todayKeyValue}.txt`, text, 'text/plain');
+    say('诊断记录已导出');
+  };
+
   const checkUpdate = async (): Promise<void> => {
     // App 里没有「刷新页面」这回事，只能是下载整包再装一次。
     if (IS_NATIVE) {
@@ -264,11 +318,19 @@ export default function MorePage({ store }: { store: LifeStore }) {
     const ok = await setReminderEnabled(on);
     if (!ok) {
       setRemember(reminderEnabled());
-      say('没拿到通知权限，去浏览器设置里允许后再打开');
+      say(IS_NATIVE ? '没拿到通知权限，去系统设置里允许通知后再打开' : '没拿到通知权限，去浏览器设置里允许后再打开');
       return;
     }
     setRemember(on);
-    say(on ? '开着应用时会到点提醒' : '已关掉到点提醒');
+    // App 里立刻排一次系统闹钟，不用等下一轮的定时器
+    if (on && IS_NATIVE) void refreshNativeReminders(state);
+    say(
+      on
+        ? IS_NATIVE
+          ? '已开启，到点由系统闹钟提醒，退出应用也会响'
+          : '开着应用时会到点提醒'
+        : '已关掉到点提醒',
+    );
   };
 
   const pickTheme = (mode: ThemeMode): void => {
@@ -524,7 +586,9 @@ export default function MorePage({ store }: { store: LifeStore }) {
           到点提醒我
         </label>
         <p className="hint">
-          只在应用开着时生效：到点后 5 分钟内还没勾，会弹一条通知。纯本地应用没有后台推送，关掉页面就不会响。
+          {IS_NATIVE
+            ? '时间一到由系统闹钟提醒，退出应用、锁屏也会响。少数机型的省电策略会推迟几分钟，把本应用加进「后台不限制」名单最稳。'
+            : '只在应用开着时生效：到点后 5 分钟内还没勾，会弹一条通知。关掉页面就不会响。'}
         </p>
       </section>
 
@@ -626,7 +690,55 @@ export default function MorePage({ store }: { store: LifeStore }) {
           <button type="button" className="btn" onClick={exportNotes}>
             导出全部记录 Markdown
           </button>
+          <button type="button" className="btn" onClick={() => void exportDiagLog()}>
+            导出诊断记录
+          </button>
         </div>
+
+        {IS_NATIVE && (
+          <div className="data-actions">
+            <button
+              type="button"
+              className="btn"
+              disabled={busyBackup}
+              onClick={() => void showAutoBackups()}
+            >
+              {autoBackups ? '收起自动备份' : busyBackup ? '正在读…' : '本机自动备份'}
+            </button>
+            <span className="hint">每天自动存一份，留最近 7 份</span>
+          </div>
+        )}
+
+        {autoBackups && (
+          <ul className="list auto-backups">
+            {autoBackups.length === 0 && (
+              <li className="item">
+                <div className="item-body">
+                  <div className="note-text">还没有自动备份，改点东西再回来看看</div>
+                </div>
+              </li>
+            )}
+            {autoBackups.map((entry) => (
+              <li key={entry.name} className="item">
+                <div className="item-body">
+                  <div className="note-text">
+                    {Number(entry.day.slice(4, 6))} 月 {Number(entry.day.slice(6, 8))} 日
+                  </div>
+                </div>
+                <div className="item-actions">
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    disabled={busyBackup}
+                    onClick={() => void restoreAuto(entry)}
+                  >
+                    恢复
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
 
         <p className="hint">
           本机数据约 {usedKB} KB

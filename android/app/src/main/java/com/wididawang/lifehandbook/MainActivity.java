@@ -10,6 +10,7 @@ public class MainActivity extends BridgeActivity {
         // 必须在 super.onCreate 之前注册，BridgeActivity 初始化时才认得到这个插件。
         registerPlugin(ApkInstallerPlugin.class);
         registerPlugin(FastDownloadPlugin.class);
+        registerPlugin(ReminderPlugin.class);
         super.onCreate(savedInstanceState);
     }
 }

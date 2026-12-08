@@ -92,9 +92,9 @@ export function setUpdateProgress(percent: number, speed = 0, total = 0): void {
 }
 
 /** 下载完了但还没装：告诉用户现在在干什么，别让它停在 100% 一动不动。 */
-export function setUpdateStage(text: string): void {
+export function setUpdateStage(text: string, detail = '下载完成'): void {
   if (titleEl) titleEl.textContent = text;
-  if (subEl) subEl.textContent = '下载完成';
+  if (subEl) subEl.textContent = detail;
   if (barFill) barFill.style.width = '100%';
   if (numEl) numEl.textContent = '100%';
   if (tipEl) tipEl.textContent = '接下来会弹出系统安装界面，点「安装」就完成更新。';

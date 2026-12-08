@@ -12,7 +12,8 @@
     "visual": "npm run build && node scripts/visual/run.mjs",
     "visual:shots": "npm run build && node scripts/visual/run.mjs --shots",
     "visual:update": "npm run build && node scripts/visual/run.mjs --update",
-    "visual:rebuild": "npm run build && node scripts/visual/run.mjs --rebuild"
+    "visual:rebuild": "npm run build && node scripts/visual/run.mjs --rebuild",
+    "e2e": "npm run build && node scripts/e2e/smoke.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^8.6.3",

@@ -70,7 +70,8 @@ async function promptUpdate(): Promise<void> {
   showUpdateProgress(info.version);
   const result = await downloadAndInstall(info, (percent, stage, speed) => {
     setUpdateProgress(percent, speed, info.size);
-    if (stage === 'verifying') setUpdateStage('下载完成，正在打开安装界面…');
+    if (stage === 'checking') setUpdateStage('下载完成', '正在校验安装包…');
+    if (stage === 'verifying') setUpdateStage('正在打开安装界面…', '点「安装」就完成更新');
   });
 
   if (result.status === 'installed') {

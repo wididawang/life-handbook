@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { TAGS } from '../../data/builtin';
 import type { DateKey, Note } from '../../core/types';
 import { addNote, removeNote, restoreNote, updateNote } from '../../core/mutations';
@@ -12,6 +12,14 @@ import './notes.css';
 
 /** 一条记录的字数上限：够写清楚一天，又不至于把 localStorage 撑爆。 */
 const MAX_NOTE = 500;
+
+/**
+ * 一次先画几天的记录。
+ *
+ * 攒了几百天后，把所有分组一次性渲染出来会明显卡（每条都有输入框和两个按钮）。
+ * 先画最近的一批，想看更早的点一下再往下接。
+ */
+const PAGE_DAYS = 8;
 
 function formatDay(key: DateKey, today: DateKey): string {
   const date = parseKey(key);
@@ -32,6 +40,7 @@ export default function NotesPage({ store }: { store: LifeStore }) {
   const [draftTag, setDraftTag] = useState('');
   const [draftHm, setDraftHm] = useState('');
   const { items: notices, say: setNotice } = useFlash(5000);
+  const [shownDays, setShownDays] = useState(PAGE_DAYS);
 
   // 编辑标签时给已有标签留个下拉，手打过的自定义标签也能直接选回来。
   const tagOptions = useMemo(() => {
@@ -62,6 +71,11 @@ export default function NotesPage({ store }: { store: LifeStore }) {
   }, [state.notes, query, filterTag, span, today]);
 
   const total = groups.reduce((sum, group) => sum + group.notes.length, 0);
+  // 换筛选条件就回到第一批，不然筛完之后可能一片空白
+  useEffect(() => {
+    setShownDays(PAGE_DAYS);
+  }, [query, filterTag, span]);
+  const visible = groups.slice(0, shownDays);
   const filtering = Boolean(query.trim() || filterTag || span !== 'all');
   // 一条都还没写过的时候，搜索和标签都是摆设，先把它们收起来。
   const saved = useMemo(
@@ -215,7 +229,7 @@ export default function NotesPage({ store }: { store: LifeStore }) {
         </p>
       )}
 
-      {groups.map((group) => (
+      {visible.map((group) => (
         <div key={group.key} className="note-group">
           <p className="note-group-title">{formatDay(group.key, today)}</p>
           <ul className="list">
@@ -304,6 +318,14 @@ export default function NotesPage({ store }: { store: LifeStore }) {
           <option key={item} value={item} />
         ))}
       </datalist>
+
+      {groups.length > visible.length && (
+        <div className="form-actions">
+          <button type="button" className="btn" onClick={() => setShownDays((days) => days + PAGE_DAYS)}>
+            加载更早的记录（还有 {groups.length - visible.length} 天）
+          </button>
+        </div>
+      )}
 
       <Toast items={notices} />
 

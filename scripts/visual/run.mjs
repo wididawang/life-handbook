@@ -470,6 +470,8 @@ async function warnIfStale() {
 async function main() {
   const items = cases();
   if (!items.length) throw new Error('没有匹配的用例');
+  // 只重建自己确认过的那几张：改一页就只刷那一页，别拿全量 --rebuild 顺手把 bug 一起写进基线
+  if (ONLY) console.log(`--only=${ONLY}：只处理 ${items.length} 个用例，其余基线原样保留`);
 
   await fs.stat(path.join(DIST, 'index.html')).catch(() => {
     throw new Error('dist/ 里没有 index.html，先跑 npm run build');
