@@ -229,19 +229,6 @@ export default function App() {
           <span className="brand-en">LIFE LOG</span>
           <span className="brand-cn">生活手帐</span>
         </div>
-        <nav className="tabs">
-          {TABS.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              className={`tab${tab === item.id ? ' on' : ''}`}
-              aria-current={tab === item.id ? 'page' : undefined}
-              onClick={() => goTab(item.id)}
-            >
-              {item.label}
-            </button>
-          ))}
-        </nav>
       </header>
 
       {updateReady && (
@@ -316,6 +303,21 @@ export default function App() {
           </Suspense>
         </ErrorBoundary>
       </div>
+
+      {/* 六个页面放在屏幕底部，拇指够得着。 */}
+      <nav className="tabs" aria-label="页面切换">
+        {TABS.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            className={`tab${tab === item.id ? ' on' : ''}`}
+            aria-current={tab === item.id ? 'page' : undefined}
+            onClick={() => goTab(item.id)}
+          >
+            {item.label}
+          </button>
+        ))}
+      </nav>
       <InstallPrompt />
     </main>
   );
