@@ -138,6 +138,9 @@ async function main() {
 
     // 3. 计划卡里改时间：滚轮必须贴着屏幕底，不能被卡片的 transform 困在卡片里
     await openTab(page, `${base}/?tab=plan`);
+    // 时段默认收起，先点开上午，里面有「改」。
+    await page.locator('.part-toggle').first().click();
+    await page.waitForTimeout(300);
     await page.getByRole('button', { name: '改', exact: true }).first().click();
     await page.waitForTimeout(300);
     await page.locator('.tf-btn').first().click();

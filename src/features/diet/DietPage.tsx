@@ -101,7 +101,7 @@ function BodyCard({
   onWeight: (kg: number) => void;
   onClear: () => void;
 }) {
-  const [open, setOpen] = useState(!body);
+  const [open, setOpen] = useState(false);
   const [sex, setSex] = useState<BodyProfile['sex']>(body?.sex ?? 'm');
   const [age, setAge] = useState(String(body?.age ?? 30));
   const [h, setH] = useState(String(body?.h ?? 170));
@@ -113,67 +113,91 @@ function BodyCard({
   const targets = body ? targetsOf(body) : null;
 
   const save = (): void => {
+    // 手滑多打一位也能救回来，别拿 170 岁、66 cm 去算
+    const clamp = (v: number, lo: number, hi: number): number =>
+      Math.min(hi, Math.max(lo, Number.isFinite(v) ? v : lo));
     const profile: BodyProfile = {
       sex,
-      age: Number(age),
-      h: Number(h),
-      w: Number(w),
-      tw: Number(tw),
+      age: clamp(Number(age), 10, 100),
+      h: clamp(Number(h), 100, 250),
+      w: clamp(Number(w), 25, 300),
+      tw: clamp(Number(tw), 25, 300),
       act,
     };
+    setAge(String(profile.age));
+    setH(String(profile.h));
+    setW(String(profile.w));
+    setTw(String(profile.tw));
     onSave(profile);
     setOpen(false);
   };
 
   return (
     <section className="card body-card">
-      <div className="section-head">
+      <div className="section-head body-head" onClick={() => setOpen((v) => !v)}>
         <div>
           <h3>身体数据</h3>
           <p className="hint">
             {body
               ? `${body.sex === 'm' ? '男' : '女'} · ${body.age} 岁 · ${body.h} cm · 目标 ${body.tw} kg`
-              : '填一次，之后按克数给建议。'}
+              : '还没填，展开填一次。'}
           </p>
         </div>
-        <div className="form-actions">
-          {body && (
-            <button type="button" className="btn btn-sm" onClick={() => setOpen((v) => !v)}>
-              {open ? '收起' : '改'}
-            </button>
-          )}
-        </div>
+        <button
+          type="button"
+          className="btn btn-sm"
+          onClick={(e) => {
+            e.stopPropagation();
+            setOpen((v) => !v);
+          }}
+        >
+          {open ? '收起' : '展开'}
+        </button>
       </div>
 
-      {body && targets && !open && (
-        <>
+      {!open &&
+        (body && targets ? (
           <p className="body-line">
             每天大约 <b>{targets.kcal}</b> kcal · 蛋白 <b>{targets.p}</b> g · 蔬菜 <b>{targets.veg}</b> g · 碳水{' '}
             <b>{targets.carb}</b> g
           </p>
-          <div className="weigh-row">
-            <label className="field">
-              <span>今天体重（kg）</span>
-              <input
-                type="number"
-                inputMode="decimal"
-                step="0.1"
-                value={weighIn}
-                onChange={(e) => setWeighIn(e.target.value)}
-                placeholder="比如 64.8"
-              />
-            </label>
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={() => {
-                const kg = Number(weighIn);
-                if (Number.isFinite(kg) && kg > 20) onWeight(kg);
-              }}
-            >
-              记下
-            </button>
-          </div>
+        ) : (
+          <p className="hint">填了才知道一天该吃多少克。</p>
+        ))}
+
+      {open && (
+        <>
+          {body && targets && (
+            <p className="body-line">
+              每天大约 <b>{targets.kcal}</b> kcal · 蛋白 <b>{targets.p}</b> g · 蔬菜 <b>{targets.veg}</b> g · 碳水{' '}
+              <b>{targets.carb}</b> g
+            </p>
+          )}
+          {body && (
+            <div className="weigh-row">
+              <label className="field">
+                <span>今天体重（kg）</span>
+                <input
+                  type="number"
+                  inputMode="decimal"
+                  step="0.1"
+                  value={weighIn}
+                  onChange={(e) => setWeighIn(e.target.value)}
+                  placeholder="比如 64.8"
+                />
+              </label>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => {
+                  const kg = Number(weighIn);
+                  if (Number.isFinite(kg) && kg > 20) onWeight(kg);
+                }}
+              >
+                记下
+              </button>
+            </div>
+          )}
           <p className="hint">参考值，不代替医生意见；只在本机。</p>
         </>
       )}
@@ -243,6 +267,7 @@ export default function DietPage({ store }: { store: LifeStore }) {
   const [picked, setPicked] = useState<Weekday | null>(null);
   const weekday = picked ?? todayWeekday;
   const [editing, setEditing] = useState(false);
+  const [coachOpen, setCoachOpen] = useState(false);
   const [kb, setKb] = useState<HealthKbState>(loadHealthKb);
   const [syncing, setSyncing] = useState(false);
   const { items: notices, say: setNotice } = useFlash(5000);
@@ -411,7 +436,7 @@ export default function DietPage({ store }: { store: LifeStore }) {
 
       {coach && (
         <section className="card coach-card">
-          <div className="section-head">
+          <div className="section-head coach-head" onClick={() => setCoachOpen((v) => !v)}>
             <div>
               <h3>饮食分析师</h3>
               <p className="hint">
@@ -424,31 +449,42 @@ export default function DietPage({ store }: { store: LifeStore }) {
             <button
               type="button"
               className="btn btn-sm"
-              onClick={() => void sync()}
-              disabled={syncing}
+              onClick={(e) => {
+                e.stopPropagation();
+                setCoachOpen((v) => !v);
+              }}
             >
-              {syncing ? '同步中…' : '更新知识包'}
+              {coachOpen ? '收起' : '展开'}
             </button>
           </div>
-          <div className="coach-gaps">
-            {coach.gaps.map((gap) => (
-              <div key={gap.label} className="coach-gap">
-                <span>{gap.label}</span>
-                <b>
-                  {gap.now} / {gap.target} {gap.unit}
-                </b>
+          {coachOpen && (
+            <>
+              <div className="coach-gaps">
+                {coach.gaps.map((gap) => (
+                  <div key={gap.label} className="coach-gap">
+                    <span>{gap.label}</span>
+                    <b>
+                      {gap.now} / {gap.target} {gap.unit}
+                    </b>
+                  </div>
+                ))}
               </div>
-            ))}
-          </div>
-          <ul className="coach-lines">
-            {coach.lines.map((line) => (
-              <li key={line}>{line}</li>
-            ))}
-          </ul>
-          <p className="hint">
-            健康知识包 v{kb.pack.version} · {kb.source === 'offline' ? '离线内置' : '已同步'}
-            {kb.checkedAt ? ` · ${kb.checkedAt}` : ''}
-          </p>
+              <ul className="coach-lines">
+                {coach.lines.map((line) => (
+                  <li key={line}>{line}</li>
+                ))}
+              </ul>
+              <p className="hint">
+                健康知识包 v{kb.pack.version} · {kb.source === 'offline' ? '离线内置' : '已同步'}
+                {kb.checkedAt ? ` · ${kb.checkedAt}` : ''}
+              </p>
+              <div className="form-actions">
+                <button type="button" className="btn btn-sm" onClick={() => void sync()} disabled={syncing}>
+                  {syncing ? '同步中…' : '更新知识包'}
+                </button>
+              </div>
+            </>
+          )}
         </section>
       )}
 

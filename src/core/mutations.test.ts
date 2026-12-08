@@ -76,16 +76,16 @@ describe('template mutations', () => {
 
   it('resets a whole table back to defaults in one step', () => {
     let state = emptyState();
-    state = updatePlanEdit(state, 'wk', 'g1', { s: '19:10' });
-    state = deletePlanItem(state, 'wk', 'b2');
-    state = setMin(state, 'g1', '10min');
-    state = setMin(state, 'b3', '5min'); // 只改过最低线、没别的改动
+    state = updatePlanEdit(state, 'wk', 'f1', { s: '12:30' });
+    state = deletePlanItem(state, 'wk', 'b1');
+    state = setMin(state, 'w1', '10min');
+    state = setMin(state, 'h1', '5min'); // 只改过最低线、没别的改动
     state = setMin(state, 'rw1', '3min'); // 另一张表的，不该被清
 
     const reset = resetPlanTable(state, 'wk');
     expect(reset.planEdit.wk).toEqual({});
-    expect(reset.min.g1).toBeUndefined();
-    expect(reset.min.b3).toBeUndefined();
+    expect(reset.min.w1).toBeUndefined();
+    expect(reset.min.h1).toBeUndefined();
     expect(reset.min.rw1).toBe('3min');
     // 另一张表不动。
     expect(state.planEdit.rest).toEqual(reset.planEdit.rest);

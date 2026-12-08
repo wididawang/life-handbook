@@ -69,11 +69,15 @@ const SECTIONS = [
 
 export default function MorePage({ store }: { store: LifeStore }) {
   const { state, update, replaceState } = store;
-  // 卡多页长，默认把不常动的几张收起来，其余展开
-  const { folded, toggle, openOnClick } = useCardFold(
-    ['anni', 'habit', 'remind', 'theme', 'data', 'feedback'],
-    ['anni', 'theme', 'data'],
-  );
+  // 卡多页长，全部先收起，想用哪张点开哪张
+  const { folded, toggle, openOnClick } = useCardFold([
+    'anni',
+    'habit',
+    'remind',
+    'theme',
+    'data',
+    'feedback',
+  ]);
   const todayKeyValue = useTodayKey();
   const [title, setTitle] = useState('');
   const [date, setDate] = useState(todayKey);

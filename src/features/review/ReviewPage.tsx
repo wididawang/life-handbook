@@ -13,6 +13,8 @@ export default function ReviewPage({ store }: { store: LifeStore }) {
   const { state } = store;
   // 用「相对今天第几周」记位置，跨过零点时整页自然跟着往后挪，不会卡在上周。
   const [offset, setOffset] = useState(0);
+  // 模块达标表折着放，想看再点开
+  const [modOpen, setModOpen] = useState(false);
   const todayKeyValue = useTodayKey();
   const today = useMemo(() => parseKey(todayKeyValue), [todayKeyValue]);
   const reference = useMemo(() => addDays(today, offset * 7), [today, offset]);
@@ -140,31 +142,35 @@ export default function ReviewPage({ store }: { store: LifeStore }) {
           <h2>各模块达标</h2>
           <p className="hint">这周每天的必做与弹性项都算在内。</p>
         </div>
+        <button type="button" className="btn btn-sm" onClick={() => setModOpen((v) => !v)}>
+          {modOpen ? '收起' : '展开'}
+        </button>
       </div>
 
-      {modules.length === 0 ? (
-        <p className="empty">这一周还没记录，今天记一天就有数据了。</p>
-      ) : (
-        <div className="card module-list">
-          {modules.map((mod) => {
-            const pctValue = pct(mod.o, mod.t);
-            const tone = mod.p >= 0.75 ? 'good' : mod.p <= 0.34 ? 'bad' : 'mid';
-            return (
-              <div key={mod.m} className="module-row">
-                <div className="module-head">
-                  <b>{mod.m}</b>
-                  <span>
-                    {mod.o} / {mod.t}
-                  </span>
+      {modOpen &&
+        (modules.length === 0 ? (
+          <p className="empty">这一周还没记录，今天记一天就有数据了。</p>
+        ) : (
+          <div className="card module-list">
+            {modules.map((mod) => {
+              const pctValue = pct(mod.o, mod.t);
+              const tone = mod.p >= 0.75 ? 'good' : mod.p <= 0.34 ? 'bad' : 'mid';
+              return (
+                <div key={mod.m} className="module-row">
+                  <div className="module-head">
+                    <b>{mod.m}</b>
+                    <span>
+                      {mod.o} / {mod.t}
+                    </span>
+                  </div>
+                  <div className="progress">
+                    <div className={`progress-fill progress-${tone}`} style={{ width: `${pctValue}%` }} />
+                  </div>
                 </div>
-                <div className="progress">
-                  <div className={`progress-fill progress-${tone}`} style={{ width: `${pctValue}%` }} />
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
+              );
+            })}
+          </div>
+        ))}
 
       <div className="section-head section-gap">
         <div>

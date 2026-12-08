@@ -229,6 +229,12 @@ html[data-theme="dark"] .status-btn.is-bad {
   margin: 12px 0;
 }
 
+/* 整条标题都能点，展开收起不用非去点那个小按钮 */
+.body-head,
+.coach-head {
+  cursor: pointer;
+}
+
 .coach-gaps {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

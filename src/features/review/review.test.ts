@@ -28,7 +28,7 @@ describe('buildWeeklyReview', () => {
     expect(review.totalMust).toBeGreaterThan(0);
     expect(review.doneMust).toBeGreaterThanOrEqual(2);
     expect(review.ratio).toBeGreaterThan(0);
-    const sleep = review.modules.find((m) => m.m === '睡眠');
+    const sleep = review.modules.find((m) => m.m === '其他');
     expect(sleep?.o).toBeGreaterThanOrEqual(1);
     expect(review.modules[0].p).toBeGreaterThanOrEqual(
       review.modules[review.modules.length - 1].p,

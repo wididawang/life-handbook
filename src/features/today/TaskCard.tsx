@@ -103,12 +103,14 @@ export function TaskCard({
       </div>
 
       <h2 className="task-card-title">{item.t}</h2>
-      <p className="task-card-meta">{item.m}</p>
+      {item.m && <p className="task-card-meta">{item.m}</p>}
 
-      <p className="task-card-min">
-        <span>最低线</span>
-        {minimum}
-      </p>
+      {minimum && minimum !== '—' && (
+        <p className="task-card-min">
+          <span>最低线</span>
+          {minimum}
+        </p>
+      )}
 
       {status === 'auto' && (
         <p className="task-card-auto">

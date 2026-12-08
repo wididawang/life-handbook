@@ -120,7 +120,7 @@ describe('CSV export', () => {
       days: { '2026-12-01': { st: { w1: 'done' } } },
     }).state;
     const data = buildMonthDetailCsv(state, new Date(2026, 11, 1));
-    expect(data.csv).toContain('起床');
+    expect(data.csv).toContain('待定义');
     expect(data.csv).toContain('已完成');
     expect(data.csv).toContain('未记录');
   });

@@ -17,8 +17,8 @@ const legacy = {
   diet: { '5': { b: '鸡蛋', l: '米饭', d: '鱼', s: '坚果' } },
   planEdit: {
     wk: {
-      g1: { s: '19:10', e: '19:35', t: '健身', k: 'core', m: '健身' },
-      n1: { del: 1 },
+      f1: { s: '12:30', e: '13:10', t: '午饭', k: 'flex', m: '吃饭' },
+      j1: { del: 1 },
     },
     rest: {},
   },
@@ -54,14 +54,14 @@ describe('normalizeState', () => {
     expect(state.days['2026-12-04'].nt).toEqual({ w1: '早起了' });
     expect(state.min).toEqual({ w1: '起床' });
     expect(state.diet['5']).toEqual({ b: '鸡蛋', l: '米饭', d: '鱼', s: '坚果' });
-    expect(state.planEdit.wk.g1).toEqual({
-      s: '19:10',
-      e: '19:35',
-      t: '健身',
-      k: 'core',
-      m: '健身',
+    expect(state.planEdit.wk.f1).toEqual({
+      s: '12:30',
+      e: '13:10',
+      t: '午饭',
+      k: 'flex',
+      m: '吃饭',
     });
-    expect(state.planEdit.wk.n1.del).toBe(1);
+    expect(state.planEdit.wk.j1.del).toBe(1);
     expect(state.tasks).toHaveLength(1);
     expect(state.notes['2026-12-04']).toHaveLength(1);
     expect(state.anni[0].repeat).toBe(true);
@@ -84,12 +84,12 @@ describe('planFor / calc', () => {
   it('applies edits, deletions and custom tasks', () => {
     const items = planFor(state, friday);
     const ids = items.map((i) => i.id);
-    expect(ids).toContain('g1');
-    expect(ids).not.toContain('n1');
+    expect(ids).toContain('f1');
+    expect(ids).not.toContain('j1');
     expect(ids).toContain('t1');
-    const g1 = items.find((i) => i.id === 'g1');
-    expect(g1?.s).toBe('19:10');
-    expect(g1?.ed).toBe(1);
+    const f1 = items.find((i) => i.id === 'f1');
+    expect(f1?.s).toBe('12:30');
+    expect(f1?.ed).toBe(1);
   });
 
   it('respects rest-day tables and weekday-only items', () => {

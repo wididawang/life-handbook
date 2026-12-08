@@ -5,7 +5,7 @@ import { emptyState } from './schema';
 import { keyOf } from './time';
 import type { LifeState, Task } from './types';
 
-// 2026-12-07 是周一：工作日表里「起床」06:40 结束，「健身」只在周一/三/五 19:00。
+// 2026-12-07 是周一。默认表里早上第一块 07:00–08:00。
 const MONDAY = new Date(2026, 11, 7, 6, 39);
 const at = (h: number, m: number): Date => new Date(2026, 11, 7, h, m);
 
@@ -28,9 +28,9 @@ describe('dueForAutoDone', () => {
   });
 
   it('到了结束时间就补，还没到的块不补', () => {
-    const due = dueForAutoDone(emptyState(), at(7, 30));
+    const due = dueForAutoDone(emptyState(), at(8, 30));
     expect(due).toContain('w1');
-    expect(due).toContain('b1');
+    expect(due).not.toContain('b1');
     expect(due).not.toContain('j1');
   });
 
@@ -40,10 +40,10 @@ describe('dueForAutoDone', () => {
     expect(dueForAutoDone(state, at(9, 0))).not.toContain('w1');
   });
 
-  it('今天不排的块不补', () => {
+  it('22 点收工：白天都补上，夜里那块还没到点', () => {
     const due = dueForAutoDone(emptyState(), at(22, 0));
-    expect(due).not.toContain('s1'); // 副业只在周二 / 周四
-    expect(due).toContain('g1'); // 健身在周一
+    expect(due).toContain('c2');
+    expect(due).not.toContain('h1');
   });
 
   it('跨零点的块留到明天', () => {

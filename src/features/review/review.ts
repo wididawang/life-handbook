@@ -58,10 +58,12 @@ export function buildWeeklyReview(
     const st = recordOf(state, key).st ?? {};
     for (const item of planFor(state, date)) {
       if (!isLive(item, date)) continue;
-      const entry = modules.get(item.m) ?? { t: 0, o: 0 };
+      // 还没起名的块归到「其他」，别让复盘里出现空标签
+      const label = item.m || '其他';
+      const entry = modules.get(label) ?? { t: 0, o: 0 };
       entry.t++;
       if (st[item.id] === 'done' || st[item.id] === 'min') entry.o++;
-      modules.set(item.m, entry);
+      modules.set(label, entry);
     }
   }
 

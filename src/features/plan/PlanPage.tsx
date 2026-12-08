@@ -421,7 +421,9 @@ export default function PlanPage({ store }: { store: LifeStore }) {
             {item.ed && <span className="tag tag-custom">已改</span>}
           </>
         }
-        meta={`${item.m} · 最低：${minOf(state, item)}`}
+        meta={[item.m, minOf(state, item) !== '—' ? `最低：${minOf(state, item)}` : '']
+          .filter(Boolean)
+          .join(' · ')}
         actions={
           <>
             <button type="button" className="btn btn-sm" onClick={() => setEditingId(item.id)}>
@@ -499,8 +501,9 @@ export default function PlanPage({ store }: { store: LifeStore }) {
       {PARTS.map((part) => {
         const group = items.filter((item) => partOf(item.s) === part.id);
         if (!group.length) return null;
-        // 编辑中的段强制展开。
-        const isFolded = Boolean(folded[part.id]) && !group.some((item) => item.id === editingId);
+        // 编辑中的段强制展开；没开过的一律先折着。
+        const foldedNow = folded[part.id] ?? true;
+        const isFolded = foldedNow && !group.some((item) => item.id === editingId);
         const must = group.filter((item) => isMust(item)).length;
         return (
           <section className="plan-part" key={part.id}>
@@ -516,7 +519,7 @@ export default function PlanPage({ store }: { store: LifeStore }) {
                   setFolded({ ...folded, [part.id]: true });
                   return;
                 }
-                setFolded({ ...folded, [part.id]: !folded[part.id] });
+                setFolded({ ...folded, [part.id]: !foldedNow });
               }}
             >
               <span className="part-name">{part.label}</span>
