@@ -645,7 +645,9 @@ export default function MorePage({ store }: { store: LifeStore }) {
               </label>
             </div>
           )}
-          <p className="hint">单个块要不要响，去「计划」里改那块时勾掉「到点响铃」。</p>
+          <p className="hint">
+            静音只挡没单独开闹钟的块；某块在「计划」里勾了「到点响铃」，就算在周末或夜里也照响。
+          </p>
         </div>
       </section>
 

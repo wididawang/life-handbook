@@ -80,6 +80,13 @@ export function quietAt(day: Date, atMin: number): boolean {
   return inQuiet(atMin, rule);
 }
 
+/** 静音只挡「没说要不要响」的块；用户在块上亲手开的闹钟，静音也让路。 */
+export function shouldRing(item: { remind?: 0 | 1; k?: string }, day: Date, atMin: number): boolean {
+  if (!remindOn(item)) return false;
+  if (item.remind === 1) return true;
+  return !quietAt(day, atMin);
+}
+
 interface NativeReminder {
   id: string;
   at: number;
@@ -222,8 +229,7 @@ export function nativeReminders(state: LifeState): NativeReminder[] {
       // 半分钟以内排不进去，系统闹钟本身也有延迟
       if (at <= now + 30_000) continue;
       if (statuses[item.id]) continue;
-      if (!remindOn(item)) continue;
-      if (quietAt(day, toMin(item.s))) continue;
+      if (!shouldRing(item, day, toMin(item.s))) continue;
       list.push({
         id: `${dayKey}-${item.id}`,
         at,
@@ -294,7 +300,7 @@ export function startReminderLoop(getState: () => LifeState): () => void {
       // 只补「刚过点」的：打开应用时 09:00 的块不该在 23:00 还弹一次。
       if (minutes < start || minutes - start > 5) continue;
       if (statuses[item.id] || hasSent(dayKey, item.id)) continue;
-      if (!remindOn(item) || quietAt(now, start)) continue;
+      if (!shouldRing(item, now, start)) continue;
       try {
         const notification = new Notification(`该做：${item.t}`, {
           body: `${item.s}${item.e !== item.s ? `–${item.e}` : ''} · 最低：${minOf(state, item)}`,
