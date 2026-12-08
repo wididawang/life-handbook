@@ -4,9 +4,7 @@ import type { LifeState } from './types';
 import { calc, isLive, planFor, statusOf } from './plan';
 import { importBackup, MAX_IMPORT_BYTES } from './storage';
 
-// A faithful copy of the shape produced by the original app. If a future
-// refactor changes the schema, this fixture is the contract that must keep
-// loading without losing user data.
+// 老版本真实存过的数据形状。以后改 schema，这份样本必须还能读出来，不能丢用户数据。
 const legacy = {
   days: {
     '2026-12-04': {

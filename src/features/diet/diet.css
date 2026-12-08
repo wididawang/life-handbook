@@ -115,7 +115,7 @@
   border-color: rgba(127, 47, 22, 0.16);
 }
 
-/* 这一天的四餐用统一的小栏名，具体字号沿用 .item-time。 */
+/* 四餐栏名统一，字号沿用 .item-time。 */
 .meal-label {
   font-size: 12.5px;
   letter-spacing: 0.12em;

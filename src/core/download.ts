@@ -1,4 +1,4 @@
-// Small browser helpers for saving text files (backup JSON, CSV export).
+// 存文本文件用的小工具（备份 JSON、导出 CSV）。
 
 export function downloadText(fileName: string, text: string, mime = 'text/plain', bom = false): void {
   if (typeof document === 'undefined') return;

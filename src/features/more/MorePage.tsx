@@ -28,6 +28,7 @@ import { Toast } from '../../ui/Toast';
 import { useFlash } from '../../ui/useFlash';
 import NotifyPreview from '../../ui/NotifyPreview';
 import TimeField from '../plan/TimeField';
+import { askTipsAgain } from '../onboard/flag';
 import { QG } from '../../data/builtin';
 import { APP_BUILD, APP_VERSION } from '../../core/version';
 import { checkForUpdate } from '../../core/update';
@@ -152,7 +153,7 @@ export default function MorePage({ store }: { store: LifeStore }) {
       if (fileRef.current) fileRef.current.value = '';
     };
     if (file.size > MAX_IMPORT_BYTES) {
-      say('这个文件超过 8 MB，多半不是手帐备份，先确认选对了文件');
+      say('文件超过 8 MB，可能不是备份，先确认。');
       reset();
       return;
     }
@@ -170,7 +171,7 @@ export default function MorePage({ store }: { store: LifeStore }) {
       reset();
       return;
     }
-    if (!window.confirm('导入会用备份覆盖当前数据，确定继续？')) {
+    if (!window.confirm('导入会覆盖当前数据，继续？')) {
       reset();
       return;
     }
@@ -180,7 +181,7 @@ export default function MorePage({ store }: { store: LifeStore }) {
     say(
       result.warnings.length
         ? `已恢复，修正了 ${result.warnings.length} 处，点「撤回导入」可以退回去`
-        : '备份已恢复，点「撤回导入」可以退回去',
+        : '已恢复，点「撤回导入」能退回。',
     );
     reset();
   };
@@ -261,7 +262,7 @@ export default function MorePage({ store }: { store: LifeStore }) {
       const go = window.confirm(
         `发现新版本 ${info.version}（当前 ${APP_VERSION}）\n\n${
           info.notes ? `${info.notes}\n\n` : ''
-        }现在更新？只会替换程序，你的记录一条都不会动。`,
+        }现在更新？只换程序，记录不动。`,
       );
       if (!go) return;
       say('正在下载新版本，大约 4 MB…');
@@ -270,9 +271,9 @@ export default function MorePage({ store }: { store: LifeStore }) {
         result.status === 'installed'
           ? '已打开安装界面，点「安装」就完成了'
           : result.status === 'pending'
-            ? '后台下完了，回到页面会自动打开安装界面'
+            ? '已下完，回到页面会打开安装界面。'
             : result.status === 'blocked'
-              ? '系统还没允许安装，去设置里打开「允许安装未知应用」再回来'
+              ? '系统没允许安装，去设置里打开「允许安装未知应用」。'
             : `下载没成功（${result.message ?? '未知原因'}），旧版本照常能用`,
       );
       return;
@@ -283,7 +284,7 @@ export default function MorePage({ store }: { store: LifeStore }) {
     setChecking(false);
     say(
       result === 'fresh'
-        ? '有新版本，页面上方点「刷新」就换过来'
+        ? '有新版本，点上方的「刷新」。'
         : result === 'current'
           ? '已经是最新的了'
           : '没连上网，更新没查成，晚点再试',
@@ -309,11 +310,11 @@ export default function MorePage({ store }: { store: LifeStore }) {
       await navigator.clipboard.writeText(buildFeedbackText(text));
       say(
         result === 'offline'
-          ? '这次没发出去，内容已复制，粘给作者就行'
-          : '作者还没配接收地址，内容已复制，粘给作者就行',
+          ? '没发出去，内容已复制，粘给作者。'
+          : '还没配接收地址，内容已复制，粘给作者。',
       );
     } catch {
-      say('没发出去，内容还留在输入框里，可以手动复制');
+      say('没发出去，内容还在输入框里。');
     }
   };
 
@@ -331,7 +332,7 @@ export default function MorePage({ store }: { store: LifeStore }) {
     const ok = await setReminderEnabled(on);
     if (!ok) {
       setRemember(reminderEnabled());
-      say(IS_NATIVE ? '没拿到通知权限，去系统设置里允许通知后再打开' : '没拿到通知权限，去浏览器设置里允许后再打开');
+      say(IS_NATIVE ? '没有通知权限，去系统设置里允许。' : '没有通知权限，去浏览器设置里允许。');
       return;
     }
     setRemember(on);
@@ -342,7 +343,7 @@ export default function MorePage({ store }: { store: LifeStore }) {
     say(
       on
         ? IS_NATIVE
-          ? '已开启，到点由系统闹钟提醒，退出应用也会响'
+          ? '已开启，退出应用也会响。'
           : '开着应用时会到点提醒'
         : '已关掉到点提醒',
     );
@@ -364,7 +365,7 @@ export default function MorePage({ store }: { store: LifeStore }) {
       <div className="section-head">
         <div>
           <h2>纪念日与习惯</h2>
-          <p className="hint">把重要的日子，和想慢慢停下的习惯放在这里。</p>
+          <p className="hint">纪念日和要停下的习惯，都在这里。</p>
         </div>
       </div>
 
@@ -397,7 +398,7 @@ export default function MorePage({ store }: { store: LifeStore }) {
           <h3>纪念日</h3>
         </div>
 
-        {state.anni.length === 0 && <p className="empty">还没有纪念日，加一个会在每年提醒你。</p>}
+        {state.anni.length === 0 && <p className="empty">还没有纪念日，加一个试试。</p>}
 
         <div className="anni-list">
           {state.anni.map((a) => {
@@ -606,14 +607,14 @@ export default function MorePage({ store }: { store: LifeStore }) {
               预览通知 / 检查能不能响
             </button>
             <p className="hint">
-              通知、精确闹钟、已排条数都在这一个弹窗里查；不放心就点进去测一次。
+              看通知、精确闹钟和已排条数；不放心就测一次。
             </p>
           </div>
         )}
         <p className="hint">
           {IS_NATIVE
-            ? '时间一到由系统闹钟提醒，退出应用、锁屏也会响；免打扰下也照响。少数机型的省电策略会推迟几分钟，把本应用加进「后台不限制」名单最稳。'
-            : '只在应用开着时生效：到点后 5 分钟内还没勾，会弹一条通知。关掉页面就不会响。'}
+            ? '到点由系统闹钟响，锁屏、免打扰也照响。个别机型省电策略会推迟几分钟，把本应用加进「后台不限制」最稳。'
+            : '只在应用开着时生效：到点 5 分钟内没勾才弹；关掉页面就不响。'}
         </p>
 
         <div className="quiet-box">
@@ -657,7 +658,7 @@ export default function MorePage({ store }: { store: LifeStore }) {
             </div>
           )}
           <p className="hint">
-            静音只挡没单独开闹钟的块；某块在「计划」里勾了「到点响铃」，就算在周末或夜里也照响。
+            静音只挡没单独开闹钟的块。
           </p>
         </div>
       </section>
@@ -681,7 +682,7 @@ export default function MorePage({ store }: { store: LifeStore }) {
         </button>
         <div className="section-head">
           <h3>外观</h3>
-          <p className="hint">白天用浅色，夜里换深色；跟着系统走就不用每次手动切。</p>
+          <p className="hint">跟随系统，或手动选浅色、深色。</p>
         </div>
         <div className="segmented" role="group" aria-label="外观主题">
           {THEME_MODES.map((item) => (
@@ -698,7 +699,17 @@ export default function MorePage({ store }: { store: LifeStore }) {
         </div>
       </section>
 
-            <section
+      <section className="card" id="sec-help">
+        <div className="section-head">
+          <h3>上手</h3>
+          <p className="hint">忘了怎么翻卡、怎么勾，重看三句说明。</p>
+        </div>
+        <button type="button" className="btn" onClick={askTipsAgain}>
+          再看一次上手
+        </button>
+      </section>
+
+      <section
         className={`card${folded.data ? ' is-folded' : ''}`}
         id="sec-data"
         onClick={openOnClick('data')}
@@ -717,7 +728,7 @@ export default function MorePage({ store }: { store: LifeStore }) {
         </button>
         <div className="section-head">
           <h3>数据</h3>
-          <p className="hint">数据只存在这台设备。换设备前先备份。</p>
+          <p className="hint">数据只在这台设备，换机前先备份。</p>
         </div>
 
         <div className="data-actions">
@@ -816,11 +827,11 @@ export default function MorePage({ store }: { store: LifeStore }) {
         </p>
         {backupDays >= 30 ? (
           <p className="hint hint-warn">
-            已经 {backupDays} 天没备份了，换设备或清缓存前先下载一份。
+            已经 {backupDays} 天没备份了，换机前先下载。
           </p>
         ) : backupAt ? null : (
           hasData && (
-            <p className="hint hint-warn">还没备份过，换设备或清缓存前先下载一份。</p>
+            <p className="hint hint-warn">还没备份过，换机前先下载。</p>
           )
         )}
         <p className="hint">CSV 可以直接用 Excel、WPS 打开。</p>
@@ -846,14 +857,14 @@ export default function MorePage({ store }: { store: LifeStore }) {
         <div className="section-head">
           <h3>提个意见</h3>
           <p className="hint">
-            哪里不顺手、想加什么功能，写在这里。作者看到并改好后，下次打开 App 会问你要不要更新。
+            哪里不顺手、想加什么，写在这里。
           </p>
         </div>
         <textarea
           className="idea-box"
           rows={4}
           maxLength={800}
-          placeholder="比如：想把三餐提醒做得更轻一点；或者某个按钮总是点不到…"
+          placeholder="比如：三餐提醒轻一点；某个按钮总点不到…"
           aria-label="想改进的地方"
           value={idea}
           onChange={(e) => setIdea(e.target.value)}
@@ -870,7 +881,7 @@ export default function MorePage({ store }: { store: LifeStore }) {
           <span className="hint">
             {feedbackReady()
               ? `还能写 ${800 - idea.length} 字，提交后作者会收到`
-              : '作者还没配接收地址，提交后会自动复制，粘给他就行'}
+              : '还没配接收地址，提交后会复制下来。'}
           </span>
         </div>
       </section>

@@ -93,7 +93,7 @@ export async function checkAppUpdate(): Promise<ReleaseInfo | null> {
     const manifest = await fetchManifest(controller?.signal);
     if (manifest) return manifest;
   } catch {
-    // 清单不存在或被墙，往下走 Release
+    // 清单拿不到就走 Release。
   }
 
   logDiag('info', '清单没拿到，改查 GitHub Release');
@@ -177,7 +177,7 @@ async function pickFastest(urls: string[]): Promise<{ order: string[]; probe: st
   if (usable.length === 0) {
     return { order: urls, probe: '探不到任何可用地址，逐个硬试' };
   }
-  // 探通的排前面，其余留在后面兜底（有的地址探不通但能整体下）
+  // 探通的走前面，其余兜底。
   const rest = urls.filter((url) => !usable.includes(url));
   return { order: [...usable, ...rest], probe: `可用 ${usable.length}/${urls.length} 个源` };
 }
@@ -237,12 +237,12 @@ export async function downloadAndInstall(
   let lastError = '未知原因';
   logDiag('info', `开始下载 ${info.version}`, `${info.urls.length} 个源`);
 
-  // 先探一遍再下：慢源会被排到后面，不至于让进度条一直卡着不动
+  // 先探再下，慢源排后面。
   onProgress?.(0, 'downloading');
   const { order, probe } = await pickFastest(info.urls);
   logDiag('info', '探源结果', probe);
 
-  // 优先走原生多线程下载：4 段并发更快，而且跑在原生线程里，切到别的应用也不会断
+  // 优先原生多线程下载，切后台也不断。
   let path: string | null = null;
   let nativeMissing = false;
   let fromPlugin = false;
@@ -272,7 +272,7 @@ export async function downloadAndInstall(
         try {
           await listener.remove();
         } catch {
-          // 监听器已经回收
+          // 监听器已回收。
         }
       }
     }
@@ -282,7 +282,7 @@ export async function downloadAndInstall(
     logDiag('error', '原生下载失败', lastError);
   }
 
-  // 原生插件没注册上（老包或调试环境）才退回单连接下载，其余情况别重下第二遍
+  // 没有原生插件才退回单连接。
   if (!path && nativeMissing) {
     logDiag('warn', '退回单连接下载');
     for (const url of order) {
@@ -310,7 +310,7 @@ export async function downloadAndInstall(
           try {
             await handle.remove();
           } catch {
-            // 监听器已经回收
+            // 监听器已回收。
           }
         }
       }
@@ -323,7 +323,7 @@ export async function downloadAndInstall(
           continue;
         }
       } catch {
-        // 读不到大小就按路径继续，安装器自己也会校验
+        // 读不到大小就继续。
       }
       path = saved;
       break;
@@ -335,7 +335,7 @@ export async function downloadAndInstall(
     return { status: 'failed', message: `${lastError}（${probe}）` };
   }
 
-  // 下完先核一遍内容，对不上就不交给安装器：中间被替换的包看不出大小差别。
+  // 下完先校验，对不上不装。
   onProgress?.(100, 'checking');
   if (info.sha256) {
     const actual = (fromPlugin ? await hashWithPlugin(path) : null) ?? (await hashInJs(fileName));
@@ -353,7 +353,7 @@ export async function downloadAndInstall(
 
   onProgress?.(100, 'verifying');
 
-  // 人不在 App 里时不硬拉安装界面，否则会被系统拦下来还莫名其妙；等回前台补上
+  // 人不在 App 里就不拉安装界面。
   if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
     logDiag('info', '在后台下完，等回前台再装');
     return { status: 'pending' };

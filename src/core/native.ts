@@ -61,7 +61,7 @@ async function writeOnce(json: string): Promise<void> {
     await Filesystem.writeFile({ path: FILE_NAME, directory: DIR, data: json, encoding: Encoding.UTF8 });
     await backupOnce(json);
   } catch {
-    // 写不进去（空间满、权限异常）不该打断用户操作，localStorage 那份还在。
+    // 写盘失败不打断操作。
   } finally {
     writing = false;
   }
@@ -107,7 +107,7 @@ async function backupOnce(json: string): Promise<void> {
     }
     logDiag('info', `自动备份 ${day}`);
   } catch (error) {
-    // 备份失败不该影响正常保存，记一条就够
+    // 备份失败不影响保存。
     logDiag('warn', '自动备份失败', String(error));
   }
 }
@@ -193,7 +193,7 @@ export async function restoreFromDisk(): Promise<'filled' | 'kept' | 'none'> {
   }
 
   if (local) {
-    // 浏览器/上一个版本留下的数据，顺手补进磁盘，下次清缓存也有底。
+    // 顺手把旧数据补进磁盘。
     if (!disk) mirrorState(local);
     return 'kept';
   }

@@ -1,0 +1,62 @@
+/* 每天第一次打开：今天的表。单独成文件，免得跟着「计划」页才加载。 */
+.ys-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(24, 20, 15, 0.4);
+  backdrop-filter: blur(3px);
+}
+
+.ys-sheet {
+  width: min(390px, 100%);
+  padding: 20px 18px 14px;
+  border-radius: var(--r-xl);
+  background: var(--paper-soft);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-lg);
+}
+
+.ys-day {
+  margin: 0 0 10px;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  color: var(--ink-faint);
+}
+
+.ys-title {
+  margin: 0 0 8px;
+  font-size: 19px;
+  letter-spacing: 0.06em;
+  color: var(--ink);
+}
+
+.ys-body {
+  margin: 0 0 14px;
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--ink-soft);
+}
+
+.ys-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.ys-actions .btn { flex: 1; }
+
+.ys-rebuild {
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+  padding: 8px 0;
+  border: 0;
+  background: none;
+  color: var(--ink-faint);
+  font-size: 12px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

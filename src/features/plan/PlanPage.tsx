@@ -35,14 +35,14 @@ import './plan.css';
 
 const KIND_KEYS = Object.keys(KIND) as TaskKind[];
 
-/** 时间表三段：长表折起来看，不用一路滚到底。 */
+/** 时间表分三段，可折叠。 */
 const PARTS: { id: DayPart; label: string; range: string }[] = [
   { id: 'am', label: '上午', range: '00:00 – 11:59' },
   { id: 'pm', label: '下午', range: '12:00 – 17:59' },
   { id: 'night', label: '晚上', range: '18:00 – 23:59' },
 ];
 
-/** 折叠状态放在模块里：切到别的页再回来，还是刚才折好的样子；关掉应用就重来。 */
+/** 折叠状态记在模块里，换页回来还保持。 */
 const foldedMemo: Partial<Record<PlanTable, Record<string, boolean>>> = {};
 
 interface Draft {
@@ -53,11 +53,11 @@ interface Draft {
   m: string;
   min: string;
   days: Weekday[];
-  /** 1 = 到点响铃；缺省时必做响、弹性不响。 */
+  /** 1 = 到点响铃。 */
   remind: 0 | 1;
 }
 
-/** 没显式设过就按性质给默认：必做响，弹性不响。 */
+/** 没设过就按性质给默认。 */
 const remindOf = (item: { remind?: 0 | 1; k?: TaskKind }): 0 | 1 =>
   item.remind ?? (item.k === 'core' || item.k === 'hard' ? 1 : 0);
 
@@ -66,7 +66,7 @@ const daysLabel = (days: Weekday[]): string =>
     ? '每天'
     : [...days].sort((a, b) => a - b).map((d) => WEEKDAY_LABELS[d]).join(' ');
 
-/** 时间表里的一行。三种列表（模板、已删、自定义）结构完全一样，只有内容和按钮不同。 */
+/** 时间表的一行。 */
 function PlanRow({
   times,
   title,
@@ -102,8 +102,8 @@ function PlanRow({
 }
 
 /**
- * 编辑模板块、编辑自定义任务、新增任务共用一个表单，
- * 省的三个表单各写一遍同样的字段。
+ * 三种编辑共用一个表单。
+ * 少写两遍同样的字段。
  */
 function TaskForm({
   initial,
@@ -141,8 +141,8 @@ function TaskForm({
       onInvalid?.();
       return;
     }
-    // 结束早于开始会让这块在时间表里倒着排，而且到点自动补勾也认不出它；
-    // 补齐规则放在 plan.ts，连同 23:30 之后的边界一起测。
+    // 结束早于开始会倒着排，自动补勾也认不出。
+    // 补齐规则在 plan.ts，边界有测试。
     const { e, fixed } = fixEnd(draft.s, draft.e);
     onSubmit({ ...draft, t: title, m: draft.m.trim(), min: draft.min.trim(), e }, fixed);
     if (autoReset) setDraft({ ...draft, t: '', min: '' });
@@ -271,7 +271,7 @@ export default function PlanPage({ store }: { store: LifeStore }) {
   const [editingTaskId, setEditingTaskId] = useState<string | null>(null);
   const { items: notices, say: setNotice } = useFlash(5000);
 
-  // 折叠按表分开记：模板表和本周表各折各的；跳去「今天」看一眼再回来，还是刚才的样子。
+  // 各表分开记折叠。
   const [folded, setFoldedState] = useState<Record<string, boolean>>(() => foldedMemo[table] ?? {});
   const setFolded = (next: Record<string, boolean>): void => {
     foldedMemo[table] = next;
@@ -281,7 +281,7 @@ export default function PlanPage({ store }: { store: LifeStore }) {
     setFoldedState(foldedMemo[table] ?? {});
   }, [table]);
 
-  // 页面开着跨过零点时，「排进今天」要排到新的今天，而不是昨天。
+  // 跨零点后排进新的今天。
   const today = parseKey(useTodayKey());
   const items = build(state, table);
   const edits = state.planEdit[table] ?? {};
@@ -294,8 +294,8 @@ export default function PlanPage({ store }: { store: LifeStore }) {
     let on = true;
     let message = '已排进时间表';
 
-    // 加进来的块如果今天已经过了，到点自动补勾会马上把它记成完成，等于白送一个勾。
-    // 这种情况直接排到今天的下一个空档；排不下就先存成待排。
+    // 今天已过的时段直接补勾等于白送。
+    // 排到下一个空档，排不下就待排。
     const countsToday =
       draft.days.length === 0 || draft.days.includes(today.getDay() as Weekday);
     const passed = countsToday && toMin(draft.e) <= nowMinutes();
@@ -334,7 +334,7 @@ export default function PlanPage({ store }: { store: LifeStore }) {
     setNotice(tail.length ? `${message}（${tail.join('；')}）` : message);
   };
 
-  /** 只提交真正改过的字段，避免「点开再保存」也留下一条修改记录。 */
+  /** 只提交改过的字段。 */
   const saveTemplate = (item: PlanItem, draft: Draft, fixed: boolean) => {
     const patch: PlanEdit = {};
     if (draft.s !== item.s) patch.s = draft.s;
@@ -354,7 +354,7 @@ export default function PlanPage({ store }: { store: LifeStore }) {
         return minChanged ? setMin(next, item.id, draft.min) : next;
       });
       setNotice(fixed ? '改好了，结束时间已补齐' : '改好了');
-      // 记一笔「今天这张表定过」，明天打开才有得可问
+      // 记今天确认过表。
       markPlanMade(build(store.state, 'wk').length);
     }
     setEditingId(null);
@@ -366,7 +366,7 @@ export default function PlanPage({ store }: { store: LifeStore }) {
     setNotice(result.message);
   };
 
-  /** 整张表恢复默认：改错一片时不用逐条点「还原」。 */
+  /** 整张表恢复默认。 */
   const resetTable = () => {
     const beforeEdits = state.planEdit[table] ?? {};
     const ids = Object.keys(beforeEdits);
@@ -389,7 +389,7 @@ export default function PlanPage({ store }: { store: LifeStore }) {
     });
   };
 
-  // 一行时间块：要么是编辑表单，要么是带「改 / 还原 / 删」的只读行。
+  // 一行时间块：编辑表单或只读行。
   const renderItem = (item: PlanItem): ReactNode =>
     editingId === item.id ? (
       <TaskForm
@@ -499,7 +499,7 @@ export default function PlanPage({ store }: { store: LifeStore }) {
       {PARTS.map((part) => {
         const group = items.filter((item) => partOf(item.s) === part.id);
         if (!group.length) return null;
-        // 正在改的那块所在的段即使折着也要展开，不然改到一半找不着。
+        // 编辑中的段强制展开。
         const isFolded = Boolean(folded[part.id]) && !group.some((item) => item.id === editingId);
         const must = group.filter((item) => isMust(item)).length;
         return (
@@ -510,7 +510,7 @@ export default function PlanPage({ store }: { store: LifeStore }) {
               aria-expanded={!isFolded}
               aria-controls={isFolded ? undefined : `part-${part.id}`}
               onClick={() => {
-                // 这一段正开着编辑表单时，点标题就当「收起来」：先关表单再折，别点了没反应。
+                // 有表单开着时，点标题先关表单。
                 if (group.some((item) => item.id === editingId)) {
                   setEditingId(null);
                   setFolded({ ...folded, [part.id]: true });
@@ -642,8 +642,8 @@ export default function PlanPage({ store }: { store: LifeStore }) {
                     className="btn btn-sm"
                     aria-label={`删除任务 ${task.t}`}
                     onClick={() => {
-                      // 只记下被删的这一条（含它的历史打卡），撤销时原位补回，
-                      // 不会把删完之后勾的别的任务一起回滚掉。
+                      // 撤销只补回这一条。
+                      // 不连带别的改动。
                       const cut = detachTask(state, task.id);
                       const removed = cut.removed;
                       if (!removed) return;

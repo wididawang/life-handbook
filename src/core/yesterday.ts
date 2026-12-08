@@ -37,11 +37,17 @@ export function markPlanMade(blocks: number): void {
   }
 }
 
-/** 昨天确认过、今天还没确认 → 返回昨天那张表的信息。 */
+/** 昨天确认过、今天还没确认 → 返回昨天那张表的块数。 */
 export function yesterdayMade(): PlanMade | null {
   const made = readPlanMade();
   if (!made) return null;
   const yesterday = new Date();
   yesterday.setDate(yesterday.getDate() - 1);
   return made.day === keyOf(yesterday) ? made : null;
+}
+
+/** 今天已经确认过表（照昨天的来、改过或重排过）→ 当天不再弹。 */
+export function planMadeToday(): boolean {
+  const made = readPlanMade();
+  return !!made && made.day === keyOf(new Date());
 }

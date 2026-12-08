@@ -6,7 +6,7 @@ export const pad2 = (n: number): string => (n < 10 ? `0${n}` : String(n));
 export const keyOf = (d: Date): DateKey =>
   `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
 
-/** Parse a `YYYY-MM-DD` key into a local Date at midnight. */
+/** YYYY-MM-DD → 当天零点。 */
 export const parseKey = (k: DateKey): Date => {
   const [y, m, d] = k.split('-').map(Number);
   return new Date(y, m - 1, d);
@@ -28,7 +28,7 @@ export const hm = (minutes: number): Clock => {
 
 export const nowMinutes = (d: Date = new Date()): number => d.getHours() * 60 + d.getMinutes();
 
-/** Current local time as `HH:mm`. */
+/** 当前时刻 HH:mm。 */
 export const nowClock = (): Clock => {
   const d = new Date();
   return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
@@ -40,7 +40,7 @@ export const pct = (done: number, total: number): number =>
 
 export const weekdayOf = (d: Date): Weekday => d.getDay() as Weekday;
 
-/** Saturday or Sunday. */
+/** 周六或周日。 */
 export const isRestDay = (d: Date): boolean => d.getDay() === 0 || d.getDay() === 6;
 
 /** 周一开头的星期顺序：选日子、排七天概览都用它。 */
@@ -61,7 +61,7 @@ export const startOfDay = (d: Date): Date => {
   return next;
 };
 
-/** Monday of the week containing `d`. */
+/** d 所在那周的周一。 */
 export const startOfWeek = (d: Date): Date => {
   const next = new Date(d.getTime());
   next.setDate(next.getDate() + (next.getDay() === 0 ? -6 : 1 - next.getDay()));

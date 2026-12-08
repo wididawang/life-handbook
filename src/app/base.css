@@ -2,7 +2,7 @@
    只放至少两个界面会用到的东西；某一屏专属的样式请放进对应 features 目录。 */
 
 :root {
-  /* 纸与墨：次级文字按 WCAG 量过，在 --paper 上都不低于 4.5:1 */
+  /* 配色：正文对比度不低于 4.5:1 */
   --paper: #f5eee1;
   --paper-soft: #fcf8f0;
   --paper-deep: #efe4d1;
@@ -57,7 +57,7 @@ body {
   background-attachment: fixed;
 }
 
-/* 手机上 fixed 背景跟着滚动会抖，还会偶发断层，交回普通滚动。 */
+/* 手机上 fixed 背景会抖，用普通滚动。 */
 @media (max-width: 640px), (pointer: coarse) {
   body {
     background-attachment: scroll;
@@ -80,18 +80,18 @@ button:disabled {
   -webkit-tap-highlight-color: transparent;
 }
 
-/* 键盘操作时才出焦点环，鼠标点不留一圈蓝边。 */
+/* 只在键盘操作时出焦点环。 */
 :where(button, [role='button'], a, input, textarea, select):focus-visible {
   outline: 2px solid rgba(47, 81, 61, 0.42);
   outline-offset: 2px;
 }
 
-/* 触屏点按后浏览器会把焦点留在按钮上，别让系统再画一圈蓝色焦点框。 */
+/* 触屏别留系统焦点框。 */
 :where(button, [role='button'], a):focus:not(:focus-visible) {
   outline: none;
 }
 
-/* iOS 在小于 16px 的输入框聚焦时会自动放大整页；手机上统一抬到 16px。 */
+/* iOS 输入框小于 16px 会放大，统一 16px。 */
 @media (pointer: coarse) {
   input,
   select,
@@ -136,12 +136,12 @@ button:disabled {
   calc(18px + env(safe-area-inset-left));
 }
 
-/* 换页时把焦点搬到这里；它是程序化落点，不画焦点环。 */
+/* 换页的焦点落点，不画环。 */
 .page-anchor:focus {
   outline: none;
 }
 
-/* 顶栏吸顶：往下翻时标签栏不跟走，纸张底色透出来。 */
+/* 顶栏吸顶。 */
 .topbar {
   position: sticky;
   top: 0;
@@ -157,7 +157,7 @@ button:disabled {
   calc(18px + env(safe-area-inset-right))
   13px
   calc(18px + env(safe-area-inset-left));
-  /* 0.94：不靠背景模糊也压得住底下的字，老设备不支持 backdrop-filter 时不会透字。 */
+  /* 底色留一点透，不靠模糊也压得住。 */
   background: rgba(245, 238, 225, 0.96);
   backdrop-filter: blur(14px) saturate(1.15);
   border-bottom: 1px solid rgba(230, 218, 198, 0.75);
@@ -288,7 +288,7 @@ button:disabled {
   transform: translateY(1px);
 }
 
-/* 翻到头的那一头灰下去，别让人以为点了没反应。 */
+/* 翻到头那端灰下去。 */
 .date-nav button:disabled {
   opacity: 0.42;
   box-shadow: none;
@@ -600,18 +600,18 @@ button:disabled {
   margin-top: 36px;
 }
 
-/* 日期、时间戳这类不该从中间断开的短串。 */
+/* 日期时间不换行。 */
 .nowrap {
   white-space: nowrap;
 }
 
-/* 卡片里面的小标题不需要再顶出一截外边距。 */
+/* 卡内小标题不加外边距。 */
 .card .section-head {
   padding-right: 30px;
   margin-top: 0;
 }
 
-/* 卡内小标题和提示并排时，提示一长就会把小标题压成竖排（「外 / 观」），别让它缩。 */
+/* 小标题不被提示压窄。 */
 .card .section-head h3 {
   flex: 0 0 auto;
   white-space: nowrap;
@@ -656,7 +656,7 @@ button:disabled {
   background: transparent;
 }
 
-/* 卡片里的空状态不再套第二层虚线框，免得和卡片边框叠成两层。 */
+/* 卡内空态不再套虚线框。 */
 .card .empty {
   margin-top: 10px;
   padding: 8px 4px;
@@ -756,7 +756,7 @@ button:disabled {
   border-radius: 9px;
 }
 
-/* 列表里的小按钮不做上浮，避免整行跟着跳。 */
+/* 小按钮不做上浮。 */
 .btn-sm:hover {
   transform: none;
 }
@@ -796,7 +796,7 @@ button:disabled {
   letter-spacing: 0.03em;
 }
 
-/* 行内编辑表单：整格铺满，不按列表的三栏网格排。 */
+/* 行内表单铺满整格。 */
 .item-form {
   display: block;
 }
@@ -868,7 +868,7 @@ button:disabled {
   gap: 6px;
 }
 
-/* 正好七个（星期几）：等宽排一行，别出现「六上、一个掉到第二行」。 */
+/* 七个星期键等宽排一行。 */
 .chips-even {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
@@ -928,7 +928,7 @@ body {
   overscroll-behavior-y: contain;
 }
 
-/* —— 窄屏：先把字号和间距收一收，别让内容挤到换行 —— */
+/* 窄屏：收紧字号和间距 */
 @media (max-width: 520px) {
   .hero {
     padding: 18px 18px 16px;
@@ -1043,7 +1043,7 @@ body {
   }
 }
 
-/* —— 第五轮：共用的提示条、空态与「检查更新」行 —— */
+/* 提示条、空态、检查更新 */
 :root {
   color-scheme: light;
 }
@@ -1397,7 +1397,7 @@ html[data-theme="dark"] ::-webkit-scrollbar-thumb:hover {
 }
 
 
-/* 下载新版本时的进度浮层（原生自更新用，网页版不会出现） */
+/* 更新进度浮层（只在 App 里） */
 .upd-overlay {
   position: fixed;
   inset: 0;
@@ -1555,7 +1555,7 @@ html[data-theme='dark'] .upd-close {
   padding-bottom: 14px;
 }
 
-/* 收起后只留标题那一块：直接把别的子元素藏掉，不留半截内容，也不用手动算高度 */
+/* 收起后只留标题行 */
 .card.is-folded > :not(.section-head):not(.card-fold) {
   display: none;
 }

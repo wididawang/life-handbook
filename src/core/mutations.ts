@@ -1,5 +1,4 @@
-// Pure state transitions. Each function returns a new LifeState and never
-// mutates its input, so React can re-render reliably.
+// 状态改动都在这里，返回新对象，不改原状态。
 
 import type {
   Anniversary,
@@ -38,7 +37,7 @@ function dropMin(state: LifeState, id: string): Pick<LifeState, 'min'> {
   return { min };
 }
 
-/** Merge an edit onto a template item. */
+/** 把改动套到模板块上。 */
 export function updatePlanEdit(
   state: LifeState,
   table: PlanTable,
@@ -50,7 +49,7 @@ export function updatePlanEdit(
   return withPlanTable(state, table, edits);
 }
 
-/** Remove every override for a template item, returning it to its default. */
+/** 清掉这个块的所有改动。 */
 export function resetPlanItem(state: LifeState, table: PlanTable, id: string): LifeState {
   const edits = { ...state.planEdit[table] };
   delete edits[id];
@@ -64,7 +63,7 @@ export function resetPlanItem(state: LifeState, table: PlanTable, id: string): L
 export function resetPlanTable(state: LifeState, table: PlanTable): LifeState {
   const edits = state.planEdit[table] ?? {};
   const editIds = Object.keys(edits);
-  // 只改过最低线、没有其它改动的块也要一起收回，所以按模板 id 全量算。
+  // 按模板 id 全量收回。
   const ids = new Set([...baseTable(table).map((item) => item.id), ...editIds]);
   const minHits = [...ids].filter((id) => id in state.min);
   if (!editIds.length && !minHits.length) return state;
@@ -77,14 +76,14 @@ export function resetPlanTable(state: LifeState, table: PlanTable): LifeState {
   return { ...state, min, planEdit: { ...state.planEdit, [table]: {} } };
 }
 
-/** Mark a template item as deleted (still restorable). */
+/** 标成已删，还能还原。 */
 export function deletePlanItem(state: LifeState, table: PlanTable, id: string): LifeState {
   const edits = { ...state.planEdit[table] };
   edits[id] = { ...(edits[id] ?? {}), del: 1 };
   return { ...withPlanTable(state, table, edits), ...dropMin(state, id) };
 }
 
-/** Set or clear a custom minimum line for one item. */
+/** 设或清一块的最低线。 */
 export function setMin(state: LifeState, id: string, min: string): LifeState {
   const next = { ...state.min };
   const value = min.trim();
@@ -108,8 +107,8 @@ export function updateTask(state: LifeState, id: string, patch: Partial<Task>): 
 }
 
 export function removeTask(state: LifeState, id: string): LifeState {
-  // 打卡记录里还留着这个任务 id 的话，会一直存在浏览器里，顺手清干净；
-  // 某天只剩这一条打卡时，整条记录一起删掉，不留空壳。
+  // 顺手清掉打卡里的旧 id。
+  // 空的记录一起删。
   let days = state.days;
   for (const [key, day] of Object.entries(state.days)) {
     if (!day.st?.[id]) continue;
@@ -192,7 +191,7 @@ export interface PlaceResult {
   message: string;
 }
 
-/** Move a custom task into the first free slot on `d`. */
+/** 把这块排进当天的空档。 */
 export function placeTask(state: LifeState, id: string, d: Date): PlaceResult {
   const task = state.tasks.find((t) => t.id === id);
   if (!task) return { state, message: '没找到这条任务' };
@@ -200,7 +199,7 @@ export function placeTask(state: LifeState, id: string, d: Date): PlaceResult {
   let duration = toMin(task.e) - toMin(task.s);
   if (duration < 15) duration = 15;
 
-  // 已经排着的任务不能跟自己抢位置，否则每次点「排进今天」都会往后挪。
+  // 排着的任务不跟自己抢位置。
   const start = findFree(state, d, toMin(task.s), duration, id);
   if (start === null) {
     return { state, message: `今天没有连续 ${duration} 分钟的空白` };

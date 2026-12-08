@@ -20,16 +20,16 @@ import './app/base.css';
 const root = document.getElementById('root');
 if (!root) throw new Error('Missing #root element');
 
-/** 开机封面那行小字，兼作启动阶段提示：卡在哪一步，截图就能看出来。 */
+/** 封面小字报当前步骤，卡住时截图能看。 */
 function setBootLine(text: string): void {
   const line = document.querySelector('#boot .boot-line');
   if (line) line.textContent = text;
 }
 
 async function boot(): Promise<void> {
-  // 装成 App 之后，数据可能只在私有目录里（localStorage 被系统回收过），
-  // 先把它补回本地再挂载，界面侧读到的就是完整数据。
-  // 读盘只是补数据，不该挡住开机：超过 2 秒就不再等它。
+  // 装成 App 后数据可能只在私有目录。
+  // 先补回本地再挂载。
+  // 读盘最多等 2 秒。
   if (IS_NATIVE) {
     setBootLine('正在读本机记录…');
     try {
@@ -52,34 +52,34 @@ async function boot(): Promise<void> {
       </StrictMode>,
     );
   } catch (error) {
-    // 渲染直接抛错时至少别让页面停在开机画面上什么都不说。
+    // 渲染出错也要给句话。
     console.error(error);
     setBootLine(`打开失败：${error instanceof Error ? error.message : String(error)}`);
   }
 
-  // 界面已经画出来了就撤掉开机封面；不靠 App 里的 effect 兜底去撤，
-  // 免得某段 effect 抛错时用户一直停在这张封面上，看着像打不开。
+  // 界面画出来就撤封面，不靠 effect。
+  // 免得 effect 出错时一直停在封面。
   window.requestAnimationFrame(() => {
     if (root && root.innerHTML.length > 0) document.getElementById('boot')?.remove();
   });
 
   initNativeShell();
 
-  // 打开 App 就顺手查一次知识包：首屏先给内置版，等一两秒再把新版换上去。
-  // 失败只剩一句「没连上」，用户感知不到，也不会挡住任何操作。
+  // 开机顺手查知识包，先用内置版。
+  // 失败静默，不挡操作。
   window.setTimeout(() => {
     void refreshKnowledge();
     void refreshHealthKb();
   }, 1200);
 
   if (IS_NATIVE) {
-    // 再往后一点问一次要不要换新版：整包更新要点系统安装界面，
-    // 所以先给用户看清楚「只换程序、记录不动」，不同意就什么都不发生。
+    // 稍后问一次要不要换新版。
+    // 说明只换程序、记录不动。
     window.setTimeout(() => void promptUpdate(), 2600);
   }
 }
 
-/** 查线上有没有新版本，有就问一句，用户同意才下载。 */
+/** 有新版本就问一句，同意再下。 */
 async function promptUpdate(): Promise<void> {
   const info = await checkAppUpdate();
   if (!info) return;
@@ -91,7 +91,7 @@ async function promptUpdate(): Promise<void> {
   );
   if (!go) return;
 
-  // 下载和安装期间 App 可能被系统杀掉，先把数据落到磁盘，别赌。
+  // 下载前先把数据写盘。
   flushMirror();
 
   showUpdateProgress(info.version);
@@ -102,10 +102,10 @@ async function promptUpdate(): Promise<void> {
   });
 
   if (result.status === 'installed') {
-    // 安装界面已经把 App 挡住，浮层留着没意义，等用户装完重开就是新版。
+    // 安装界面已挡住，浮层撤掉。
     hideUpdateProgress();
   } else if (result.status === 'pending') {
-    // 后台下完了，这会儿人不在 App 里，回前台再拉起安装器
+    // 后台下完，回前台再拉起安装器。
     setUpdateStage('下载完成，回到页面后自动打开安装界面');
   } else if (result.status === 'blocked') {
     hideUpdateProgress();
@@ -115,7 +115,7 @@ async function promptUpdate(): Promise<void> {
   }
 }
 
-// 切回前台时看看有没有在后台下完的包，有就直接接着装，不用用户再点一次。
+// 回前台接着装下完的包。
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible') return;
   void (async () => {
@@ -125,14 +125,14 @@ document.addEventListener('visibilitychange', () => {
     }
   })();
 });
-// 启动链任何一环抛错，都把原因留在封面上，别停在一句「打开得有点慢」。
+// 启动出错把原因写在封面上。
 void boot().catch((error: unknown) => {
   console.error('boot failed', error);
   setBootLine(`打开失败：${error instanceof Error ? error.message : String(error)}`);
 });
 
-// 分包加载失败、离线缓存缺文件、旧缓存版本对不上时，JS 不会走到这里，
-// #boot 就会一直停在「正在打开今天…」。给它一个能点的退路。
+// 分包或缓存坏了时 JS 走不到这里。
+// 给封面一个能点的重试。
 window.setTimeout(() => {
   const boot = document.getElementById('boot');
   if (!boot) return; // React 已经挂上并把它撤掉了
@@ -154,6 +154,6 @@ window.setTimeout(() => {
   });
 }, 4000);
 
-// 注册离线缓存，并盯着线上入口文件有没有换新版（「更多」页也能手动查）。
-// App 内不需要：资源就在本地，版本由商店管，SW 在 capacitor:// 下还会捣乱。
+// 注册离线缓存，顺便查新版。
+// App 内不启用。
 if (!IS_NATIVE) initServiceWorker();

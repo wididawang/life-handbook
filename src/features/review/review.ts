@@ -1,5 +1,4 @@
-// Weekly and 30-day aggregation. Everything here reads state and returns
-// plain numbers so the page stays a thin rendering layer.
+// 周、30 天的汇总。只读状态，不改数据。
 
 import type { LifeState } from '../../core/types';
 import { calc, isLive, planFor, recordOf } from '../../core/plan';
@@ -14,11 +13,11 @@ export interface ReviewDay {
 
 export interface ModuleStat {
   m: string;
-  /** Items due in the week. */
+  /** 这周该做的块。 */
   t: number;
-  /** Items done or done-to-minimum. */
+  /** 做完或做到最低的块。 */
   o: number;
-  /** Completion ratio 0..1. */
+  /** 完成比例 0..1。 */
   p: number;
 }
 
@@ -30,7 +29,7 @@ export interface WeeklyReview {
   modules: ModuleStat[];
 }
 
-/** Monday..Sunday review for the week containing `reference`. */
+/** reference 那一周的复盘。 */
 export function buildWeeklyReview(
   state: LifeState,
   reference: Date,
@@ -96,7 +95,7 @@ function heatLevel(has: boolean, ratio: number): HeatLevel {
   return 1;
 }
 
-/** The last 30 days ending on `end`, oldest first. */
+/** 截至 end 的近 30 天，从早到晚。 */
 export function buildLast30(state: LifeState, end: Date): HeatDay[] {
   const last = startOfDay(end);
   const out: HeatDay[] = [];

@@ -1,9 +1,4 @@
-// Validation + migration for persisted data.
-//
-// Old backups are untrusted input: a user can paste arbitrary JSON, and a
-// previous version may have written fields we no longer use. `normalizeState`
-// never throws. It coerces whatever it can, drops what it cannot understand,
-// and reports what it repaired so the UI can warn the user.
+// 读进来的数据一律当不可信：能修的修，修不了的丢掉，不抛错。
 
 import type {
   Anniversary,
@@ -101,7 +96,7 @@ function normalizeDays(raw: unknown): { days: Record<DateKey, DayRecord>; droppe
     if (Object.keys(nt).length) day.nt = nt;
     if (value.freeze === 1 || value.freeze === 0) day.freeze = value.freeze;
     if (Object.keys(day).length) out[key] = day;
-    // 空的 `{}` 不算坏数据：删任务时可能留下空壳，清洗掉就好，不必吓用户一跳。
+    // 空的 {} 不算坏数据。
   }
   return { days: out, dropped };
 }
@@ -147,7 +142,7 @@ function normalizeDiet(raw: unknown): Record<string, DietDay> {
   const out: Record<string, DietDay> = {};
   if (!isObj(raw)) return out;
   for (const [key, value] of Object.entries(raw)) {
-    // 只认 0-6 这七个星期键，别的键写进去也永远不会被读到，只会让存储越存越大。
+    // 只认 0-6 这七个键。
     if (!/^[0-6]$/.test(key) || !isObj(value)) continue;
     out[key] = {
       b: asStr(value.b),
@@ -312,7 +307,7 @@ export interface NormalizeResult {
   warnings: string[];
 }
 
-/** Coerce any stored/imported value into a valid `LifeState`. Never throws. */
+/** 把任意数据洗成合法状态，不抛错。 */
 export function normalizeState(raw: unknown): NormalizeResult {
   const warnings: string[] = [];
   let source: Obj = {};

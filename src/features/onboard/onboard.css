@@ -1,4 +1,4 @@
-/* 首次建表：四屏，和开场同一套纸感。第四屏摆出整张表，逐块改。 */
+/* 首次建表：四屏，第四屏逐块改。 */
 
 .build {
   position: fixed;
@@ -280,4 +280,66 @@ html[data-theme='dark'] .build-title {
 
 html[data-theme='dark'] .build-skip {
   color: rgba(183, 169, 146, 0.75);
+}
+
+/* 上手三步：排完表之后的一次说明 */
+.tips-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 46;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(24, 20, 15, 0.45);
+  backdrop-filter: blur(3px);
+}
+
+.tips-card {
+  width: min(360px, 100%);
+  padding: 20px 18px 16px;
+  border-radius: var(--r-xl);
+  background: var(--paper-soft);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-lg);
+}
+
+.tips-kicker {
+  margin: 0 0 12px;
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  color: var(--ink-faint);
+}
+
+.tips-list {
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 12px;
+}
+
+.tips-list li {
+  display: grid;
+  gap: 3px;
+}
+
+.tips-list b {
+  font-size: 13.5px;
+  color: var(--ink);
+}
+
+.tips-list span {
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--ink-soft);
+}
+
+.tips-btn {
+  width: 100%;
+}
+
+html[data-theme='dark'] .tips-card {
+  border-color: rgba(255, 255, 255, 0.1);
+  background: linear-gradient(165deg, #241f18, #1b1712);
 }

@@ -46,14 +46,13 @@ export default function TodayPage({
   const seenToday = useRef(today);
   const { items: notices, say: setNotice } = useFlash(5000);
 
-  // 「正在进行」和默认定位都要跟着时钟走，页面开着不动也不会停在早上的卡。
+  // 每分钟对一次时钟，卡片跟着走。
   useEffect(() => {
     const clock = window.setInterval(() => setNowMin(nowMinutes()), 60_000);
     return () => window.clearInterval(clock);
   }, []);
 
-  // 页面开着跨过零点：只要没手动翻到别的日子，就跟着新的一天走，
-  // 不然会一直停在昨天的牌堆上，而自动补勾已经按新的一天在写。
+  // 跨过零点就换到新的一天。
   useEffect(() => {
     if (seenToday.current === today) return;
     const following = dateKey === seenToday.current;
@@ -74,7 +73,7 @@ export default function TodayPage({
     [items, state, dateKey],
   );
 
-  // 今天默认落在「现在」附近：早上的自动卡没确认，也不该一打开就停在 07:00。
+  // 默认落在「现在」附近。
   const index = useMemo(() => {
     const fallback = resolveIndex(statuses, peek);
     if (peek !== null || dateKey !== today) return fallback;
@@ -136,7 +135,7 @@ export default function TodayPage({
         : `${ids.length} 块已改为跳过`,
       {
         label: '撤销',
-        // 只回退这批里还是刚才那个状态的块，这期间手动改过的卡不动。
+        // 只回退这批里没再改过的块。
         run: () => update((prev) => undoBulkMark(prev, dateKey, ids, status)),
       },
     );
@@ -198,9 +197,9 @@ export default function TodayPage({
             </h1>
             <p className="hero-sub">
               {progress.mustTotal && progress.mustDone >= progress.mustTotal
-                ? '核心底线全守住了，剩下的时间留给自己。'
+                ? '底线全守住了。'
                 : autoIds.length
-                  ? `核心还差 ${Math.max(progress.mustTotal - progress.mustDone, 0)} 项；另有 ${autoIds.length} 块到点自动，等你确认。`
+                  ? `核心还差 ${Math.max(progress.mustTotal - progress.mustDone, 0)} 项；${autoIds.length} 块到点自动，等你确认。`
                   : `核心还差 ${Math.max(progress.mustTotal - progress.mustDone, 0)} 项，按顺序来。`}
             </p>
             {streak >= 2 && <p className="hero-streak">已经连续 {streak} 天守住底线</p>}
@@ -282,7 +281,7 @@ export default function TodayPage({
           {allDone && (
             <p className="deck-done">
               <span>
-                {dayWord} {items.length} 张都定完了。剩下的时间，留给生活。
+                {dayWord} {items.length} 张都定完了。
               </span>
             </p>
           )}
@@ -292,8 +291,8 @@ export default function TodayPage({
           <p className="empty-deck-title">{isToday ? '今天还没有时间块' : '这天没有排时间块'}</p>
           <p className="hint">
             {isToday
-              ? '去计划里排几块，今天就有牌可翻了。'
-              : '翻回今天，或者去计划里调一下这张表。'}
+              ? '去计划里排几块。'
+              : '翻回今天，或去计划调表。'}
           </p>
           {isToday && (
             <button type="button" className="btn btn-primary" onClick={onGoPlan}>

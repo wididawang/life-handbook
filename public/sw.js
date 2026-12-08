@@ -1,8 +1,6 @@
-// Offline cache. Asset names are content-hashed by Vite, so a new deploy
-// simply fills the cache with new files. Bump CACHE_VERSION when the
-// service worker logic itself changes.
+// 离线缓存。Vite 给文件名带哈希，新部署自然换新文件；改这里的缓存逻辑时才动 CACHE_VERSION。
 
-const CACHE_VERSION = 'life-handbook-v36';
+const CACHE_VERSION = 'life-handbook-v37';
 const CORE = [
   './',
   './index.html',
@@ -15,8 +13,7 @@ const CORE = [
   './favicon-32.png',
 ];
 
-// Cache the shell plus the hashed JS/CSS referenced by index.html, so the
-// app can open offline even on the very first visit.
+// 预缓存外壳和 index.html 里带哈希的 JS/CSS，头一次打开也能离线。
 async function precache() {
   const cache = await caches.open(CACHE_VERSION);
   // 逐项缓存：某个图标 404 不会让整个安装失败，缺的留给运行时再补。
@@ -44,7 +41,7 @@ async function precache() {
           const asset = await fetch(url, { cache: 'no-cache' });
           if (asset.ok) await cache.put(url, asset);
         } catch {
-          // Skip assets that fail; the runtime cache will retry later.
+          // 失败的就跳过，运行时缓存还会再取。
         }
       }),
     );
@@ -59,7 +56,7 @@ async function precache() {
       await Promise.all(assets.slice(0, assets.length - 80).map((request) => cache.delete(request)));
     }
   } catch {
-    // Offline during install: core shell is already cached.
+    // 安装阶段的离线请求：外壳已缓存。
   }
 }
 

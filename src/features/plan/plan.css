@@ -195,7 +195,7 @@ html[data-theme="dark"] .ai-effect {
 html[data-theme="dark"] .ai-foot {
     border-top-color: rgba(255, 255, 255, 0.12);
   }
-/* 时间表按上午 / 下午 / 晚上分段：段标题当折叠把手，长表不用一路滚。 */
+/* 时间表分上午/下午/晚上，段标题可折。 */
 .plan-part {
   margin-top: 10px;
 }
@@ -244,14 +244,14 @@ html[data-theme="dark"] .ai-foot {
   transform: rotate(-90deg);
 }
 
-/* 窄屏上段名已经把范围说清楚了，省掉时间区间给「块 / 必做」让位。 */
+/* 窄屏省掉时间区间。 */
 @media (max-width: 400px) {
   .part-range {
     display: none;
   }
 }
 
-/* AI 卡片右上角的两个按钮 + 折叠后的一行摘要 */
+/* AI 卡片的两个按钮和摘要 */
 .ai-tools {
   display: flex;
   align-items: center;
@@ -288,67 +288,4 @@ html[data-theme="dark"] .ai-foot {
 html[data-theme='dark'] .ai-fold {
   border-color: rgba(255, 255, 255, 0.22);
   color: #cfe3d6;
-}
-
-/* 第二天打开时问一句「要不要接着用昨天的表」 */
-.ys-mask {
-  position: fixed;
-  inset: 0;
-  z-index: 45;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  padding: 16px;
-  background: rgba(24, 20, 15, 0.4);
-  backdrop-filter: blur(3px);
-}
-
-.ys-sheet {
-  width: min(390px, 100%);
-  padding: 20px 18px 14px;
-  border-radius: var(--r-xl);
-  background: var(--paper-soft);
-  border: 1px solid var(--line);
-  box-shadow: var(--shadow-lg);
-}
-
-.ys-kicker {
-  margin: 0 0 6px;
-  font-size: 11px;
-  letter-spacing: 0.16em;
-  color: var(--ink-faint);
-}
-
-.ys-title {
-  margin: 0 0 8px;
-  font-size: 19px;
-  letter-spacing: 0.06em;
-  color: var(--ink);
-}
-
-.ys-body {
-  margin: 0 0 14px;
-  font-size: 13px;
-  line-height: 1.7;
-  color: var(--ink-soft);
-}
-
-.ys-actions {
-  display: flex;
-  gap: 10px;
-}
-
-.ys-actions .btn { flex: 1; }
-
-.ys-rebuild {
-  display: block;
-  width: 100%;
-  margin-top: 8px;
-  padding: 8px 0;
-  border: 0;
-  background: none;
-  color: var(--ink-faint);
-  font-size: 12px;
-  text-decoration: underline;
-  text-underline-offset: 3px;
 }

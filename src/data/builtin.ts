@@ -1,4 +1,4 @@
-// AUTO-GENERATED from the original lc_life_v1 app.js. Do not hand-edit values.
+// 内置默认表，从老版本导出，别手改。
 import type { ScheduleItem, TaskKind, TaskStatus, DietDay, QuitGroup } from '../core/types';
 
 export const KIND: Record<TaskKind, string> = {
@@ -450,7 +450,7 @@ export const RS: ScheduleItem[] = [
   }
 ];
 
-// Weekly diet templates keyed by weekday (0 = Sunday).
+// 按星期排的饮食模板（0 = 周日）。
 export const DIET: Record<string, DietDay> = {
   "0": {
     "b": "2 个鸡蛋 + 1 杯牛奶 + 1 碗燕麦",

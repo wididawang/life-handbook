@@ -37,7 +37,7 @@ export function IntroScreen({ onDone }: Props) {
         <button type="button" className="btn intro-btn" onClick={onDone}>
           翻开今天
         </button>
-        <p className="intro-hint">以后打开就直接进今天，不再拦你</p>
+        <p className="intro-hint">以后打开直接进今天</p>
       </div>
     </div>
   );

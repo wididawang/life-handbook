@@ -1,5 +1,4 @@
-// Monthly CSV export. CSV opens directly in Excel / WPS / Numbers, and keeps
-// the app free of a heavy spreadsheet dependency.
+// 按月导出 CSV，Excel、WPS 都能直接打开。
 
 import { KIND, ST } from '../../data/builtin';
 import type { LifeState } from '../../core/types';
@@ -27,7 +26,7 @@ export const toCsv = (rows: Cell[][]): string =>
 export interface MonthExport {
   /** `2026-12` style key. */
   key: string;
-  /** Human label for the file name. */
+  /** 文件名里用的名字。 */
   label: string;
   fileName: string;
   csv: string;

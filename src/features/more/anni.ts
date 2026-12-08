@@ -1,5 +1,4 @@
-// Anniversary countdown / elapsed-days math, kept apart from the UI so the
-// date edge cases can be tested directly.
+// 纪念日天数计算，和界面分开。
 
 import type { Anniversary } from '../../core/types';
 import { parseKey, startOfDay } from '../../core/time';
@@ -7,11 +6,11 @@ import { parseKey, startOfDay } from '../../core/time';
 const DAY_MS = 86_400_000;
 
 export interface AnniInfo {
-  /** Short headline, e.g. "还有 12 天" or "已经 300 天". */
+  /** 主文案，如「还有 12 天」。 */
   value: string;
-  /** Small caption under the title. */
+  /** 标题下的小字。 */
   note: string;
-  /** Days until (positive) or since (negative for one-off past events). */
+  /** 相差天数；过去的单次事件为负。 */
   days: number;
 }
 

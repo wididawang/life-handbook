@@ -102,6 +102,11 @@ async function main() {
         localStorage.setItem('lc_install_asked_v1', '9999999999999');
         // 首次建表向导会盖住页面，冒烟里选「先用默认表」，测的是默认模板那条路径
         localStorage.setItem('lc_build_v1', '1');
+        // 每日「今天的表」弹窗会挡住页面，这里当作今天已经确认过
+        const d = new Date();
+        const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        localStorage.setItem('lc_plan_day_v1', JSON.stringify({ day, blocks: 0 }));
+        localStorage.setItem('lc_tips_v1', '1');
       } catch {
         // 隐私模式里存不下，这时冒烟本身会失败，也算一个信号
       }
@@ -158,6 +163,10 @@ async function main() {
         localStorage.setItem('lc_intro_seen_v1', 'v1');
         localStorage.setItem('lc_build_v1', '1');
         localStorage.setItem('lc_remind_v1', '1');
+        localStorage.setItem('lc_tips_v1', '1');
+        const d = new Date();
+        const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        localStorage.setItem('lc_plan_day_v1', JSON.stringify({ day, blocks: 0 }));
       } catch {
         // 存不下就按空状态跑，这条断言仍然有效
       }
@@ -172,6 +181,53 @@ async function main() {
       await barePage.locator('.tab.on').innerText(),
     );
     await bare.close();
+
+    // 5. 每天都该主动问一句「今天的表」：首日给「排一张」，次日照昨天的来
+    const fresh = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'zh-CN' });
+    const freshPage = await fresh.newPage();
+    await freshPage.route('**/sw.js', (route) => route.abort());
+    await freshPage.addInitScript(() => {
+      localStorage.setItem('lc_intro_seen_v1', 'v1');
+      localStorage.setItem('lc_build_v1', '1');
+      localStorage.setItem('lc_tips_v1', '1');
+    });
+    await openTab(freshPage, `${base}/`);
+    await freshPage.waitForTimeout(400);
+    check('首日弹出今天的表', (await freshPage.locator('.ys-sheet').count()) === 1);
+    check(
+      '首日给的是「排一张」',
+      (await freshPage.getByRole('button', { name: '排一张', exact: true }).count()) === 1,
+    );
+    await freshPage.getByRole('button', { name: '先看默认表' }).click();
+    await freshPage.waitForTimeout(300);
+    check('选完关上', (await freshPage.locator('.ys-sheet').count()) === 0);
+    await openTab(freshPage, `${base}/`);
+    await freshPage.waitForTimeout(400);
+    check('当天不再弹', (await freshPage.locator('.ys-sheet').count()) === 0);
+
+    await freshPage.evaluate(() => {
+      const y = new Date();
+      y.setDate(y.getDate() - 1);
+      const day = `${y.getFullYear()}-${String(y.getMonth() + 1).padStart(2, '0')}-${String(y.getDate()).padStart(2, '0')}`;
+      localStorage.setItem('lc_plan_day_v1', JSON.stringify({ day, blocks: 11 }));
+    });
+    await openTab(freshPage, `${base}/`);
+    await freshPage.waitForTimeout(400);
+    check('次日又问一次', (await freshPage.locator('.ys-sheet').count()) === 1);
+    await freshPage.getByRole('button', { name: '在昨天上改' }).click();
+    await freshPage.waitForTimeout(400);
+    check(
+      '在昨天上改 → 去计划页',
+      (await freshPage.locator('.tab.on').innerText()) === '计划',
+      await freshPage.locator('.tab.on').innerText(),
+    );
+
+    await freshPage.getByRole('button', { name: '更多' }).click();
+    await freshPage.waitForTimeout(300);
+    await freshPage.getByRole('button', { name: '再看一次上手' }).click();
+    await freshPage.waitForTimeout(300);
+    check('更多里能重看上手', (await freshPage.locator('.tips-card').count()) === 1);
+    await fresh.close();
   } finally {
     await browser.close();
     await new Promise((resolve) => server.close(resolve));

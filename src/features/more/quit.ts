@@ -1,12 +1,12 @@
-// Streak and total-days math for habits the user is quitting.
+// 戒断的连续天数与累计天数。
 
 import type { QuitHabit } from '../../core/types';
 import { addDays, keyOf } from '../../core/time';
 
 export interface QuitStats {
-  /** Total days kept, not necessarily consecutive. */
+  /** 累计守住的天数。 */
   total: number;
-  /** Consecutive days ending today or yesterday. */
+  /** 连续天数，到昨天或今天。 */
   streak: number;
   todayKept: boolean;
 }

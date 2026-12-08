@@ -133,7 +133,7 @@ function BodyCard({
           <p className="hint">
             {body
               ? `${body.sex === 'm' ? '男' : '女'} · ${body.age} 岁 · ${body.h} cm · 目标 ${body.tw} kg`
-              : '填一次，之后的建议按克数算，不再只说「偏少」。'}
+              : '填一次，之后按克数给建议。'}
           </p>
         </div>
         <div className="form-actions">
@@ -174,7 +174,7 @@ function BodyCard({
               记下
             </button>
           </div>
-          <p className="hint">参考值，不代替医生或营养师的意见；数据只在本机。</p>
+          <p className="hint">参考值，不代替医生意见；只在本机。</p>
         </>
       )}
 
@@ -344,7 +344,7 @@ export default function DietPage({ store }: { store: LifeStore }) {
       <div className="section-head">
         <div>
           <h2>吃得明白，也吃得开心</h2>
-          <p className="hint">按杯、碗、个、块来记；填了身高体重，就能算出还差多少。</p>
+          <p className="hint">按杯/碗/个记；填了身高体重才算得出差多少。</p>
         </div>
       </div>
 
@@ -531,7 +531,7 @@ export default function DietPage({ store }: { store: LifeStore }) {
       </ul>
 
       <footer className="foot">
-        <span>营养估算是按常见分量粗略计算，参考值不作医疗建议。</span>
+        <span>按常见分量估算，不作医疗建议。</span>
         <span>数据只存在这台设备里。</span>
       </footer>
     </>

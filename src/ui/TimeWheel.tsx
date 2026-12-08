@@ -1,7 +1,4 @@
-// iOS 那种「时 / 分 两列滚轮 + 还原 + 圆勾」的时间选择器。
-//
-// 用滚动吸附（scroll-snap）而不是自己算惯性：WebView 和各家浏览器的原生滚动都更跟手，
-// 停下就自动对齐到中间那一行，再读 scrollTop 得到选中的是哪个数。
+// 时分双列滚轮 + 还原 + 圆勾。
 
 import { createPortal } from 'react-dom';
 import { useEffect, useRef, useState } from 'react';
@@ -125,7 +122,7 @@ export default function TimeWheel({ title = '选择时间', value, original, onC
         </div>
       </div>
     </div>,
-    // 挂到 body 上：不受任何卡片容器的影响，位置永远相对屏幕。
+    // 挂到 body，位置永远相对屏幕。
     document.body,
   );
 }

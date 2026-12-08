@@ -16,14 +16,14 @@
   color: #2f2a1f;
 }
 
-/* 这一周的标题带一整段日期区间，窄屏上要能折行。 */
+/* 周标题的日期能折行。 */
 .review-week .section-head h3 {
   flex: 1 1 auto;
   min-width: 0;
   white-space: normal;
 }
 
-/* 320 这种窄屏上标题和两个小按钮挤不下：标题独占一行，按钮右对齐落到下面。 */
+/* 窄屏标题独占一行，按钮落到下一行。 */
 @media (max-width: 360px) {
   .review-week .section-head {
     flex-wrap: wrap;
@@ -36,7 +36,7 @@
   }
 }
 
-/* 一周的进度：一天一行，细条 + 百分比，今天整行加重。 */
+/* 一周进度：一天一行，今天加重。 */
 .week-bars {
   display: flex;
   flex-direction: column;
@@ -89,7 +89,7 @@
   transition: width 0.4s cubic-bezier(0.3, 0.7, 0.3, 1);
 }
 
-/* 还没到的日子：整条斜纹，一眼看出是「未来」。 */
+/* 未来的日子画斜纹。 */
 .week-future {
   background: repeating-linear-gradient(
   135deg,
@@ -213,7 +213,7 @@
     grid-template-columns: repeat(10, 1fr);
   }
 
-  /* 手机上一周从 7 行缩成 7 行细条本来就够看，别再把它拉成柱状。 */
+  /* 一周保持细条，不做柱状。 */
   .week-track {
     height: 9px;
   }
@@ -231,7 +231,7 @@
 }
 
 
-/* 翻到上周之后，给一条「回到本周」的退路，不用一周一周点回来。 */
+/* 给一个回到本周的入口。 */
 .week-back-row {
   margin: -4px 0 10px;
 }
@@ -249,7 +249,7 @@
   margin-top: 10px;
 }
 
-/* 本周 vs 上周同期：一行数字，不占大块版面。 */
+/* 本周 vs 上周：一行数字。 */
 .review-compare {
   margin: 8px 0 0;
   font-size: 12.5px;

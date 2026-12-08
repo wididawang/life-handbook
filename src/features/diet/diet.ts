@@ -7,29 +7,29 @@ import { targetsOf } from './body';
 import { parseText } from './nutrition';
 
 export interface Nutrition {
-  /** Protein, grams. */
+  /** 蛋白质，克。 */
   p: number;
-  /** Vegetables, grams. */
+  /** 蔬菜，克。 */
   veg: number;
-  /** Carbs / staples, grams. */
+  /** 主食，克。 */
   st: number;
-  /** Fruit present. */
+  /** 有水果。 */
   f: number;
-  /** Dairy present. */
+  /** 有奶。 */
   da: number;
-  /** Soy present. */
+  /** 有豆制品。 */
   so: number;
-  /** Nuts present. */
+  /** 有坚果。 */
   nu: number;
-  /** kcal. */
+  /** 千卡。 */
   kcal: number;
 }
 
 export interface DietTip {
   x: string;
-  /** Meal index 0..3, or -1 when no change is needed. */
+  /** 哪一餐（0..3）；-1 = 不用改。 */
   f: number;
-  /** Suggested addition, when available. */
+  /** 建议加什么。 */
   a?: string;
 }
 
@@ -138,7 +138,7 @@ export function analyzeDiet(
   return targets ? { total, tips, targets } : { total, tips };
 }
 
-/** Merge suggestion texts into the matching meals. */
+/** 把建议并到对应那一餐。 */
 export function applyDietTips(
   diet: DietDay,
   tips: DietTip[],

@@ -25,7 +25,7 @@ export class ErrorBoundary extends Component<Props, State> {
     if (!error) return this.props.children;
     return (
       <div className="banner banner-warn" role="alert">
-        这一页出了点问题，刷新一下通常就好了。
+        这一页出错了，刷新试试。
         <button
           type="button"
           className="btn btn-sm"

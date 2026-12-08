@@ -38,7 +38,7 @@ export function initServiceWorker(): void {
       .then((reg) => {
         registration = reg;
 
-        // 已经有一个装好、在排队的版本：直接提示。
+        // 已经在排队，直接提示。
         if (reg.waiting && navigator.serviceWorker.controller) markReady();
 
         reg.addEventListener('updatefound', () => {
@@ -56,7 +56,7 @@ export function initServiceWorker(): void {
         void checkForUpdate();
       })
       .catch(() => {
-        // 离线支持只是加分项，注册失败不影响使用。
+        // 注册失败不影响使用。
       });
   });
 }
@@ -73,9 +73,9 @@ export function assetNames(html: string): string[] {
 
 /**
  * 三态判断，纯函数好测：
- * 线上 HTML 读不到 / 一份资源都没解析出来 → `failed`（多半是错误页）；
- * 线上任一资源本地页面没有 → `fresh`；
- * 两边资源名完全一致 → `current`。
+ * 读不到或解析不出 → failed；
+ * 线上有、本地没有 → fresh；
+ * 名字全一致 → current。
  */
 export function evaluateUpdate(onlineHtml: string | null, local: string[]): UpdateCheck {
   if (onlineHtml === null) return 'failed';
@@ -100,7 +100,7 @@ export async function checkForUpdate(): Promise<UpdateCheck> {
   const local = localAssets();
   let html: string | null = null;
   try {
-    // 带一个时间戳绕开 Service Worker 的缓存匹配，否则拿到的是旧的 index.html。
+    // 加时间戳绕开缓存。
     const url = `${import.meta.env.BASE_URL}index.html?v=${Date.now()}`;
     const response = await fetch(url, { cache: 'no-cache' });
     if (response.ok) html = await response.text();

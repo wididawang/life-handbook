@@ -27,7 +27,7 @@ if (typeof window !== 'undefined') {
   window.addEventListener('beforeinstallprompt', catchInstall);
 }
 
-/** 订阅可用的安装事件；已经收到过就同步回调一次。 */
+/** 订阅安装事件，收到过就立刻回调。 */
 function onInstallReady(fn: (event: InstallEvent) => void): () => void {
   if (earlyEvent) {
     fn(earlyEvent);
@@ -51,7 +51,7 @@ function markAsked(): void {
   try {
     window.localStorage.setItem(ASKED_KEY, String(Date.now()));
   } catch {
-    // 存不下就下次再问，不阻断使用。
+    // 存不下下次再问。
   }
 }
 
@@ -74,7 +74,7 @@ function platform(): 'ios' | 'android' | 'desktop' {
   return 'desktop';
 }
 
-/** iOS 只有 Safari 的「添加到主屏幕」是真正可用的安装路径。 */
+/** iOS 只有 Safari 能加到主屏幕。 */
 function isIosSafari(): boolean {
   return platform() === 'ios' && !/CriOS|FxiOS|EdgiOS|OPiOS|mercury/i.test(navigator.userAgent);
 }
@@ -96,11 +96,11 @@ export function InstallPrompt() {
     const suppressed = askedRecently();
     const offInstall = onInstallReady((event) => {
       setSysEvent(event);
-      // 「以后再说」过的两周内不打扰，但事件照样留着，等下次打开还能用。
+      // 说过以后再说，两周内不打扰。
       if (!suppressed) setOpen(true);
     });
 
-    // iOS 不触发安装事件，给 Safari 用户单独的分步说明。
+    // iOS 没有安装事件，给分步说明。
     const iosTimer = isIosSafari() && !suppressed ? window.setTimeout(() => setOpen(true), 1200) : 0;
 
     return () => {
@@ -114,7 +114,7 @@ export function InstallPrompt() {
     setOpen(false);
   };
 
-  // Esc 关闭 + 焦点落进弹层，关掉后还给原来那个按钮。
+  // Esc 关闭，焦点进出都接上。
   useEffect(() => {
     if (!open) return;
     const back = document.activeElement as HTMLElement | null;
@@ -131,7 +131,7 @@ export function InstallPrompt() {
       window.removeEventListener('keydown', onKey);
       back?.focus?.();
     };
-    // close 只是 markAsked + setOpen，不需要进依赖。
+    // close 不进依赖。
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
@@ -146,7 +146,7 @@ export function InstallPrompt() {
       await sysEvent.prompt();
       await sysEvent.userChoice;
     } catch {
-      // 事件用过一次、或者浏览器收回权限时会 reject，别让它变成未处理的异常。
+      // reject 要吃掉。
       setFailed(true);
       return;
     }
@@ -162,7 +162,7 @@ export function InstallPrompt() {
         </div>
         <h2 id="install-title">{kind === 'desktop' ? '装到桌面？' : '装到手机主屏？'}</h2>
         <p className="install-sub">
-          装好后像 App 一样打开，没网也能打卡，数据还是只存在你自己的设备里。
+          装好后像 App 一样打开，离线也能打卡，数据只在本机。
         </p>
 
         {kind === 'ios' ? (
@@ -179,12 +179,12 @@ export function InstallPrompt() {
           </ol>
         ) : (
           <p className="install-sub install-android">
-            点下面的按钮安装；如果没有弹出系统窗口，用浏览器菜单里的「安装应用 / 添加到主屏幕」。
+            点下面的按钮；没弹窗就用浏览器菜单里的「安装应用」。
           </p>
         )}
 
         {failed && (
-          <p className="install-sub install-android">系统这次没弹窗，用浏览器菜单里的「安装应用」也一样。</p>
+          <p className="install-sub install-android">没弹窗的话，用浏览器菜单里的「安装应用」。</p>
         )}
 
         <div className="install-actions">

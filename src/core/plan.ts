@@ -1,5 +1,4 @@
-// Pure planning logic: turn stored state + a date into the day's schedule.
-// Keeping this free of React and localStorage makes it easy to test.
+// 状态 + 日期 → 当天时间表。纯函数，好测。
 
 import { RS, WK } from '../data/builtin';
 import type {
@@ -85,7 +84,7 @@ export function build(state: LifeState, table: PlanTable): PlanItem[] {
   return out.sort(byStart);
 }
 
-/** Built-in template items plus the user's own tasks for a given date. */
+/** 某天的表：模板块 + 自己加的块。 */
 export function planFor(state: LifeState, d: Date): PlanItem[] {
   const list = build(state, tableFor(d, state.restDays));
   const wd = weekdayOf(d);
@@ -117,15 +116,15 @@ export const minOf = (state: LifeState, item: PlanItem): string =>
   state.min[item.id] ?? item.min ?? '—';
 
 export interface DayProgress {
-  /** Core + hard items due today. */
+  /** 今天必做的那批。 */
   mustTotal: number;
   mustDone: number;
-  /** Flex + soft items due today. */
+  /** 今天弹性的那批。 */
   flexTotal: number;
   flexDone: number;
 }
 
-/** First free start time (minutes) that fits `duration`, or null if the day is full. */
+/** 放得下这段的第一个空档；排满返回 null。 */
 export function findFree(
   state: LifeState,
   d: Date,
@@ -134,7 +133,7 @@ export function findFree(
   ignoreId?: string,
 ): number | null {
   const list = planFor(state, d).filter((item) => isLive(item, d) && item.id !== ignoreId);
-  // 结束时间必须落在当天之内：1440 会被格式化成 00:00，看起来像跨了一天。
+  // 结束时间不能跨天，1440 会显示成 00:00。
   for (let start = Math.max(0, from); start + duration < 1440; start += 5) {
     if (!list.some((item) => overlaps(item, start, duration))) return start;
   }
@@ -143,13 +142,13 @@ export function findFree(
 
 export interface TaskAnalysis {
   tips: string[];
-  /** Items that overlap the proposed task. */
+  /** 和这段撞车的块。 */
   hit: PlanItem[];
-  /** Effective duration used for placement, in minutes. */
+  /** 排位用的实际时长（分钟）。 */
   duration: number;
 }
 
-/** Check a proposed task against the day's existing schedule. */
+/** 查这段能不能排进当天。 */
 export function analyzeTask(
   state: LifeState,
   d: Date,

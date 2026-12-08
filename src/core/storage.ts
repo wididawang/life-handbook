@@ -54,7 +54,7 @@ export function saveState(state: LifeState): boolean {
   try {
     const json = JSON.stringify(state);
     store.setItem(STORAGE_KEYS.life, json);
-    // 装上 App 之后 localStorage 是会被系统回收的，另外存一份到 App 私有目录。
+    // 装成 App 后 localStorage 会被回收，另存到私有目录。
     mirrorState(json);
     return true;
   } catch {
@@ -69,7 +69,7 @@ export function markBackupDone(): void {
   try {
     safeStorage()?.setItem(BACKUP_KEY, String(Date.now()));
   } catch {
-    // 只是提示用，存不下不影响备份本身。
+    // 只用来提示。
   }
 }
 
@@ -114,8 +114,8 @@ export function importBackup(text: string): ImportResult {
   if (!isObj(parsed)) {
     return { ok: false, error: '备份内容应该是一个对象。' };
   }
-  // 手帐备份一定有这几个字段里的至少一个；别的 JSON（比如配置文件）
-  // 也能过 normalizeState，但会把现有数据清空，所以先挡在门外。
+  // 手帐备份至少有其中一个字段。
+  // 别的 JSON 也能过校验，会把数据清空。
   if (!BACKUP_KEYS.some((key) => key in parsed)) {
     return { ok: false, error: '这份文件里没有手帐数据，先确认选对了文件。' };
   }

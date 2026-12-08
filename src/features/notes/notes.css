@@ -12,7 +12,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* 快写满时把计数换成醒目的赭色，不用等到输不进去才发现。 */
+/* 快写满时计数变赭色。 */
 .note-count-near {
   color: #a2601b;
   font-weight: 600;
@@ -38,7 +38,7 @@
   word-break: break-word;
 }
 
-/* 记录多了以后，靠搜索和标签把旧条目捞出来。 */
+/* 搜索和标签用来找旧记录。 */
 .note-filter {
   display: grid;
   gap: 8px;
@@ -134,7 +134,7 @@ html[data-theme="dark"] .note-count-near {
     color: #d99a55;
   }
 
-/* 时间筛选：窄条并排放在搜索框下，不抢标签行的位置。 */
+/* 时间筛选放搜索框下。 */
 .span-switch {
   justify-self: start;
 }

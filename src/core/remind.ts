@@ -50,7 +50,7 @@ export function setQuietRule(patch: Partial<QuietRule>): QuietRule {
   try {
     window.localStorage.setItem(QUIET_KEY, JSON.stringify(next));
   } catch {
-    // 存不下就只在这次生效，提醒照默认规则走。
+    // 存不下就这次生效。
   }
   lastSignature = '';
   return next;
@@ -141,7 +141,7 @@ export async function testReminder(seconds = 10): Promise<number | null> {
 export function openReminderSettings(target: 'notifications' | 'exact'): void {
   if (!IS_NATIVE) return;
   void Reminder.openSettings({ target }).catch(() => {
-    // 跳不过去就留在当前页，界面上还有状态可看
+    // 跳不过去就留在当前页。
   });
 }
 
@@ -181,7 +181,7 @@ export async function setReminderEnabled(on: boolean): Promise<boolean> {
   if (!reminderSupported()) return false;
 
   if (IS_NATIVE) {
-    // App 里通知权限是系统弹窗，交给原生插件去要；WebView 的 Notification 在这里不可靠
+    // App 里的通知权限交给原生插件。
     try {
       const { granted } = await Reminder.ensurePermission();
       if (!granted) return false;
@@ -216,7 +216,7 @@ function writeSent(map: SentMap): void {
   try {
     window.localStorage.setItem(SENT_KEY, JSON.stringify(map));
   } catch {
-    // 记不住就会重复提醒一次，不影响数据本身。
+    // 记不住会多重提醒一次。
   }
 }
 
@@ -269,8 +269,8 @@ export function nativeReminders(state: LifeState): NativeReminder[] {
     }
     for (const item of items) {
       const at = atOf(day, item.s);
-      // 到点前后两分钟内都算「还要响的那一条」：以前用 now+30s 卡掉，
-      // 正好赶上到点那一分钟内 tick 一次，就把自己的闹钟撤掉了。
+      // 到点前后两分钟都算要响的那条。
+      // 免得自己把刚排的撤掉。
       if (at <= now - 120_000) continue;
       if (statuses[item.id]) continue;
       if (!shouldRing(item, day, toMin(item.s))) continue;
@@ -306,7 +306,7 @@ export async function refreshNativeReminders(state: LifeState): Promise<void> {
     const result = await Reminder.sync({ items });
     logDiag('info', `已排 ${result.count} 个提醒${result.exact ? '' : '（非精确）'}`);
   } catch (error) {
-    // 排失败下次 tick 还会再试，清掉签名让它不跳过
+    // 排失败下次重试，清签名。
     lastSignature = '';
     logDiag('warn', '排提醒失败', String(error));
   }
@@ -327,9 +327,9 @@ export function startReminderLoop(getState: () => LifeState): () => void {
   const tick = (): void => {
     const state = getState();
 
-    // App 版：不管前台后台，只要有变化就把系统闹钟对齐。
-    // WebView 里没有 Notification 这个对象，页内提醒这条路在 App 里必须直接跳过，
-    // 否则一读 Notification.permission 就抛错，整个应用会卡在开机封面上。
+    // App 版：有变化就对系统闹钟。
+    // WebView 没有 Notification，页内提醒直接跳过。
+    // 读它会抛错，卡在封面。
     if (IS_NATIVE) {
       void refreshNativeReminders(state);
       return;
@@ -347,7 +347,7 @@ export function startReminderLoop(getState: () => LifeState): () => void {
 
     for (const item of planFor(state, now)) {
       const start = toMin(item.s);
-      // 只补「刚过点」的：打开应用时 09:00 的块不该在 23:00 还弹一次。
+      // 只补刚过点的块。
       if (minutes < start || minutes - start > 5) continue;
       if (statuses[item.id] || hasSent(dayKey, item.id)) continue;
       if (!shouldRing(item, now, start)) continue;
@@ -362,13 +362,13 @@ export function startReminderLoop(getState: () => LifeState): () => void {
           notification.close();
         };
       } catch {
-        // 某些浏览器在页面可见时不允许直接弹通知，忽略即可。
+        // 弹不出来就忽略。
       }
       markSent(dayKey, item.id);
     }
   };
 
-  // 从后台切回来时立刻补一次，不用等下一分钟的定时器。
+  // 回前台立刻补一次。
   const onVisible = (): void => {
     if (document.visibilityState === 'visible') tick();
   };
