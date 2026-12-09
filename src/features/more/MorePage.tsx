@@ -13,8 +13,11 @@ import {
   toggleQuitLog,
 } from '../../core/mutations';
 import type { LifeStore } from '../../core/store';
+import { savePhoto } from '../../core/photos';
 import {
+  backupPhotoIds,
   exportBackup,
+  exportBackupWithPhotos,
   importBackup,
   lastBackupAt,
   markBackupDone,
@@ -99,6 +102,8 @@ export default function MorePage({ store }: { store: LifeStore }) {
   /** 本机自动备份列表；null 表示还没展开查过。 */
   const [autoBackups, setAutoBackups] = useState<BackupEntry[] | null>(null);
   const [busyBackup, setBusyBackup] = useState(false);
+  /** 含照片备份要一张张读图，慢，单独锁自己的按钮。 */
+  const [busyPhotos, setBusyPhotos] = useState(false);
 
   const backupAt = lastBackupAt();
   const backupDays = backupAt ? Math.floor((Date.now() - backupAt) / 86_400_000) : -1;
@@ -142,6 +147,23 @@ export default function MorePage({ store }: { store: LifeStore }) {
     say('备份已下载');
   };
 
+  /** 带照片的备份：图多的时候会慢一点，转圈期间按钮锁住。 */
+  const backupFull = async (): Promise<void> => {
+    if (busyPhotos) return;
+    setBusyPhotos(true);
+    try {
+      const count = backupPhotoIds(state).length;
+      const text = await exportBackupWithPhotos(state);
+      downloadText(`生活手帐备份-${todayKeyValue}-含照片.json`, text, 'application/json');
+      markBackupDone();
+      say(count ? `备份已下载，含 ${count} 张照片` : '备份已下载，这次还没有照片');
+    } catch {
+      say('照片打包失败，先下载普通备份更稳');
+    } finally {
+      setBusyPhotos(false);
+    }
+  };
+
   const undoImport = (): void => {
     const snapshot = undoRef.current;
     if (!snapshot) return;
@@ -157,7 +179,7 @@ export default function MorePage({ store }: { store: LifeStore }) {
       if (fileRef.current) fileRef.current.value = '';
     };
     if (file.size > MAX_IMPORT_BYTES) {
-      say('文件超过 8 MB，可能不是备份，先确认。');
+      say('文件超过 64 MB，可能不是备份，先确认。');
       reset();
       return;
     }
@@ -182,10 +204,21 @@ export default function MorePage({ store }: { store: LifeStore }) {
     undoRef.current = state;
     setCanUndo(true);
     replaceState(result.state);
+    // 备份里带了的照片，一张张写回本机
+    const photoCount = Object.keys(result.photos).length;
+    for (const [id, src] of Object.entries(result.photos)) {
+      try {
+        await savePhoto(id, src);
+      } catch {
+        // 单张写失败不影响整体恢复
+      }
+    }
     say(
       result.warnings.length
         ? `已恢复，修正了 ${result.warnings.length} 处，点「撤回导入」可以退回去`
-        : '已恢复，点「撤回导入」能退回。',
+        : photoCount
+          ? `已恢复，连 ${photoCount} 张照片一起回来了`
+          : '已恢复，点「撤回导入」能退回。',
     );
     reset();
   };
@@ -243,6 +276,14 @@ export default function MorePage({ store }: { store: LifeStore }) {
     undoRef.current = state;
     setCanUndo(true);
     replaceState(result.state);
+    // 带照片的老备份也能把图带回来
+    for (const [id, src] of Object.entries(result.photos)) {
+      try {
+        await savePhoto(id, src);
+      } catch {
+        // 单张写失败不影响整体恢复
+      }
+    }
     setAutoBackups(null);
     say(`已恢复到 ${label}，点「撤回导入」可以退回去`);
   };
@@ -738,6 +779,9 @@ export default function MorePage({ store }: { store: LifeStore }) {
         <div className="data-actions">
           <button type="button" className="btn btn-primary" onClick={backup}>
             下载备份
+          </button>
+          <button type="button" className="btn" disabled={busyPhotos} onClick={() => void backupFull()}>
+            {busyPhotos ? '正在打包…' : '下载备份（含照片）'}
           </button>
           <button type="button" className="btn" onClick={() => fileRef.current?.click()}>
             导入备份

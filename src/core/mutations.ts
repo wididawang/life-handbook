@@ -224,12 +224,14 @@ export function addNote(
   text: string,
   tag: string,
   clock: Clock,
+  pic?: string,
 ): LifeState {
   const note: Note = {
     id: newId('n'),
     hm: clock,
     tag,
     text,
+    ...(pic ? { pic } : {}),
   };
   return {
     ...state,

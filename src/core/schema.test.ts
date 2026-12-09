@@ -154,7 +154,7 @@ describe('importBackup', () => {
   it('rejects a file far larger than any real backup', () => {
     const result = importBackup('x'.repeat(MAX_IMPORT_BYTES + 1));
     expect(result.ok).toBe(false);
-    if (!result.ok) expect(result.error).toContain('8 MB');
+    if (!result.ok) expect(result.error).toContain('64 MB');
   });
 
   it('normalizes valid backups', () => {

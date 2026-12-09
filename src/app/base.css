@@ -1584,3 +1584,21 @@ html[data-theme='dark'] .upd-close {
 
 html[data-theme="dark"] .card-fold { color: rgba(236, 232, 220, 0.7); }
 html[data-theme="dark"] .card-fold:hover { background: rgba(236, 232, 220, 0.1); }
+/* 看大图：整屏铺一层，点哪都关 */
+.photo-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(0, 0, 0, 0.82);
+  cursor: zoom-out;
+}
+
+.photo-mask img {
+  max-width: 100%;
+  max-height: 100%;
+  border-radius: 10px;
+}

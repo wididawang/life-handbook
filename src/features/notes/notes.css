@@ -143,3 +143,33 @@ html[data-theme="dark"] .note-count-near {
   padding-inline: 14px;
   font-size: 12.5px;
 }
+
+/* 记录配图：小缩略图，点开看大图 */
+.note-photo {
+  display: block;
+  margin-top: 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.note-photo img {
+  display: block;
+  width: 96px;
+  height: 96px;
+  object-fit: cover;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+}
+
+.note-pending {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.note-pending .hint {
+  margin: 0;
+}

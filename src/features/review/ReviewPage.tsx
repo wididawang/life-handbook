@@ -1,6 +1,7 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { LifeStore } from '../../core/store';
-import { addDays, pct, parseKey, startOfWeek } from '../../core/time';
+import { readPhoto } from '../../core/photos';
+import { addDays, keyOf, pct, parseKey, startOfWeek } from '../../core/time';
 import { useTodayKey } from '../../core/useToday';
 import { buildLast30, buildStreak, buildWeeklyReview, compareWeeks, mostSkipped } from './review';
 import './review.css';
@@ -8,6 +9,66 @@ import './review.css';
 const WEEK_LABELS = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
 
 const fmt = (d: Date): string => `${d.getMonth() + 1}月${d.getDate()}日`;
+
+interface WallItem {
+  id: string;
+  label: string;
+}
+
+/** 这一周拍下的照片。菜照和记录配图都算，点开看大图。 */
+function PhotoWall({ items }: { items: WallItem[] }) {
+  const [srcs, setSrcs] = useState<Record<string, string>>({});
+  const [big, setBig] = useState<string | null>(null);
+  const signature = items.map((item) => item.id).join('|');
+
+  useEffect(() => {
+    let alive = true;
+    void (async () => {
+      const map: Record<string, string> = {};
+      for (const item of items) {
+        const src = await readPhoto(item.id);
+        if (src) map[item.id] = src;
+        if (!alive) return;
+      }
+      if (alive) setSrcs(map);
+    })();
+    return () => {
+      alive = false;
+    };
+    // items 每次都新建，按 id 串签名判断内容变没变
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [signature]);
+
+  if (!items.length) return null;
+
+  return (
+    <>
+      <div className="photo-wall">
+        {items.map((item) => {
+          const src = srcs[item.id];
+          if (!src) return null;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              className="wall-cell"
+              onClick={() => setBig(src)}
+              aria-label={`看 ${item.label} 的照片`}
+            >
+              <img src={src} alt="" />
+              <span>{item.label}</span>
+            </button>
+          );
+        })}
+      </div>
+      {big && (
+        <div className="photo-mask" onClick={() => setBig(null)} role="dialog" aria-label="看大图">
+          <img src={big} alt="" />
+        </div>
+      )}
+    </>
+  );
+}
 
 export default function ReviewPage({ store }: { store: LifeStore }) {
   const { state } = store;
@@ -44,6 +105,21 @@ export default function ReviewPage({ store }: { store: LifeStore }) {
     // 模块全是 0，或者几个模块并列，比「最稳 / 最掉」没有意义，就不说话了。
     if (modules.length > 1 && best.p > 0 && best.p > worst.p) {
       summary += `最稳「${best.m}」，最容易掉「${worst.m}」。`;
+    }
+  }
+
+  // 这一周的照片：三餐各拍的和记录里配的，按天排，最多摆 12 张。
+  const wall: WallItem[] = [];
+  for (let i = 0; i < 7; i++) {
+    const day = addDays(weekStart, i);
+    const key = keyOf(day);
+    const label = `${WEEK_LABELS[i]} ${fmt(day)}`;
+    const weekday = day.getDay();
+    for (let slot = 0; slot < 4; slot++) {
+      for (const id of state.photo?.[`${weekday}-${slot}`] ?? []) wall.push({ id, label });
+    }
+    for (const note of state.notes[key] ?? []) {
+      if (note.pic) wall.push({ id: note.pic, label });
     }
   }
 
@@ -136,6 +212,18 @@ export default function ReviewPage({ store }: { store: LifeStore }) {
           </div>
         )}
       </section>
+
+      {wall.length > 0 && (
+        <>
+          <div className="section-head section-gap">
+            <div>
+              <h2>这一周拍下的</h2>
+              <p className="hint">饭菜和记录配图都在这，点开能看大图。</p>
+            </div>
+          </div>
+          <PhotoWall items={wall.slice(0, 12)} />
+        </>
+      )}
 
       <div className="section-head section-gap">
         <div>
