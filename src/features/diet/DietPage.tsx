@@ -261,12 +261,51 @@ function BodyCard({
   );
 }
 
+/** 单餐编辑：点菜名就弹出来，改一餐，不用滚回顶部。 */
+function MealSheet({
+  index,
+  text,
+  onSave,
+  onClose,
+}: {
+  index: number;
+  text: string;
+  onSave: (value: string) => void;
+  onClose: () => void;
+}) {
+  const [value, setValue] = useState(text);
+  return (
+    <div className="meal-mask" onClick={onClose}>
+      <div className="meal-sheet" onClick={(e) => e.stopPropagation()} role="dialog" aria-label={`改${MEAL_LABELS[index]}`}>
+        <p className="meal-sheet-title">改{MEAL_LABELS[index]}</p>
+        <textarea
+          className="meal-sheet-input"
+          rows={2}
+          maxLength={80}
+          autoFocus
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+        />
+        <div className="form-actions">
+          <button type="button" className="btn btn-primary" onClick={() => onSave(value)}>
+            保存
+          </button>
+          <button type="button" className="btn" onClick={onClose}>
+            取消
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function DietPage({ store }: { store: LifeStore }) {
   const { state, update } = store;
   const todayWeekday = parseKey(useTodayKey()).getDay() as Weekday;
   const [picked, setPicked] = useState<Weekday | null>(null);
   const weekday = picked ?? todayWeekday;
   const [editing, setEditing] = useState(false);
+  const [mealAt, setMealAt] = useState<number | null>(null);
   const [coachOpen, setCoachOpen] = useState(false);
   const [kb, setKb] = useState<HealthKbState>(loadHealthKb);
   const [syncing, setSyncing] = useState(false);
@@ -349,6 +388,15 @@ export default function DietPage({ store }: { store: LifeStore }) {
       else delete photo[slot];
       return { ...prev, photo };
     });
+  };
+
+  const MEAL_KEYS = ['b', 'l', 'd', 's'] as const;
+
+  const saveMeal = (index: number, value: string): void => {
+    const next: DietDay = { ...diet, [MEAL_KEYS[index]]: value.trim() };
+    update((prev) => setDiet(prev, weekday, next));
+    setMealAt(null);
+    setNotice('保存了');
   };
 
   const latestWeight = useMemo(() => {
@@ -510,7 +558,17 @@ export default function DietPage({ store }: { store: LifeStore }) {
             <li key={label} className="item item-meal">
               <div className="item-time meal-label">{label}</div>
               <div className="item-body">
-                <div className="meal-text">{meals[index] || '还没写'}</div>
+                <button
+                  type="button"
+                  className="meal-text meal-text-edit"
+                  aria-label={`改${label}`}
+                  onClick={() => setMealAt(index)}
+                >
+                  {meals[index] || '还没写'}
+                  <span className="meal-edit-hint" aria-hidden="true">
+                    改
+                  </span>
+                </button>
                 <PhotoStrip
                   label={`${label}照片`}
                   ids={slots[`${weekday}-${index}`] ?? []}
@@ -520,6 +578,15 @@ export default function DietPage({ store }: { store: LifeStore }) {
             </li>
           ))}
         </ul>
+      )}
+
+      {mealAt !== null && (
+        <MealSheet
+          index={mealAt}
+          text={meals[mealAt]}
+          onSave={(value) => saveMeal(mealAt, value)}
+          onClose={() => setMealAt(null)}
+        />
       )}
 
       <div className="section-head section-gap">

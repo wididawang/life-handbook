@@ -84,6 +84,84 @@
   word-break: break-word;
 }
 
+/* 菜名本身就是入口：点了改这一餐 */
+.meal-text-edit {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.meal-edit-hint {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 0 5px;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--ink-faint);
+  vertical-align: 1px;
+}
+
+/* 单餐编辑弹层，贴着底栏上面 */
+.meal-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  display: flex;
+  align-items: flex-end;
+  background: rgba(30, 22, 12, 0.4);
+}
+
+.meal-sheet {
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
+  border-radius: 18px 18px 0 0;
+  background: var(--paper-soft);
+  border-top: 1px solid var(--line);
+  box-shadow: 0 -10px 28px rgba(0, 0, 0, 0.2);
+}
+
+.meal-sheet-title {
+  margin: 0 0 10px;
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  color: var(--ink-soft);
+}
+
+.meal-sheet-input {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: #fffdf8;
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.7;
+  resize: none;
+}
+
+html[data-theme="dark"] .meal-mask {
+  background: rgba(0, 0, 0, 0.6);
+}
+
+html[data-theme="dark"] .meal-sheet {
+  background: #211c16;
+}
+
+html[data-theme="dark"] .meal-sheet-input {
+  background: #17130f;
+  color: var(--ink);
+}
+
 .item-click {
   cursor: pointer;
 }

@@ -176,6 +176,21 @@ async function main() {
     check('向导里点时间弹得出来', (await wp.locator('.tw-mask').count()) === 1 && wz >= 60, `层级 ${wz}`);
     await wizard.close();
 
+    // 4. 饮食页点菜名就能改这一餐，不用滚回顶部找「编辑」
+    await openTab(page, `${base}/?tab=diet`);
+    await page.locator('.meal-text-edit').first().click();
+    await page.waitForTimeout(300);
+    const sheetShown = (await page.locator('.meal-sheet').count()) === 1;
+    await page.locator('.meal-sheet-input').fill('一杯豆浆 + 两个鸡蛋');
+    await page.getByRole('button', { name: '保存', exact: true }).click();
+    await page.waitForTimeout(300);
+    const mealText = await page.locator('.meal-text-edit').first().innerText();
+    check(
+      '点菜名弹出单餐编辑并保存',
+      sheetShown && (await page.locator('.meal-sheet').count()) === 0 && mealText.includes('豆浆'),
+      mealText.trim(),
+    );
+
     await context.close();
 
     // 4. 安卓 WebView 里没有 Notification 这个对象，到这里必须照样能打开
