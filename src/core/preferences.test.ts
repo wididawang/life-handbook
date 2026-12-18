@@ -34,6 +34,7 @@ describe('preferences backup', () => {
       quiet: { sat: false, sun: true, night: false, from: '23:00', to: '07:00' },
       catDensity: 'max',
       catSound: true,
+      catAnim: true,
     });
   });
 

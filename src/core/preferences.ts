@@ -1,7 +1,7 @@
 // 用户设置类键的备份与恢复：主题 / 配色 / 提醒开关 / 静音规则。
 // 不包含上次备份时间（本机记录）和天气等可再生缓存。
 import { quietRule, QUIET_DEFAULT, type QuietRule } from './remind';
-import { parseDensity, readCatDensity, readCatSound, writeCatDensity, writeCatSound, type CatDensity } from './catStyle';
+import { parseDensity, readCatAnim, readCatDensity, readCatSound, writeCatAnim, writeCatDensity, writeCatSound, type CatDensity } from './catStyle';
 import { readTheme, readThemePreset, type ThemeMode, type ThemePreset } from './theme';
 
 export interface Preferences {
@@ -11,6 +11,7 @@ export interface Preferences {
   quiet: QuietRule;
   catDensity: CatDensity;
   catSound: boolean;
+  catAnim: boolean;
 }
 
 const THEME_KEY = 'lc_theme_v1';
@@ -37,6 +38,7 @@ export function collectPreferences(): Preferences {
     quiet: quietRule(),
     catDensity: readCatDensity(),
     catSound: readCatSound(),
+    catAnim: readCatAnim(),
   };
 }
 
@@ -89,6 +91,7 @@ export function parsePreferences(raw: unknown): Partial<Preferences> | undefined
   const density = parseDensity(raw.catDensity);
   if (density) out.catDensity = density;
   if (typeof raw.catSound === 'boolean') out.catSound = raw.catSound;
+  if (typeof raw.catAnim === 'boolean') out.catAnim = raw.catAnim;
   return Object.keys(out).length > 0 ? out : undefined;
 }
 
@@ -116,5 +119,6 @@ export function applyPreferences(prefs: Partial<Preferences> | undefined): strin
   if (prefs.quiet) write(QUIET_KEY, JSON.stringify(prefs.quiet), '静音规则');
   if (prefs.catDensity) writeCatDensity(prefs.catDensity);
   if (typeof prefs.catSound === 'boolean') writeCatSound(prefs.catSound);
+  if (typeof prefs.catAnim === 'boolean') writeCatAnim(prefs.catAnim);
   return warnings;
 }
