@@ -88,13 +88,18 @@ export function BottomSheet({
   wide?: boolean;
 }) {
   const boxRef = useRef<HTMLDivElement | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   useEffect(() => {
     if (!open) return;
     const prev = document.activeElement as HTMLElement | null;
-    const timer = window.setTimeout(() => boxRef.current?.focus(), 20);
+    const timer = window.setTimeout(() => {
+      const box = boxRef.current;
+      if (box && !box.contains(document.activeElement)) box.focus();
+    }, 20);
     const onKey = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') onClose();
+      if (event.key === 'Escape') onCloseRef.current();
     };
     window.addEventListener('keydown', onKey);
     return () => {
@@ -102,7 +107,7 @@ export function BottomSheet({
       window.removeEventListener('keydown', onKey);
       prev?.focus?.();
     };
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) return null;
 
