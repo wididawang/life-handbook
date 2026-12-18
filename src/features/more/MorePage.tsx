@@ -822,7 +822,7 @@ export default function MorePage({ store }: { store: LifeStore }) {
       </section>
 
             <h2 className="more-group-title">设置与数据</h2>
-      <CatStyle />
+      <CatStyle store={store} />
       <section
         className={`card${folded.theme ? ' is-folded' : ''}`}
         id="sec-theme"
