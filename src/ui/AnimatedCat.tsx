@@ -1,6 +1,7 @@
 // 会动的猫：从 public/cats 里取 Lottie 动画，播放器按需加载，取不到就退回静态图标。
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type AnimationEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { readCatAnim } from '../core/catStyle';
+import { meow } from '../core/meow';
 import './animated-cat.css';
 
 export type CatClip = 'cat2' | 'cat3';
@@ -14,6 +15,8 @@ interface Props {
   /** 动画还没到、或者拿不到动画时显示的静态猫。 */
   fallback?: ReactNode;
   label?: string;
+  /** 点一下会弹起来晃一晃，再轻轻叫一声（受音效开关管）。 */
+  pettable?: boolean;
 }
 
 const BASE = import.meta.env.BASE_URL;
@@ -39,9 +42,10 @@ function loadLottie(): Promise<LottieModule> {
   return lottiePromise;
 }
 
-/** 动画只播一次：进场那只会先探头再缩回，循环会显得抽风，所以默认单次 + 停住。 */
-export function AnimatedCat({ clip, size, zoom = 1.18, className = '', fallback = null, label = '猫' }: Props) {
+/** 循环播放；滚出屏幕自动暂停，回来接着播；pettable 时点一下会弹起来叫一声。 */
+export function AnimatedCat({ clip, size, zoom = 1.18, className = '', fallback = null, label = '猫', pettable = false }: Props) {
   const box = useRef<HTMLDivElement | null>(null);
+  const root = useRef<HTMLDivElement | null>(null);
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
 
@@ -97,12 +101,37 @@ export function AnimatedCat({ clip, size, zoom = 1.18, className = '', fallback 
     };
   }, [clip]);
 
+  // 点一下：弹起来晃一晃，再轻轻叫一声；动画清掉后滑回原来的浮动节奏。
+  const handlePet = () => {
+    if (!pettable) return;
+    meow('soft');
+    const el = root.current;
+    if (!el) return;
+    el.classList.remove('is-pet');
+    // 读一次布局，让动画能重新从头播。
+    void el.offsetWidth;
+    el.classList.add('is-pet');
+  };
+  const handleKey = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    event.preventDefault();
+    handlePet();
+  };
+  const handleAnimEnd = (event: AnimationEvent<HTMLDivElement>) => {
+    if (event.animationName === 'ac-pet-hop') event.currentTarget.classList.remove('is-pet');
+  };
+
   return (
     <div
-      className={`ac ${className}`}
+      ref={root}
+      className={`ac${pettable ? ' ac-pet' : ''}${className ? ` ${className}` : ''}`}
       style={{ width: size, height: size }}
-      role="img"
-      aria-label={label}
+      role={pettable ? 'button' : 'img'}
+      tabIndex={pettable ? 0 : undefined}
+      aria-label={pettable ? `${label}，点一下会叫` : label}
+      onClick={pettable ? handlePet : undefined}
+      onKeyDown={pettable ? handleKey : undefined}
+      onAnimationEnd={pettable ? handleAnimEnd : undefined}
     >
       {/* 播放台一直在，动画好了就盖住回落图；这样 ref 不会因为等动画而拿不到。 */}
       <div

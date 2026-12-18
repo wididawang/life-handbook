@@ -5,47 +5,59 @@ import './cats.css';
 export type CatTone = 'orange' | 'ink' | 'cream' | 'calico' | 'gray';
 export type CatMood = 'open' | 'happy' | 'sleepy' | 'calm';
 
-const FUR: Record<CatTone, { body: string; ear: string; stripe: string; eye: string }> = {
-  orange: { body: '#f2a05a', ear: '#e08a45', stripe: '#d97a34', eye: '#2b2f39' },
-  ink: { body: '#3b3f4a', ear: '#2a2d36', stripe: '#4b505c', eye: '#f0b64c' },
-  cream: { body: '#f7efe1', ear: '#e9dcc6', stripe: '#ddd0b8', eye: '#2b2f39' },
-  calico: { body: '#f8f2e9', ear: '#eaa96a', stripe: '#5c4a3c', eye: '#2b2f39' },
-  gray: { body: '#b8c0cc', ear: '#a3acba', stripe: '#94a0b0', eye: '#2b2f39' },
+// 治愈系配色：奶油底色 + 暖棕描边 + 腮红，五只猫各有花色。
+const FUR: Record<CatTone, { body: string; ear: string; stripe: string; eye: string; line: string; blush: string }> = {
+  orange: { body: '#f8b573', ear: '#f19b58', stripe: '#e28a45', eye: '#4b3626', line: '#8c5f3c', blush: '#f79a9a' },
+  ink: { body: '#4a4e5c', ear: '#3a3e4a', stripe: '#5d6373', eye: '#f5c15a', line: '#2a2d37', blush: '#e98d9a' },
+  cream: { body: '#fbf2e2', ear: '#f3e2c8', stripe: '#e8d7bb', eye: '#4b3626', line: '#ad8a63', blush: '#f7a3a3' },
+  calico: { body: '#fdf7ee', ear: '#f2a869', stripe: '#6b5442', eye: '#4b3626', line: '#8c6a4e', blush: '#f7a3a3' },
+  gray: { body: '#c7cfdb', ear: '#b0bac9', stripe: '#9daab9', eye: '#4b3626', line: '#74839a', blush: '#f0a2a9' },
 };
 
+/** 五只猫的档案：名字、差事，还有一句它们自己的话。 */
+export const CAT_ROSTER: { tone: CatTone; name: string; role: string; line: string; mood: CatMood }[] = [
+  { tone: 'orange', name: '橘子', role: '打卡管家', line: '你每做完一件，我就替你叫一声好。', mood: 'open' },
+  { tone: 'ink', name: '墨墨', role: '守夜猫', line: '夜里和复盘的时候，我在旁边陪着。', mood: 'calm' },
+  { tone: 'cream', name: '年糕', role: '看家猫', line: '空着的地方，我先替你蹲着。', mood: 'sleepy' },
+  { tone: 'calico', name: '小花', role: '报喜猫', line: '好日子和好事情，我最积极。', mood: 'happy' },
+  { tone: 'gray', name: '灰灰', role: '陪坐猫', line: '状态不好的时候，我不催你。', mood: 'open' },
+];
+
 function eyes(mood: CatMood, color: string, y: number): ReactNode {
-  const left = 24;
-  const right = 40;
+  const left = 23.4;
+  const right = 40.6;
   if (mood === 'happy') {
     return (
       <>
-        <path d={`M${left - 4} ${y + 1} q4 -5.5 8 0`} stroke={color} strokeWidth="2.2" fill="none" strokeLinecap="round" />
-        <path d={`M${right - 4} ${y + 1} q4 -5.5 8 0`} stroke={color} strokeWidth="2.2" fill="none" strokeLinecap="round" />
+        <path d={`M${left - 4.6} ${y + 1.4} q4.6 -6 9.2 0`} stroke={color} strokeWidth="2.4" fill="none" strokeLinecap="round" />
+        <path d={`M${right - 4.6} ${y + 1.4} q4.6 -6 9.2 0`} stroke={color} strokeWidth="2.4" fill="none" strokeLinecap="round" />
       </>
     );
   }
   if (mood === 'sleepy') {
     return (
       <>
-        <path d={`M${left - 4} ${y - 1} q4 4.5 8 0`} stroke={color} strokeWidth="2.2" fill="none" strokeLinecap="round" />
-        <path d={`M${right - 4} ${y - 1} q4 4.5 8 0`} stroke={color} strokeWidth="2.2" fill="none" strokeLinecap="round" />
+        <path d={`M${left - 4.6} ${y - 0.4} q4.6 4.8 9.2 0`} stroke={color} strokeWidth="2.4" fill="none" strokeLinecap="round" />
+        <path d={`M${right - 4.6} ${y - 0.4} q4.6 4.8 9.2 0`} stroke={color} strokeWidth="2.4" fill="none" strokeLinecap="round" />
       </>
     );
   }
   if (mood === 'calm') {
     return (
       <>
-        <path d={`M${left - 4} ${y} h8`} stroke={color} strokeWidth="2.2" fill="none" strokeLinecap="round" />
-        <path d={`M${right - 4} ${y} h8`} stroke={color} strokeWidth="2.2" fill="none" strokeLinecap="round" />
+        <path d={`M${left - 4.2} ${y} h8.4`} stroke={color} strokeWidth="2.4" fill="none" strokeLinecap="round" />
+        <path d={`M${right - 4.2} ${y} h8.4`} stroke={color} strokeWidth="2.4" fill="none" strokeLinecap="round" />
       </>
     );
   }
   return (
     <>
-      <ellipse cx={left} cy={y} rx="3.1" ry="3.6" fill={color} />
-      <ellipse cx={right} cy={y} rx="3.1" ry="3.6" fill={color} />
-      <circle cx={left + 1} cy={y - 1.2} r="0.9" fill="#fff" />
-      <circle cx={right + 1} cy={y - 1.2} r="0.9" fill="#fff" />
+      <ellipse cx={left} cy={y} rx="3.5" ry="4.2" fill={color} />
+      <ellipse cx={right} cy={y} rx="3.5" ry="4.2" fill={color} />
+      <circle cx={left + 1.15} cy={y - 1.5} r="1.2" fill="#fff" />
+      <circle cx={right + 1.15} cy={y - 1.5} r="1.2" fill="#fff" />
+      <circle cx={left - 1.1} cy={y + 1.5} r="0.6" fill="#fff" opacity="0.65" />
+      <circle cx={right - 1.1} cy={y + 1.5} r="0.6" fill="#fff" opacity="0.65" />
     </>
   );
 }
@@ -74,35 +86,48 @@ export function CatFace({
       aria-label={title}
       aria-hidden={title ? undefined : true}
     >
-      <path d="M15 27 L13.5 8.5 L30 17.5 Z" fill={c.ear} />
-      <path d="M49 27 L50.5 8.5 L34 17.5 Z" fill={c.ear} />
-      <path d="M17.6 24 L16.8 13.6 L26.4 19 Z" fill="rgba(255,255,255,0.55)" />
-      <path d="M46.4 24 L47.2 13.6 L37.6 19 Z" fill="rgba(255,255,255,0.55)" />
-      <ellipse cx="32" cy="36" rx="19.5" ry="16.5" fill={c.body} />
+      {/* 耳朵：圆润三角 + 暖棕描边 + 粉色耳窝 */}
+      <path d="M17 27.6 C12.8 20 12.6 12 14.8 8.8 C19 9.6 25.2 13.6 29.8 17.6 Z" fill={c.ear} stroke={c.line} strokeWidth="1.7" strokeLinejoin="round" />
+      <path d="M47 27.6 C51.2 20 51.4 12 49.2 8.8 C45 9.6 38.8 13.6 34.2 17.6 Z" fill={c.ear} stroke={c.line} strokeWidth="1.7" strokeLinejoin="round" />
+      <path d="M18 21.6 C16 17.6 16 14.4 16.8 12.4 C19.2 13.2 22 15.6 24.4 17.8 Z" fill="#f6b6ae" opacity="0.75" />
+      <path d="M46 21.6 C48 17.6 48 14.4 47.2 12.4 C44.8 13.2 42 15.6 39.6 17.8 Z" fill="#f6b6ae" opacity="0.75" />
+
+      {/* 圆脸 */}
+      <ellipse cx="32" cy="36.2" rx="20" ry="17.2" fill={c.body} stroke={c.line} strokeWidth="1.7" />
+
       {tone === 'calico' && (
         <>
-          <path d="M13 32 q6 -9 13 -4 q-6 7 -13 4 Z" fill="#eaa96a" />
-          <path d="M46 30 q7 3 5 11 q-8 0 -9 -7 Z" fill="#5c4a3c" opacity="0.75" />
+          <path d="M12.6 33 q6 -9.4 13.4 -4.2 q-6 7.4 -13.4 4.2 Z" fill="#f2a869" />
+          <path d="M46.2 30.4 q7.4 3 5.4 11.6 q-8.4 0 -9.6 -7.4 Z" fill="#6b5442" opacity="0.78" />
         </>
       )}
       {tone !== 'cream' && tone !== 'calico' && (
         <>
-          <path d="M27 21.5 q2 4 1 6.5" stroke={c.stripe} strokeWidth="2" fill="none" strokeLinecap="round" />
-          <path d="M33 20.5 q1.4 4.4 0.2 7" stroke={c.stripe} strokeWidth="2" fill="none" strokeLinecap="round" />
-          <path d="M39 21.6 q-1.6 4 -1.2 6.4" stroke={c.stripe} strokeWidth="2" fill="none" strokeLinecap="round" />
+          <path d="M27 21.6 q2 4 1 6.5" stroke={c.stripe} strokeWidth="2" fill="none" strokeLinecap="round" />
+          <path d="M33 20.6 q1.4 4.4 0.2 7" stroke={c.stripe} strokeWidth="2" fill="none" strokeLinecap="round" />
+          <path d="M39 21.7 q-1.6 4 -1.2 6.4" stroke={c.stripe} strokeWidth="2" fill="none" strokeLinecap="round" />
         </>
       )}
-      <g className="cat-eyes">{eyes(mood, c.eye, 35)}</g>
-      <path d="M32 43.5 l-3 -3 h6 z" fill="#e88f8f" />
-      <path d="M32 43.8 q-3.4 4.2 -6.6 2.4" stroke={c.eye} strokeWidth="1.5" fill="none" strokeLinecap="round" opacity="0.75" />
-      <path d="M32 43.8 q3.4 4.2 6.6 2.4" stroke={c.eye} strokeWidth="1.5" fill="none" strokeLinecap="round" opacity="0.75" />
-      <g stroke={c.ear} strokeWidth="1.4" strokeLinecap="round" opacity="0.85">
-        <path d="M12 33 h-6" />
-        <path d="M12.6 38 l-6 1.6" />
-        <path d="M13.4 42.6 l-5.4 3" />
-        <path d="M52 33 h6" />
-        <path d="M51.4 38 l6 1.6" />
-        <path d="M50.6 42.6 l5.4 3" />
+
+      {/* 腮红 */}
+      <ellipse cx="17.6" cy="41.4" rx="4.6" ry="2.8" fill={c.blush} opacity="0.55" />
+      <ellipse cx="46.4" cy="41.4" rx="4.6" ry="2.8" fill={c.blush} opacity="0.55" />
+
+      <g className="cat-eyes">{eyes(mood, c.eye, 35.4)}</g>
+
+      {/* 粉鼻头 + 小嘴 */}
+      <path d="M32 42.8 l-2.9 -2.6 h5.8 z" fill="#ef9b9b" stroke={c.line} strokeWidth="0.9" strokeLinejoin="round" />
+      <path d="M32 43.4 q-3.3 4.4 -6.4 2.4" stroke={c.eye} strokeWidth="1.5" fill="none" strokeLinecap="round" opacity="0.8" />
+      <path d="M32 43.4 q3.3 4.4 6.4 2.4" stroke={c.eye} strokeWidth="1.5" fill="none" strokeLinecap="round" opacity="0.8" />
+
+      {/* 胡须 */}
+      <g stroke={c.line} strokeWidth="1.3" strokeLinecap="round" opacity="0.6">
+        <path d="M11.6 34.4 h-6.4" />
+        <path d="M12.2 39 l-6.2 1.6" />
+        <path d="M13 43.4 l-5.6 3" />
+        <path d="M52.4 34.4 h6.4" />
+        <path d="M51.8 39 l6.2 1.6" />
+        <path d="M51 43.4 l5.6 3" />
       </g>
     </svg>
   );
@@ -127,18 +152,19 @@ export function PawPrint({ size = 16, className = '', tone = 'orange' }: { size?
   );
 }
 
-/** 猫碗：水位就是必做完成度，碗后头有只猫在看着。 */
-export function CatBowl({ pct, done, total }: { pct: number; done: number; total: number }) {
+/** 猫碗：水位就是必做完成度，碗后头有只猫在看着；全做完它会笑，低电量日它陪你打盹。 */
+export function CatBowl({ pct, done, total, mood }: { pct: number; done: number; total: number; mood?: CatMood }) {
   const clamped = Math.max(0, Math.min(100, pct));
   const bottom = 106;
   const top = 57;
   const height = (bottom - top) * (clamped / 100);
   const surface = bottom - height;
   const uid = `cat-bowl-${useId().replace(/:/g, '')}`;
+  const faceMood: CatMood = mood ?? (clamped >= 100 ? 'happy' : 'open');
 
   return (
     <div className="ring-wrap cat-bowl-wrap">
-      <CatFace tone="orange" mood="open" size={54} className="cat-bowl-peek" />
+      <CatFace tone="orange" mood={faceMood} size={54} className="cat-bowl-peek" />
       <svg className="cat-bowl" viewBox="0 0 132 120" role="img" aria-label={`必做完成 ${clamped}%，${done}/${total} 件，猫碗水位`}>
         <defs>
           <clipPath id={uid}>

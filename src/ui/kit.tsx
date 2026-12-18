@@ -74,6 +74,7 @@ export function EmptyState({
         zoom={1.12}
         className="os-empty-cat"
         label="箱子里探头的小猫"
+        pettable
         fallback={<CatFace tone="cream" mood="sleepy" size={46} />}
       />
       <p className="os-empty-title">{title}</p>
