@@ -24,6 +24,7 @@ export function IntroScreen({ onDone }: Props) {
           zoom={1.06}
           className="intro-cat ac-intro"
           label="白猫在饭盆边上"
+          pettable
           fallback={
             <img
               className="intro-cat-fallback"
