@@ -1,12 +1,12 @@
 {
-  "version": "0.5.0",
-  "url": "https://cdn.jsdelivr.net/gh/wididawang/life-handbook@main/dl/life-handbook-0.5.0.apk",
+  "version": "0.5.1",
+  "url": "https://cdn.jsdelivr.net/gh/wididawang/life-handbook@main/dl/life-handbook-0.5.1.apk",
   "urls": [
-    "https://cdn.jsdelivr.net/gh/wididawang/life-handbook@main/dl/life-handbook-0.5.0.apk",
-    "https://wididawang.github.io/life-handbook/dl/life-handbook-0.5.0.apk",
-    "https://github.com/wididawang/life-handbook/releases/download/v0.5.0/life-handbook-0.5.0.apk"
+    "https://cdn.jsdelivr.net/gh/wididawang/life-handbook@main/dl/life-handbook-0.5.1.apk",
+    "https://wididawang.github.io/life-handbook/dl/life-handbook-0.5.1.apk",
+    "https://github.com/wididawang/life-handbook/releases/download/v0.5.1/life-handbook-0.5.1.apk"
   ],
-  "size": 4329207,
-  "sha256": "E1A046CB2DFFCCCBEA449B84DA2C9D5405F43D37EA919A221F8848E9338F4EB8",
-  "notes": "生活手帐 0.5.0"
+  "size": 4329515,
+  "sha256": "CBF5FCE9B7D46B17CF5275E1FC16FC40E06413BF20471317067917CFE8C46E2A",
+  "notes": "生活手帐 0.5.1"
 }
