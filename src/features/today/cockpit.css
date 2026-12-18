@@ -155,6 +155,10 @@
 .cockpit-life-grid {
   margin-bottom: 10px;
 }
+.cockpit-change {
+  margin: -2px 0 10px;
+  line-height: 1.55;
+}
 .cockpit-water {
   display: flex;
   flex-wrap: wrap;

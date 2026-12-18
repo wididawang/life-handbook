@@ -8,8 +8,9 @@ import type { DateKey, Weekday } from './types';
 export const LIFEOS_KEY = 'lc_lifeos_v1';
 export const LIFEOS_VERSION = 1;
 
-export type OptionalModuleId = 'exercise' | 'sleep' | 'mood' | 'spend' | 'study' | 'focus' | 'projects';
+export type OptionalModuleId = 'diet' | 'exercise' | 'sleep' | 'mood' | 'spend' | 'study' | 'focus' | 'projects';
 export const OPTIONAL_MODULES: { id: OptionalModuleId; title: string; desc: string; privacy?: boolean }[] = [
+  { id: 'diet', title: '饮食与健康', desc: '一周餐食安排、身体数据、每餐照片和营养建议。' },
   { id: 'mood', title: '心情与精力', desc: '每天 10 秒记一下状态，不做评判。', privacy: true },
   { id: 'sleep', title: '睡眠', desc: '记录入睡时长和睡后感受。', privacy: true },
   { id: 'exercise', title: '运动', desc: '走路、跑步、力量训练都算。' },
@@ -162,14 +163,17 @@ export const WIDGET_LABELS: Record<WidgetId, string> = {
 
 export const DEFAULT_WIDGETS: WidgetConfig[] = [
   { id: 'focus', visible: true },
-  { id: 'timeline', visible: true },
   { id: 'goals', visible: true },
   { id: 'habits', visible: true },
   { id: 'life', visible: true },
   { id: 'review', visible: true },
+  { id: 'timeline', visible: true },
 ];
 
+const OLD_DEFAULT_WIDGET_ORDER: WidgetId[] = ['focus', 'timeline', 'goals', 'habits', 'life', 'review'];
+
 export const DEFAULT_MODULES: Record<OptionalModuleId, boolean> = {
+  diet: false,
   mood: false,
   sleep: false,
   exercise: false,
@@ -179,8 +183,27 @@ export const DEFAULT_MODULES: Record<OptionalModuleId, boolean> = {
   projects: false,
 };
 
+export type RoleId = 'student' | 'office' | 'freelance' | 'family' | 'irregular';
+
+export interface RolePreset {
+  id: RoleId;
+  title: string;
+  desc: string;
+  modules: OptionalModuleId[];
+}
+
+/** 选一个最接近的生活状态，自动配好推荐模块和首页顺序；之后随时能改。 */
+export const ROLE_PRESETS: RolePreset[] = [
+  { id: 'student', title: '学生', desc: '学习、专注和状态记录', modules: ['study', 'focus', 'mood', 'exercise'] },
+  { id: 'office', title: '上班族', desc: '睡眠、运动、状态和饮食', modules: ['sleep', 'exercise', 'mood', 'diet'] },
+  { id: 'freelance', title: '自由职业', desc: '专注、学习、消费和状态', modules: ['focus', 'study', 'spend', 'mood'] },
+  { id: 'family', title: '家庭用户', desc: '饮食、消费、状态和运动', modules: ['diet', 'spend', 'mood', 'exercise'] },
+  { id: 'irregular', title: '不规律作息', desc: '睡眠、状态、运动和饮食', modules: ['sleep', 'mood', 'exercise', 'diet'] },
+];
+
 export interface LifeOs {
   version: number;
+  role?: RoleId;
   modules: Record<OptionalModuleId, boolean>;
   layout: { widgets: WidgetConfig[] };
   tasks: OsTask[];
@@ -246,6 +269,15 @@ export function normalizeLifeOs(raw: unknown): LifeOs {
     }
   }
   for (const fallback of DEFAULT_WIDGETS) if (!widgets.some((w) => w.id === fallback.id)) widgets.push({ ...fallback });
+
+  // 旧版的默认顺序把时间线放第二位，新默认把目标与习惯提前；只迁移原封不动的默认布局。
+  const isOldDefault =
+    widgets.length === OLD_DEFAULT_WIDGET_ORDER.length &&
+    widgets.every((w, i) => w.id === OLD_DEFAULT_WIDGET_ORDER[i] && w.visible);
+  if (isOldDefault) {
+    widgets.length = 0;
+    for (const w of DEFAULT_WIDGETS) widgets.push({ ...w });
+  }
 
   const tasks: OsTask[] = [];
   for (const t of arr(raw.tasks)) {
@@ -440,8 +472,11 @@ export function normalizeLifeOs(raw: unknown): LifeOs {
     };
   }
 
+  const role = ROLE_PRESETS.some((r) => r.id === raw.role) ? (raw.role as RoleId) : undefined;
+
   return {
     version: LIFEOS_VERSION,
+    role,
     modules,
     layout: { widgets },
     tasks,
@@ -517,6 +552,19 @@ const stamp = (o: { createdAt: number; updatedAt: number }): void => {
 
 export function setModuleEnabled(os: LifeOs, id: OptionalModuleId, enabled: boolean): LifeOs {
   return { ...os, modules: { ...os.modules, [id]: enabled } };
+}
+
+export function applyRolePreset(os: LifeOs, id: RoleId): LifeOs {
+  const preset = ROLE_PRESETS.find((r) => r.id === id);
+  if (!preset) return os;
+  const modules = { ...DEFAULT_MODULES };
+  for (const key of preset.modules) modules[key] = true;
+  return {
+    ...os,
+    role: id,
+    modules,
+    layout: { widgets: DEFAULT_WIDGETS.map((w) => ({ ...w })) },
+  };
 }
 
 export function setWidgetVisible(os: LifeOs, id: WidgetId, visible: boolean): LifeOs {

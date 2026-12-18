@@ -20,6 +20,7 @@ import {
   type LifeLog,
 } from '../../core/lifeos';
 import type { LifeStore } from '../../core/store';
+import { summarizeRecentChanges } from '../../core/lifeChange';
 import { parseKey } from '../../core/time';
 import { useLifeOs } from '../../core/useLifeOs';
 import { useTodayKey } from '../../core/useToday';
@@ -372,98 +373,91 @@ function HabitsWidget({ onGoPlan }: { onGoPlan?: () => void }) {
   );
 }
 
-function LifeWidget({ onGoDiet, onGoMore }: { onGoDiet?: () => void; onGoMore?: () => void }) {
+function LifeWidget({ onGoDiet }: { onGoDiet?: () => void }) {
   const { os, update } = useLifeOs();
   const today = useTodayKey();
   const log: LifeLog = os.logs[today] ?? {};
   const anyOn = os.modules.mood || os.modules.sleep || os.modules.exercise || os.modules.study || os.modules.spend;
-  if (!anyOn) {
-    return (
-      <section className="card cockpit-card" aria-label="生活状态">
-        <div className="cockpit-card-head">
-          <div>
-            <p className="os-kicker">生活状态</p>
-            <h3>想记的时候再打开</h3>
-          </div>
-        </div>
-        <EmptyState
-          title="生活状态模块默认关闭"
-          hint="心情、睡眠、运动、学习、消费都是选填，随时能关，关掉不删数据。"
-          action={
-            <button type="button" className="btn btn-sm" onClick={onGoMore}>
-              去模块中心挑一挑
-            </button>
-          }
-        />
-      </section>
-    );
-  }
+  const dietOn = os.modules.diet;
+  // 没开任何生活模块时整张卡收起，今天页只留真正会用到的内容。
+  if (!anyOn && !dietOn) return null;
 
   const spendTotal = (log.spend ?? []).reduce((s, x) => s + x.amount, 0);
   const water = log.waterMl ?? 0;
+  const change = anyOn ? summarizeRecentChanges(os.logs, os.modules, today) : '';
 
   return (
     <section className="card cockpit-card" aria-label="生活状态">
       <div className="cockpit-card-head">
         <div>
           <p className="os-kicker">生活状态</p>
-          <h3>最近生活有什么变化</h3>
+          <h3>{anyOn ? '最近生活有什么变化' : '饮食与健康'}</h3>
         </div>
-        <button type="button" className="btn btn-sm" onClick={onGoDiet}>
-          记一笔
-        </button>
-      </div>
-      <div className="os-grid-2 cockpit-life-grid">
-        {os.modules.mood && (
-          <div className="os-stat">
-            <b>{log.mood ? MOOD_WORDS[log.mood] : '—'}</b>
-            <span>心情{log.energy ? ` · 精力 ${log.energy}/5` : ''}</span>
-          </div>
-        )}
-        {os.modules.sleep && (
-          <div className="os-stat">
-            <b>{log.sleepHours !== undefined ? `${log.sleepHours} h` : '—'}</b>
-            <span>睡眠{log.sleepQuality ? ` · 质量 ${log.sleepQuality}/5` : ''}</span>
-          </div>
-        )}
-        {os.modules.exercise && (
-          <div className="os-stat">
-            <b>{log.exerciseMin ?? 0} 分钟</b>
-            <span>运动{log.exerciseType ? ` · ${log.exerciseType}` : ''}</span>
-          </div>
-        )}
-        {os.modules.study && (
-          <div className="os-stat">
-            <b>{log.studyMin ?? 0} 分钟</b>
-            <span>学习{log.readingPages ? ` · 阅读 ${log.readingPages} 页` : ''}</span>
-          </div>
-        )}
-        {os.modules.spend && (
-          <div className="os-stat">
-            <b>¥{spendTotal.toFixed(spendTotal % 1 ? 2 : 0)}</b>
-            <span>今日记录 {log.spend?.length ?? 0} 笔</span>
-          </div>
-        )}
-      </div>
-      <div className="cockpit-water">
-        <span className="hint">今天喝水 {water} ml</span>
-        <div className="os-row">
-          <button
-            type="button"
-            className="btn btn-sm"
-            onClick={() => update((prev) => updateLog(prev, today, { waterMl: Math.min(20000, water + 250) }))}
-          >
-            +250 ml
+        {dietOn && (
+          <button type="button" className="btn btn-sm" onClick={onGoDiet}>
+            打开饮食页
           </button>
-          <button
-            type="button"
-            className="btn btn-sm"
-            onClick={() => update((prev) => updateLog(prev, today, { waterMl: Math.max(0, water - 250) }))}
-          >
-            −250 ml
-          </button>
-        </div>
+        )}
       </div>
+      {anyOn && (
+        <>
+          <p className="hint cockpit-change">{change || '最近 7 天记录还不多，再记几天就能看到变化。'}</p>
+          <div className="os-grid-2 cockpit-life-grid">
+            {os.modules.mood && (
+              <div className="os-stat">
+                <b>{log.mood ? MOOD_WORDS[log.mood] : '—'}</b>
+                <span>心情{log.energy ? ` · 精力 ${log.energy}/5` : ''}</span>
+              </div>
+            )}
+            {os.modules.sleep && (
+              <div className="os-stat">
+                <b>{log.sleepHours !== undefined ? `${log.sleepHours} h` : '—'}</b>
+                <span>睡眠{log.sleepQuality ? ` · 质量 ${log.sleepQuality}/5` : ''}</span>
+              </div>
+            )}
+            {os.modules.exercise && (
+              <div className="os-stat">
+                <b>{log.exerciseMin ?? 0} 分钟</b>
+                <span>运动{log.exerciseType ? ` · ${log.exerciseType}` : ''}</span>
+              </div>
+            )}
+            {os.modules.study && (
+              <div className="os-stat">
+                <b>{log.studyMin ?? 0} 分钟</b>
+                <span>学习{log.readingPages ? ` · 阅读 ${log.readingPages} 页` : ''}</span>
+              </div>
+            )}
+            {os.modules.spend && (
+              <div className="os-stat">
+                <b>¥{spendTotal.toFixed(spendTotal % 1 ? 2 : 0)}</b>
+                <span>今日记录 {log.spend?.length ?? 0} 笔</span>
+              </div>
+            )}
+          </div>
+          <div className="cockpit-water">
+            <span className="hint">今天喝水 {water} ml</span>
+            <div className="os-row">
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() => update((prev) => updateLog(prev, today, { waterMl: Math.min(20000, water + 250) }))}
+              >
+                +250 ml
+              </button>
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() => update((prev) => updateLog(prev, today, { waterMl: Math.max(0, water - 250) }))}
+              >
+                −250 ml
+              </button>
+            </div>
+          </div>
+        </>
+      )}
+      {!anyOn && dietOn && (
+        <p className="hint">饮食与健康已开启。今天想记餐食或身体数据，直接进饮食页。</p>
+      )}
     </section>
   );
 }
@@ -584,13 +578,7 @@ export default function Cockpit({ store, onGoTab }: Props) {
             case 'habits':
               return <HabitsWidget key={w.id} onGoPlan={() => onGoTab?.('plan')} />;
             case 'life':
-              return (
-                <LifeWidget
-                  key={w.id}
-                  onGoDiet={() => onGoTab?.('diet')}
-                  onGoMore={() => onGoTab?.('more')}
-                />
-              );
+              return <LifeWidget key={w.id} onGoDiet={() => onGoTab?.('diet')} />;
             case 'review':
               return <ReviewWidget key={w.id} onGoReview={() => onGoTab?.('review')} />;
             default:

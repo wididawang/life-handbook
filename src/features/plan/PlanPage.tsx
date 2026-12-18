@@ -29,7 +29,6 @@ import { markPlanMade } from '../../core/yesterday';
 import { Toast } from '../../ui/Toast';
 import { useFlash } from '../../ui/useFlash';
 import { KIND } from '../../data/builtin';
-import AiPlanner from './AiPlanner';
 import TimeField from './TimeField';
 import './plan.css';
 
@@ -483,8 +482,6 @@ export default function PlanPage({ store }: { store: LifeStore }) {
       </div>
 
       <Toast items={notices} />
-
-      <AiPlanner store={store} onNotice={setNotice} />
 
       <div className="section-head">
         <div>

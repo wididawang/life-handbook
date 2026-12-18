@@ -1,5 +1,8 @@
 import { useState } from 'react';
 import type { LifeStore } from '../../core/store';
+import { Toast } from '../../ui/Toast';
+import { useFlash } from '../../ui/useFlash';
+import AiPlanner from '../plan/AiPlanner';
 import InsightPanel from './InsightPanel';
 import ReviewPage from './ReviewPage';
 
@@ -13,6 +16,7 @@ const TABS: { id: Mode; label: string }[] = [
 
 export default function ReviewHub({ store }: { store: LifeStore }) {
   const [mode, setMode] = useState<Mode>('week');
+  const { items: notices, say: setNotice } = useFlash(5000);
   return (
     <>
       <nav className="os-tabs" aria-label="复盘分区">
@@ -28,7 +32,15 @@ export default function ReviewHub({ store }: { store: LifeStore }) {
           </button>
         ))}
       </nav>
-      {mode === 'week' ? <ReviewPage store={store} /> : <InsightPanel store={store} mode={mode} />}
+      {mode === 'week' ? (
+        <>
+          <ReviewPage store={store} />
+          <AiPlanner store={store} onNotice={setNotice} />
+        </>
+      ) : (
+        <InsightPanel store={store} mode={mode} />
+      )}
+      <Toast items={notices} />
     </>
   );
 }

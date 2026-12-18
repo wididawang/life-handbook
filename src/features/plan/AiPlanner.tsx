@@ -108,8 +108,8 @@ export function AiPlanner({ store, onNotice }: Props) {
     <section className="ai-card">
       <div className="ai-head">
         <div>
-          <span className="ai-badge">AI 生活规划师</span>
-          <h2>这周该怎么排</h2>
+          <span className="ai-badge">本周调整建议</span>
+          <h2>这周哪里可以调</h2>
         </div>
         <div className="ai-tools">
           <button type="button" className="btn btn-sm" onClick={() => void sync()} disabled={syncing}>

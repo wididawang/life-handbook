@@ -36,7 +36,7 @@ describe('swipeDir', () => {
 });
 
 describe('stepTab', () => {
-  const tabs = ['today', 'plan', 'note', 'diet', 'review', 'more'] as const;
+  const tabs = ['today', 'plan', 'note', 'review', 'more'] as const;
 
   it('walks forward and back inside the list', () => {
     expect(stepTab(tabs, 'plan', 'next')).toBe('note');

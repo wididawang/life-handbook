@@ -506,8 +506,8 @@ export default function MorePage({ store }: { store: LifeStore }) {
     <>
       <div className="section-head">
         <div>
-          <h2>纪念日与习惯</h2>
-          <p className="hint">纪念日和要停下的习惯，都在这里。</p>
+          <h2>生活与设置</h2>
+          <p className="hint">模块、重要日子、提醒和数据，都收在这里；按需开启，不用的不占地方。</p>
         </div>
       </div>
 
@@ -519,8 +519,8 @@ export default function MorePage({ store }: { store: LifeStore }) {
         ))}
       </nav>
 
+      <h2 className="more-group-title">生活模块</h2>
       <ModuleCenter />
-      <TemplateCenter />
 
             <section
         className={`card${folded.anni ? ' is-folded' : ''}`}
@@ -718,6 +718,9 @@ export default function MorePage({ store }: { store: LifeStore }) {
         </div>
       </section>
 
+      <h2 className="more-group-title">工具与提醒</h2>
+      <TemplateCenter />
+
             <section
         className={`card${folded.remind ? ' is-folded' : ''}`}
         id="sec-remind"
@@ -816,7 +819,8 @@ export default function MorePage({ store }: { store: LifeStore }) {
         </div>
       </section>
 
-            <section
+            <h2 className="more-group-title">设置与数据</h2>
+      <section
         className={`card${folded.theme ? ' is-folded' : ''}`}
         id="sec-theme"
         onClick={openOnClick('theme')}

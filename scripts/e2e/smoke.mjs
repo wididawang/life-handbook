@@ -191,6 +191,28 @@ async function main() {
       mealText.trim(),
     );
 
+    // 5. 新版今天页：摘要先出来，牌堆默认收起，需要时再展开
+    await openTab(page, `${base}/?tab=today`);
+    check('今天页有今日摘要', (await page.locator('.today-brief').count()) === 1);
+    check('牌堆默认收起', (await page.locator('.task-deck').count()) === 0);
+    await page.getByRole('button', { name: '逐项处理', exact: true }).click();
+    await page.waitForTimeout(300);
+    check('点逐项处理后牌堆展开', (await page.locator('.task-deck').count()) === 1);
+
+    // 6. 更多页：选角色模板 → 饮食模块开启 → 能打开饮食页
+    await openTab(page, `${base}/?tab=more`);
+    await page.getByRole('button', { name: /家庭用户/ }).click();
+    await page.waitForTimeout(300);
+    check(
+      '选角色模板后显示已配好提示',
+      (await page.locator('.role-note').innerText()).includes('家庭用户'),
+    );
+    const dietOpen = page.getByRole('button', { name: '打开饮食页' });
+    check('角色模板会开启饮食模块入口', (await dietOpen.count()) === 1);
+    await dietOpen.click();
+    await page.waitForTimeout(400);
+    check('模块入口能打开饮食页', (await page.locator('.meal-text-edit').count()) > 0);
+
     await context.close();
 
     // 4. 安卓 WebView 里没有 Notification 这个对象，到这里必须照样能打开
@@ -213,7 +235,7 @@ async function main() {
       }
     });
     await openTab(barePage, `${base}/`);
-    check('WebView 没有 Notification 也能打开', (await barePage.locator('.tab').count()) === 6);
+    check('WebView 没有 Notification 也能打开', (await barePage.locator('.tab').count()) === 5);
     await barePage.locator('.tab').nth(1).click();
     await barePage.waitForTimeout(300);
     check(

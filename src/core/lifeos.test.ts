@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  applyRolePreset,
   addGoalMilestone,
   addOsEvent,
   addOsGoal,
@@ -39,8 +40,18 @@ describe('lifeos defaults & layout', () => {
     const os = emptyLifeOs();
     expect(os.modules).toEqual(DEFAULT_MODULES);
     expect(Object.values(os.modules).every((v) => v === false)).toBe(true);
-    expect(os.layout.widgets.map((w) => w.id)).toEqual(['focus', 'timeline', 'goals', 'habits', 'life', 'review']);
+    expect(os.layout.widgets.map((w) => w.id)).toEqual(['focus', 'goals', 'habits', 'life', 'review', 'timeline']);
     expect(os.layout.widgets.every((w) => w.visible)).toBe(true);
+  });
+
+  it('applies role presets without deleting existing data', () => {
+    const base = addOsTask(emptyLifeOs(), { title: '交房租' });
+    const next = applyRolePreset(base, 'student');
+    expect(next.role).toBe('student');
+    expect(next.modules.study).toBe(true);
+    expect(next.modules.diet).toBe(false);
+    expect(next.tasks).toHaveLength(1);
+    expect(next.layout.widgets.every((w) => w.visible)).toBe(true);
   });
 
   it('turns modules on/off without touching other data', () => {
@@ -56,11 +67,11 @@ describe('lifeos defaults & layout', () => {
   it('moves, hides and resets widgets', () => {
     let os = emptyLifeOs();
     os = moveWidget(os, 'goals', -1);
-    expect(os.layout.widgets.map((w) => w.id).slice(0, 3)).toEqual(['focus', 'goals', 'timeline']);
+    expect(os.layout.widgets.map((w) => w.id).slice(0, 3)).toEqual(['goals', 'focus', 'habits']);
     os = setWidgetVisible(os, 'habits', false);
     expect(os.layout.widgets.find((w) => w.id === 'habits')?.visible).toBe(false);
     os = resetWidgets(os);
-    expect(os.layout.widgets.map((w) => w.id)).toEqual(['focus', 'timeline', 'goals', 'habits', 'life', 'review']);
+    expect(os.layout.widgets.map((w) => w.id)).toEqual(['focus', 'goals', 'habits', 'life', 'review', 'timeline']);
     expect(os.layout.widgets.every((w) => w.visible)).toBe(true);
   });
 

@@ -35,12 +35,13 @@ const TABS: { id: Tab; label: string; icon: string }[] = [
   { id: 'today', label: '今天', icon: 'M12 4a8 8 0 1 0 0 16a8 8 0 0 0 0-16Zm0 4v4l2.5 1.5' },
   { id: 'plan', label: '计划', icon: 'M5 7h14M5 12h14M5 17h9' },
   { id: 'note', label: '记录', icon: 'M6 4h9l3 3v13H6V4Zm3 6h6M9 13h6M9 16h4' },
-  { id: 'diet', label: '饮食', icon: 'M4 12h16a8 8 0 0 1-16 0Zm8-8v3M8 5l1 2M16 5l-1 2' },
   { id: 'review', label: '复盘', icon: 'M4 19V5M4 19h16M8 16v-5M12 16V8M16 16v-7' },
   { id: 'more', label: '更多', icon: 'M6 6h.01M12 6h.01M18 6h.01M6 12h.01M12 12h.01M18 12h.01M6 18h.01M12 18h.01M18 18h.01' },
 ];
 
 const TAB_IDS = TABS.map((item) => item.id);
+/** 饮食降级成可选模块后不再占底部页签，但直达链接和模块入口仍可打开。 */
+const ALL_TAB_IDS: Tab[] = [...TAB_IDS, 'diet'];
 
 /** 关了动效就只换内容。 */
 const reduceMotion = (): boolean =>
@@ -48,7 +49,7 @@ const reduceMotion = (): boolean =>
 
 /** 支持 ?tab=plan 直达某一页，认不出就落到今天。 */
 function initialTab(): Tab {
-  const picked = pickTab(window.location.search, window.location.hash, TAB_IDS);
+  const picked = pickTab(window.location.search, window.location.hash, ALL_TAB_IDS);
   return (picked as Tab | null) ?? 'today';
 }
 
@@ -99,7 +100,7 @@ export default function App() {
       dirty = true;
     }
     const hash = url.hash.replace(/^#/, '');
-    if (hash && (TAB_IDS as readonly string[]).includes(hash)) {
+    if (hash && (ALL_TAB_IDS as readonly string[]).includes(hash)) {
       url.hash = '';
       dirty = true;
     }
@@ -123,7 +124,7 @@ export default function App() {
   useEffect(() => {
     const onOpenTab = (event: Event): void => {
       const next = (event as CustomEvent<string>).detail;
-      if ((TAB_IDS as readonly string[]).includes(next)) {
+      if ((ALL_TAB_IDS as readonly string[]).includes(next)) {
         setTab(next as Tab);
         window.scrollTo({ top: 0 });
       }
@@ -184,7 +185,7 @@ export default function App() {
 
   const onTouchStart = (event: TouchEvent<HTMLDivElement>): void => {
     touchStart.current = null;
-    if (tab === 'today' || event.touches.length !== 1) return;
+    if (tab === 'today' || tab === 'diet' || event.touches.length !== 1) return;
     if (blocksSwipe(event.target as Element | null, pageRef.current)) return;
     const point = event.touches[0];
     touchStart.current = { x: point.clientX, y: point.clientY, at: Date.now() };
@@ -359,22 +360,25 @@ export default function App() {
         </ErrorBoundary>
       </div>
 
-      {/* 六个页面放在屏幕底部，拇指够得着。 */}
+      {/* 五个核心入口放在屏幕底部，拇指够得着；其余模块按需开启。 */}
       <nav className="tabs" aria-label="页面切换">
-        {TABS.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            className={`tab${tab === item.id ? ' on' : ''}`}
-            aria-current={tab === item.id ? 'page' : undefined}
-            onClick={() => goTab(item.id)}
-          >
-            <svg className="tab-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d={item.icon} />
-            </svg>
-            <span>{item.label}</span>
-          </button>
-        ))}
+        {TABS.map((item) => {
+          const active = tab === item.id || (tab === 'diet' && item.id === 'more');
+          return (
+            <button
+              key={item.id}
+              type="button"
+              className={`tab${active ? ' on' : ''}`}
+              aria-current={active ? 'page' : undefined}
+              onClick={() => goTab(item.id)}
+            >
+              <svg className="tab-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d={item.icon} />
+              </svg>
+              <span>{item.label}</span>
+            </button>
+          );
+        })}
       </nav>
       <QuickCapture store={store} />
       <InstallPrompt />

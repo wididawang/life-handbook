@@ -6,15 +6,16 @@ import { exportBackup, markBackupDone } from '../../core/storage';
 import type { LifeStore } from '../../core/store';
 import { addDays, keyOf, nowMinutes, parseKey, pct, toMin, WEEKDAY_LABELS } from '../../core/time';
 import type { PlanItem, TaskStatus } from '../../core/types';
+import { useLifeOs } from '../../core/useLifeOs';
 import { useTodayKey } from '../../core/useToday';
 import DatePicker from '../../ui/DatePicker';
 import { Toast } from '../../ui/Toast';
 import { useFlash } from '../../ui/useFlash';
+import { anniInfo } from '../more/anni';
 import { buildStreak } from '../review/review';
 import { buildDayCsv } from './dayCsv';
 import Cockpit from './Cockpit';
 import { isPending, isSettled, resolveIndex } from './deck';
-import QuoteCard from './QuoteCard';
 import TaskCard from './TaskCard';
 import WaterRing from './WaterRing';
 import './today.css';
@@ -39,8 +40,17 @@ export default function TodayPage({
   onSwipePage?: (dir: 'next' | 'prev') => void;
 }) {
   const { state, setStatus, update } = store;
+  const { os } = useLifeOs();
   const today = useTodayKey();
   const [dateKey, setDateKey] = useState(today);
+  const [deckOpen, setDeckOpen] = useState(false);
+  const [lowPower, setLowPower] = useState(() => {
+    try {
+      return window.localStorage.getItem('lc_lowpower_day') === today;
+    } catch {
+      return false;
+    }
+  });
   const [peek, setPeek] = useState<number | null>(null);
   const [leaving, setLeaving] = useState<LeavingCard | null>(null);
   const [calOpen, setCalOpen] = useState(false);
@@ -63,6 +73,8 @@ export default function TodayPage({
     if (following) {
       setPeek(null);
       setLeaving(null);
+      setDeckOpen(false);
+      setLowPower(false);
       setDateKey(today);
     }
   }, [today, dateKey]);
@@ -157,6 +169,46 @@ export default function TodayPage({
   const mustCount = items.filter((it) => isMust(it)).length;
   const dayWord = isToday ? '今天' : '这天';
 
+  const inboxCount = os.tasks.filter((t) => t.status === 'inbox').length;
+  const nextItem = items.find((_, i) => isPending(statuses[i]));
+  const pendingCount = statuses.filter((status) => isPending(status)).length;
+  const mustRemain = Math.max(progress.mustTotal - progress.mustDone, 0);
+  const upcoming = useMemo(() => {
+    const list = state.anni
+      .map((a) => {
+        const info = anniInfo(a, date);
+        const days = a.repeat ? info.days : -info.days;
+        return { item: a, info, days };
+      })
+      .filter((x) => x.info.days >= 0 || x.days >= 0)
+      .filter((x) => x.days >= 0 && x.days <= 7)
+      .sort((a, b) => a.days - b.days);
+    return list[0];
+  }, [state.anni, dateKey]);
+
+  const briefParts: string[] = [];
+  if (isToday) {
+    briefParts.push(
+      progress.mustTotal && mustRemain === 0 ? '今天的必做都定完了' : `今天还有 ${mustRemain} 件必做`,
+    );
+    if (nextItem) briefParts.push(`下一件 ${nextItem.s} ${nextItem.t}`);
+    if (inboxCount > 0) briefParts.push(`收件箱 ${inboxCount} 件还没排期`);
+    if (upcoming) briefParts.push(`${upcoming.item.title}${upcoming.days === 0 ? '就是今天' : `还有 ${upcoming.days} 天`}`);
+  } else {
+    briefParts.push(`${dayWord} ${items.length} 个时间块`);
+  }
+
+  const toggleLowPower = (next: boolean): void => {
+    setLowPower(next);
+    try {
+      if (next) window.localStorage.setItem('lc_lowpower_day', today);
+      else window.localStorage.removeItem('lc_lowpower_day');
+    } catch {
+      // 存不下就只影响刷新后的状态。
+    }
+    if (next) setDeckOpen(false);
+  };
+
   return (
     <>
       <div className="date-nav page-nav">
@@ -187,6 +239,20 @@ export default function TodayPage({
       </div>
 
       <DatePicker open={calOpen} value={dateKey} onPick={goTo} onClose={() => setCalOpen(false)} />
+
+      <section className="today-brief card" aria-label="今日摘要">
+        <p className="today-brief-text">{briefParts.join(' · ')}</p>
+        {isToday && (
+          <button
+            type="button"
+            className={`btn btn-sm${lowPower ? ' btn-primary' : ''}`}
+            aria-pressed={lowPower}
+            onClick={() => toggleLowPower(!lowPower)}
+          >
+            {lowPower ? '恢复正常' : '今天状态不好，只留必做'}
+          </button>
+        )}
+      </section>
 
       <section className="hero">
         <div className="hero-main">
@@ -227,8 +293,6 @@ export default function TodayPage({
 
       {isToday && <Cockpit store={store} onGoTab={onGoTab} />}
 
-      <QuoteCard />
-
       {autoIds.length > 0 && (
         <div className="auto-bar">
           <div className="auto-line">
@@ -246,8 +310,70 @@ export default function TodayPage({
         </div>
       )}
 
-      {item ? (
-        <section className="task-deck" aria-label="时间块卡片">
+      {lowPower ? (
+        <section className="card lowpower-card" aria-label="低电量日">
+          <div className="section-head">
+            <div>
+              <h2>低电量日</h2>
+              <p className="hint">今天只处理必做，其余先放着，不算失败。</p>
+            </div>
+            <button type="button" className="btn btn-sm" onClick={() => toggleLowPower(false)}>
+              恢复正常
+            </button>
+          </div>
+          {items.filter((it) => isMust(it)).length === 0 ? (
+            <p className="hint">今天没有排必做，轻松一点。</p>
+          ) : (
+            <ul className="lowpower-list">
+              {items.map((it, i) => {
+                if (!isMust(it)) return null;
+                const status = statuses[i];
+                const settled = !isPending(status);
+                return (
+                  <li key={it.id} className={settled ? 'is-settled' : ''}>
+                    <div>
+                      <b>{it.s} {it.t}</b>
+                      <span className="hint">{settled ? '已处理' : '只做最关键的那一步'}</span>
+                    </div>
+                    {!settled && (
+                      <div className="os-row">
+                        <button type="button" className="btn btn-sm btn-primary" onClick={() => setStatus(dateKey, it.id, 'done')}>
+                          完成
+                        </button>
+                        <button type="button" className="btn btn-sm" onClick={() => setStatus(dateKey, it.id, 'min')}>
+                          只做最低
+                        </button>
+                        <button type="button" className="btn btn-sm" onClick={() => setStatus(dateKey, it.id, 'skip')}>
+                          跳过
+                        </button>
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+      ) : item ? (
+        <>
+          <div className="card deck-toggle">
+            <div>
+              <b>{allDone ? '今天的时间块都定完了' : `还有 ${pendingCount} 块待处理`}</b>
+              <p className="hint">
+                {allDone ? '想看可以展开回看，不用再逐张翻。' : '首页先看上面的重点，需要时再展开逐项处理。'}
+              </p>
+            </div>
+            <button
+              type="button"
+              className="btn btn-sm"
+              aria-expanded={deckOpen}
+              onClick={() => setDeckOpen((v) => !v)}
+            >
+              {deckOpen ? '收起' : allDone ? '回看' : '逐项处理'}
+            </button>
+          </div>
+          {deckOpen && (
+            <section className="task-deck" aria-label="时间块卡片">
           <div className="deck-stack" aria-hidden="true">
             <span className="deck-sheet deck-sheet-2" />
             <span className="deck-sheet deck-sheet-1" />
@@ -293,7 +419,9 @@ export default function TodayPage({
               </span>
             </p>
           )}
-        </section>
+            </section>
+          )}
+        </>
       ) : (
         <section className="card empty-deck">
           <p className="empty-deck-title">{isToday ? '今天还没有时间块' : '这天没有排时间块'}</p>

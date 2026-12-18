@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { pickTab } from './tablink';
 
-const IDS = ['today', 'plan', 'note', 'diet', 'review', 'more'];
+const IDS = ['today', 'plan', 'note', 'review', 'more'];
 
 describe('pickTab', () => {
   it('认 ?tab=note', () => {
@@ -13,7 +13,7 @@ describe('pickTab', () => {
   });
 
   it('两个都写时按 ?tab 优先', () => {
-    expect(pickTab('?tab=review', '#diet', IDS)).toBe('review');
+    expect(pickTab('?tab=review', '#note', IDS)).toBe('review');
   });
 
   it('不认识的页面名当没写', () => {
