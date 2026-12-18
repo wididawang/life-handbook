@@ -11,6 +11,7 @@ export const CAT_DENSITIES: { id: CatDensity; label: string; desc: string }[] = 
 
 const DENSITY_KEY = 'lc_cat_density_v1';
 const SOUND_KEY = 'lc_cat_sound_v1';
+const ANIM_KEY = 'lc_cat_anim_v1';
 
 export const parseDensity = (raw: unknown): CatDensity | undefined =>
   raw === 'light' || raw === 'standard' || raw === 'max' ? raw : undefined;
@@ -52,6 +53,20 @@ export function readCatSound(): boolean {
 export function writeCatSound(on: boolean): void {
   try {
     storeOrNull()?.setItem(SOUND_KEY, on ? '1' : '0');
+  } catch {
+    // 同上。
+  }
+  announce();
+}
+
+/** 会动的猫默认开着；关掉就只剩静态图标，省电也省流量。 */
+export function readCatAnim(): boolean {
+  return read(ANIM_KEY) !== '0';
+}
+
+export function writeCatAnim(on: boolean): void {
+  try {
+    storeOrNull()?.setItem(ANIM_KEY, on ? '1' : '0');
   } catch {
     // 同上。
   }
