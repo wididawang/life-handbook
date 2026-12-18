@@ -294,7 +294,7 @@ export default function TodayPage({
               </div>
             </div>
           </div>
-          <CatBowl pct={mustPct} done={progress.mustDone} total={progress.mustTotal} />
+          <CatBowl pct={mustPct} done={progress.mustDone} total={progress.mustTotal} mood={lowPower ? 'sleepy' : undefined} />
         </div>
       </section>
 
