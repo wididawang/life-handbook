@@ -4,7 +4,7 @@
  * 浏览器里 localStorage 是主存储；装进 App 之后它可能被系统清掉，
  * 所以每次保存再往 App 私有目录写一份 JSON 镜像，启动时两边互相校验、坏的一边用另一边补。
  */
-import { Capacitor } from '@capacitor/core';
+import { Capacitor, registerPlugin } from '@capacitor/core';
 import { Directory, Encoding, Filesystem } from '@capacitor/filesystem';
 import { SplashScreen } from '@capacitor/splash-screen';
 import { StatusBar, Style } from '@capacitor/status-bar';
@@ -61,7 +61,12 @@ const FILE_NAME = 'life-handbook.json';
 const DIR = Directory.Data;
 const SNAPSHOT_KEY = 'lc_corrupt_snapshot_v1';
 
-const THEME_COLOR = { light: '#F3F7FC', dark: '#08111F' } as const;
+const THEME_COLOR = { light: '#F3F7FC', dark: '#08111F', nebula: '#0D0B1A', daylight: '#F7F4EE' } as const;
+
+interface ChromeBridge {
+  setBackground(options: { color: string }): Promise<void>;
+}
+const Chrome = registerPlugin<ChromeBridge>('Chrome');
 
 /** 连打文字时不必每 300ms 都写一次文件，攒一下。 */
 const MIRROR_DELAY = 800;
@@ -411,10 +416,20 @@ export function restoredFallbackJson(): string | null {
   return restoredFallback;
 }
 
-/** 状态栏颜色跟着主题走，不然深色下顶上一条浅色很扎眼。 */
+/** 状态栏颜色跟着主题走，不然深色下顶上一条浅色很扎眼。Android 16 还要连窗口底色一起改。 */
 function paintStatusBar(dark: boolean): void {
+  const skin = document.documentElement.dataset.skin;
+  const color =
+    skin === 'nebula'
+      ? THEME_COLOR.nebula
+      : skin === 'daylight'
+        ? THEME_COLOR.daylight
+        : dark
+          ? THEME_COLOR.dark
+          : THEME_COLOR.light;
+  void Chrome.setBackground({ color }).catch(() => {});
   void StatusBar.setOverlaysWebView({ overlay: false }).catch(() => {});
-  void StatusBar.setBackgroundColor({ color: dark ? THEME_COLOR.dark : THEME_COLOR.light }).catch(() => {});
+  void StatusBar.setBackgroundColor({ color }).catch(() => {});
   void StatusBar.setStyle({ style: dark ? Style.Dark : Style.Light }).catch(() => {});
 }
 
@@ -426,7 +441,7 @@ export function initNativeShell(): void {
   paintStatusBar(isDark());
 
   const observer = new MutationObserver(() => paintStatusBar(isDark()));
-  observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-skin'] });
 
   window.addEventListener('pagehide', () => {
     void flushMirror();
