@@ -10,8 +10,8 @@ import {
   writeCatSound,
   type CatDensity,
 } from '../../core/catStyle';
-import { meowPreview } from '../../core/meow';
-import { CatFace } from '../../ui/cats';
+import { meow, meowPreview } from '../../core/meow';
+import { CAT_ROSTER, CatFace, type CatTone } from '../../ui/cats';
 import { AnimatedCat } from '../../ui/AnimatedCat';
 import './tools.css';
 
@@ -19,6 +19,13 @@ export default function CatStyle() {
   const [density, setDensity] = useState<CatDensity>(() => readCatDensity());
   const [sound, setSound] = useState<boolean>(() => readCatSound());
   const [anim, setAnim] = useState<boolean>(() => readCatAnim());
+  const [picked, setPicked] = useState<CatTone>('orange');
+  const pickedCat = CAT_ROSTER.find((cat) => cat.tone === picked) ?? CAT_ROSTER[0];
+
+  const petCat = (tone: CatTone): void => {
+    setPicked(tone);
+    meow('soft');
+  };
 
   const pick = (id: CatDensity): void => {
     setDensity(id);
@@ -80,9 +87,9 @@ export default function CatStyle() {
           </button>
         </div>
         <p className="hint">开场和空状态里的猫是逐帧动画；关掉就只留静态图标，省电也省流量。</p>
-        <div className="cat-preview-row" aria-hidden="true">
-          <AnimatedCat clip="cat3" size={72} label="白猫在饭盆边上" fallback={<CatFace tone="cream" mood="happy" size={44} />} />
-          <AnimatedCat clip="cat2" size={72} label="箱子里探头的小猫" fallback={<CatFace tone="gray" mood="open" size={44} />} />
+        <div className="cat-preview-row">
+          <AnimatedCat clip="cat3" size={72} label="白猫在饭盆边上" pettable fallback={<CatFace tone="cream" mood="happy" size={44} />} />
+          <AnimatedCat clip="cat2" size={72} label="箱子里探头的小猫" pettable fallback={<CatFace tone="gray" mood="open" size={44} />} />
         </div>
       </div>
 
@@ -108,13 +115,24 @@ export default function CatStyle() {
         </div>
       </div>
 
-      <div className="cat-row" aria-hidden="true">
-        <CatFace tone="orange" mood="open" size={30} />
-        <CatFace tone="ink" mood="calm" size={30} />
-        <CatFace tone="cream" mood="happy" size={30} />
-        <CatFace tone="calico" mood="sleepy" size={30} />
-        <CatFace tone="gray" mood="open" size={30} />
+      <div className="cat-row cat-roster" role="group" aria-label="五只猫">
+        {CAT_ROSTER.map((cat) => (
+          <button
+            key={cat.tone}
+            type="button"
+            className={`cat-roster-item${picked === cat.tone ? ' on' : ''}`}
+            aria-pressed={picked === cat.tone}
+            onClick={() => petCat(cat.tone)}
+          >
+            <CatFace tone={cat.tone} mood={cat.mood} size={36} />
+            <b>{cat.name}</b>
+            <span>{cat.role}</span>
+          </button>
+        ))}
       </div>
+      <p className="cat-roster-line">
+        <b>{pickedCat.name}</b>：{pickedCat.line}
+      </p>
 
       <p className="hint cat-credit">
         猫动画来自 LottieFiles 免费素材，猫叫录音来自 Wikimedia Commons（CC BY-SA 3.0）。
