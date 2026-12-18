@@ -155,6 +155,11 @@
 .cockpit-life-grid {
   margin-bottom: 10px;
 }
+.cockpit-cat {
+  display: inline-block;
+  vertical-align: -6px;
+  margin-right: 5px;
+}
 .cockpit-change {
   margin: -2px 0 10px;
   line-height: 1.55;

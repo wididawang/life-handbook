@@ -28,6 +28,7 @@ import { isSettled } from '../today/deck';
 import { planFor, statusOf } from '../../core/plan';
 import type { PlanItem, TaskStatus } from '../../core/types';
 import { BottomSheet, EmptyState, ProgressBar } from '../../ui/kit';
+import { CatFace } from '../../ui/cats';
 import { Toast } from '../../ui/Toast';
 import { useFlash } from '../../ui/useFlash';
 import './cockpit.css';
@@ -559,7 +560,10 @@ export default function Cockpit({ store, onGoTab }: Props) {
   return (
     <section className="cockpit" aria-label="今日驾驶舱">
       <div className="cockpit-bar">
-        <span className="cockpit-bar-title">今日驾驶舱</span>
+        <span className="cockpit-bar-title">
+          <CatFace tone="calico" mood="open" size={22} className="cockpit-cat" />
+          今日驾驶舱
+        </span>
         <button type="button" className="btn btn-sm" onClick={() => setLayoutOpen(true)}>
           调整首页
         </button>

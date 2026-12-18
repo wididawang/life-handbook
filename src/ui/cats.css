@@ -1,0 +1,118 @@
+/* 猫元素：全部内联 SVG，颜色跟着主题走。 */
+
+.cat-face {
+  display: block;
+  flex: 0 0 auto;
+  filter: drop-shadow(0 2px 6px rgba(20, 30, 50, 0.16));
+}
+
+.cat-paw {
+  display: inline-block;
+  vertical-align: -0.15em;
+  opacity: 0.9;
+}
+
+/* ── 猫碗进度 ───────────────────────────────────────────── */
+.cat-bowl-wrap {
+  width: 132px;
+  height: 120px;
+}
+
+.cat-bowl {
+  display: block;
+  width: 132px;
+  height: 120px;
+  color: var(--accent);
+  filter: drop-shadow(0 10px 20px rgba(99, 215, 245, 0.22));
+}
+
+.cat-bowl-water {
+  transition:
+    y 0.8s ease,
+    height 0.8s ease;
+}
+
+.cat-bowl-wave {
+  fill: rgba(255, 255, 255, 0.5);
+  animation: cat-water-slide 3.4s ease-in-out infinite alternate;
+}
+
+@keyframes cat-water-slide {
+  from {
+    transform: translateX(-5px);
+  }
+  to {
+    transform: translateX(5px);
+  }
+}
+
+.cat-bowl-center {
+  padding-top: 34px;
+  pointer-events: none;
+}
+
+.cat-bowl-center strong {
+  font-size: 25px;
+}
+
+/* ── 分隔与装饰 ─────────────────────────────────────────── */
+.cat-divider {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 14px 0 10px;
+  color: var(--accent);
+  opacity: 0.55;
+}
+
+.cat-divider span {
+  flex: 1 1 auto;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--border), transparent);
+}
+
+/* 卡片右上角的猫爪，满密度才出现 */
+.cat-card {
+  position: relative;
+}
+
+.cat-card > .cat-card-paw {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  opacity: 0.22;
+  pointer-events: none;
+}
+
+/* ── 密度开关 ───────────────────────────────────────────── */
+[data-cats='light'] .cat-deco,
+[data-cats='light'] .cat-extra {
+  display: none !important;
+}
+
+[data-cats='standard'] .cat-extra {
+  display: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cat-bowl-wave {
+    animation: none;
+  }
+
+  .cat-bowl-water {
+    transition: none;
+  }
+}
+.cat-bowl-peek {
+  position: absolute;
+  left: 50%;
+  top: 9px;
+  z-index: 0;
+  transform: translateX(-50%);
+}
+.cat-bowl {
+  position: relative;
+  z-index: 1;
+}
+
+
