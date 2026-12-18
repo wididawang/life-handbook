@@ -251,10 +251,36 @@ button:disabled {
 .brand {
   position: relative;
   display: flex;
-  flex-direction: column;
-  gap: 3px;
+  align-items: center;
+  gap: 9px;
   padding-left: 13px;
   line-height: 1.05;
+}
+
+.brand-text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.brand-cat {
+  animation: cat-bob 5s ease-in-out infinite;
+}
+
+@keyframes cat-bob {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-2deg);
+  }
+  50% {
+    transform: translateY(-2px) rotate(2deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .brand-cat {
+    animation: none;
+  }
 }
 
 .brand::before {

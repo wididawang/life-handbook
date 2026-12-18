@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { TouchEvent } from 'react';
 import ErrorBoundary from './ErrorBoundary';
 import InstallPrompt from './InstallPrompt';
@@ -19,6 +19,8 @@ import { startReminderLoop } from '../core/remind';
 import { applyUpdate, subscribeUpdate } from '../core/update';
 import { blocksSwipe, stepTab, swipeDir, type SwipeDir } from '../ui/swipe';
 import { pickTab } from './tablink';
+import { onCatChange, readCatDensity, type CatDensity } from '../core/catStyle';
+import { CatFace, TAB_CAT_ICONS } from '../ui/cats';
 import QuickCapture from '../features/quick/QuickCapture';
 import './lifeos.css';
 
@@ -31,12 +33,12 @@ const MorePage = lazy(() => import('../features/more/MorePage'));
 
 type Tab = 'today' | 'plan' | 'note' | 'diet' | 'review' | 'more';
 
-const TABS: { id: Tab; label: string; icon: string }[] = [
-  { id: 'today', label: '今天', icon: 'M12 4a8 8 0 1 0 0 16a8 8 0 0 0 0-16Zm0 4v4l2.5 1.5' },
-  { id: 'plan', label: '计划', icon: 'M5 7h14M5 12h14M5 17h9' },
-  { id: 'note', label: '记录', icon: 'M6 4h9l3 3v13H6V4Zm3 6h6M9 13h6M9 16h4' },
-  { id: 'review', label: '复盘', icon: 'M4 19V5M4 19h16M8 16v-5M12 16V8M16 16v-7' },
-  { id: 'more', label: '更多', icon: 'M6 6h.01M12 6h.01M18 6h.01M6 12h.01M12 12h.01M18 12h.01M6 18h.01M12 18h.01M18 18h.01' },
+const TABS: { id: Tab; label: string; icon: ReactNode }[] = [
+  { id: 'today', label: '今天', icon: TAB_CAT_ICONS.today },
+  { id: 'plan', label: '计划', icon: TAB_CAT_ICONS.plan },
+  { id: 'note', label: '记录', icon: TAB_CAT_ICONS.note },
+  { id: 'review', label: '复盘', icon: TAB_CAT_ICONS.review },
+  { id: 'more', label: '更多', icon: TAB_CAT_ICONS.more },
 ];
 
 const TAB_IDS = TABS.map((item) => item.id);
@@ -58,6 +60,8 @@ export default function App() {
   // 自动补勾挂在应用层，停在哪页都照样记。
   useAutoDone(store);
   const [tab, setTab] = useState<Tab>(initialTab);
+  const [cats, setCats] = useState<CatDensity>(() => readCatDensity());
+  useEffect(() => onCatChange(() => setCats(readCatDensity())), []);
   const [introOpen, setIntroOpen] = useState(() => shouldShowIntro(readIntroSeen()));
   const [buildOpen, setBuildOpen] = useState(() => !shouldShowIntro(readIntroSeen()) && shouldBuild());
   /** 今天没确认过表，就弹一次。 */
@@ -216,7 +220,7 @@ export default function App() {
   const dayLabel = `${now.getMonth() + 1}月${now.getDate()}日 · ${WEEKDAY_LABELS[now.getDay()]}`;
 
   return (
-    <main className="app" data-tab={tab}>
+    <main className="app" data-tab={tab} data-cats={cats}>
       {introOpen && <IntroScreen onDone={closeIntro} />}
       {buildOpen && !introOpen && (
         <BuildPlan
@@ -257,8 +261,11 @@ export default function App() {
       )}
       <header className="topbar">
         <div className="brand">
-          <span className="brand-en">AURORA · LIFE OS</span>
-          <span className="brand-cn">生活手帐</span>
+          <CatFace className="brand-cat" tone="orange" mood="open" size={30} />
+          <div className="brand-text">
+            <span className="brand-en">AURORA · LIFE OS</span>
+            <span className="brand-cn">生活手帐</span>
+          </div>
         </div>
         <div className="topbar-meta">
           <span>{dayLabel}</span>
@@ -372,9 +379,7 @@ export default function App() {
               aria-current={active ? 'page' : undefined}
               onClick={() => goTab(item.id)}
             >
-              <svg className="tab-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d={item.icon} />
-              </svg>
+              {item.icon}
               <span>{item.label}</span>
             </button>
           );
