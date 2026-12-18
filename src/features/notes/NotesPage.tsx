@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { TAGS } from '../../data/builtin';
 import type { DateKey, Note } from '../../core/types';
 import { addNote, removeNote, restoreNote, updateNote } from '../../core/mutations';
+import { preparePhoto, readPhoto, savePhoto } from '../../core/photos';
 import { WEEKDAY_LABELS, nowClock, parseKey } from '../../core/time';
 import type { LifeStore } from '../../core/store';
 import { useTodayKey } from '../../core/useToday';
@@ -27,6 +28,26 @@ function formatDay(key: DateKey, today: DateKey): string {
   return `${prefix}${date.getMonth() + 1}月${date.getDate()}日 ${WEEKDAY_LABELS[date.getDay()]}`;
 }
 
+/** 记录配图的小缩略图，点了看大图。 */
+function NotePhoto({ id, onOpen }: { id: string; onOpen: (src: string) => void }) {
+  const [src, setSrc] = useState<string | null>(null);
+  useEffect(() => {
+    let alive = true;
+    void readPhoto(id).then((value) => {
+      if (alive) setSrc(value);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [id]);
+  if (!src) return null;
+  return (
+    <button type="button" className="note-photo" onClick={() => onOpen(src)} aria-label="看大图">
+      <img src={src} alt="" />
+    </button>
+  );
+}
+
 export default function NotesPage({ store }: { store: LifeStore }) {
   const { state, update } = store;
   const today = useTodayKey();
@@ -41,6 +62,10 @@ export default function NotesPage({ store }: { store: LifeStore }) {
   const [draftHm, setDraftHm] = useState('');
   const { items: notices, say: setNotice } = useFlash(5000);
   const [shownDays, setShownDays] = useState(PAGE_DAYS);
+  const [pic, setPic] = useState<string | null>(null);
+  const [picBusy, setPicBusy] = useState(false);
+  const [bigPic, setBigPic] = useState<string | null>(null);
+  const picRef = useRef<HTMLInputElement>(null);
 
   // 编辑标签时给已有标签留个下拉，手打过的自定义标签也能直接选回来。
   const tagOptions = useMemo(() => {
@@ -89,9 +114,25 @@ export default function NotesPage({ store }: { store: LifeStore }) {
       setNotice('先写一句');
       return;
     }
-    update((prev) => addNote(prev, today, value.slice(0, MAX_NOTE), tag, nowClock()));
+    update((prev) => addNote(prev, today, value.slice(0, MAX_NOTE), tag, nowClock(), pic ?? undefined));
     setText('');
+    setPic(null);
     setNotice('记下了');
+  };
+
+  const attach = async (file: File | undefined): Promise<void> => {
+    if (!file) return;
+    setPicBusy(true);
+    try {
+      const photo = await preparePhoto(file, 'natural');
+      await savePhoto(photo.id, photo.dataUrl);
+      setPic(photo.id);
+    } catch {
+      setNotice('这张图没处理成功，换一张试试');
+    } finally {
+      setPicBusy(false);
+      if (picRef.current) picRef.current.value = '';
+    }
   };
 
   const startEdit = (key: DateKey, note: Note) => {
@@ -153,6 +194,27 @@ export default function NotesPage({ store }: { store: LifeStore }) {
           <button type="button" className="btn btn-primary" onClick={submit}>
             记下来
           </button>
+          <button
+            type="button"
+            className="btn"
+            onClick={() => picRef.current?.click()}
+            disabled={picBusy}
+          >
+            {picBusy ? '处理中…' : pic ? '换张照片' : '加张照片'}
+          </button>
+          {pic && (
+            <button type="button" className="btn btn-sm" onClick={() => setPic(null)}>
+              去掉照片
+            </button>
+          )}
+          <input
+            ref={picRef}
+            type="file"
+            accept="image/*"
+            hidden
+            className="file-input"
+            onChange={(e) => void attach(e.target.files?.[0])}
+          />
           <span
             className={`note-count${text.length >= MAX_NOTE - 50 ? ' note-count-near' : ''}`}
             aria-live="off"
@@ -160,6 +222,12 @@ export default function NotesPage({ store }: { store: LifeStore }) {
             {text.length}/{MAX_NOTE}
           </span>
         </div>
+        {pic && (
+          <div className="note-pending">
+            <NotePhoto id={pic} onOpen={setBigPic} />
+            <p className="hint">这张会跟这条记录一起存着，只在你自己手机里。</p>
+          </div>
+        )}
       </div>
 
       <div className="section-head section-gap">
@@ -284,6 +352,7 @@ export default function NotesPage({ store }: { store: LifeStore }) {
                     <div className="item-body">
                       {note.tag && <span className="tag tag-custom">{note.tag}</span>}
                       <div className="note-text">{note.text}</div>
+                      {note.pic && <NotePhoto id={note.pic} onOpen={setBigPic} />}
                     </div>
                   )}
                   {!isEditing && (
@@ -328,6 +397,12 @@ export default function NotesPage({ store }: { store: LifeStore }) {
       )}
 
       <Toast items={notices} />
+
+      {bigPic && (
+        <div className="photo-mask" onClick={() => setBigPic(null)} role="dialog" aria-label="看大图">
+          <img src={bigPic} alt="" />
+        </div>
+      )}
 
       <footer className="foot">
         <span>记录会存在这个浏览器里。</span>

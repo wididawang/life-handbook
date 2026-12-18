@@ -10,7 +10,7 @@
     root.dataset.theme = dark ? 'dark' : 'light';
     root.style.colorScheme = dark ? 'dark' : 'light';
     var meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', dark ? '#15120e' : '#f6efe3');
+    if (meta) meta.setAttribute('content', dark ? '#08111f' : '#f3f7fc');
   } catch (e) {
     // 存不了、读不到都不该挡住页面打开。
   }

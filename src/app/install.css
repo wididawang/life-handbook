@@ -8,7 +8,7 @@
   align-items: flex-end;
   justify-content: center;
   padding: 18px 18px calc(18px + env(safe-area-inset-bottom));
-  background: rgba(38, 30, 22, 0.42);
+  background: var(--scrim);
   backdrop-filter: blur(2px);
 }
 
@@ -17,13 +17,12 @@
   max-width: 420px;
   padding: 22px 20px 18px;
   border-radius: 24px;
-  border: 1px solid rgba(228, 215, 194, 0.9);
+  border: 1px solid var(--border);
   background:
-    radial-gradient(120% 90% at 100% 0%, rgba(255, 255, 255, 0.9), transparent 55%),
-    linear-gradient(165deg, #fffdf8, #f7f0e2);
+    radial-gradient(120% 90% at 100% 0%, var(--glow-accent), transparent 55%),
+    var(--surface);
   box-shadow:
-  0 22px 48px rgba(38, 30, 22, 0.3),
-  inset 0 1px 0 #fff;
+  var(--shadow-lg);
   animation: install-rise 0.28s cubic-bezier(0.2, 0.75, 0.3, 1);
 }
 
@@ -75,22 +74,7 @@
 }
 
 .install-actions .btn-primary {
-  background: var(--core);
-  color: #f7fbf8;
-  border-color: var(--core);
+  background: var(--grad-accent);
+  color: var(--on-accent);
+  border-color: transparent;
 }
-
-
-html[data-theme="dark"] .install-card {
-    border-color: rgba(255, 255, 255, 0.1);
-    background:
-      radial-gradient(120% 90% at 100% 0%, rgba(255, 255, 255, 0.06), transparent 55%),
-      linear-gradient(165deg, #241f18, #1b1712);
-    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
-  }
-
-html[data-theme="dark"] .install-actions .btn-primary {
-    background: #3f6b52;
-    border-color: #3f6b52;
-    color: #f3f7f2;
-  }

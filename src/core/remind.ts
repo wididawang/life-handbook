@@ -249,14 +249,16 @@ function atOf(day: Date, hm: string): number {
 }
 
 /**
- * 未来 24 小时内、还没定状态的时间块，整理成系统闹钟能用的清单。
+ * 未来一周内、还没定状态的时间块，整理成系统闹钟能用的清单。
  *
- * 只排一天多：排太远，用户改了计划还得等一天才生效；排太少，第二天早上起不来就没提醒了。
+ * 排七天而不是一两天：手机放个周末不开，提醒不能跟着断。
+ * 每次打开/改动计划都会重排，所以改了表当天就能生效。
  */
 export function nativeReminders(state: LifeState): NativeReminder[] {
   const now = Date.now();
   const list: NativeReminder[] = [];
-  const days = [new Date(), new Date(now + 86_400_000)];
+  const days = [];
+  for (let i = 0; i < 7; i++) days.push(new Date(now + i * 86_400_000));
 
   for (const day of days) {
     const dayKey = keyOf(day);
@@ -280,7 +282,7 @@ export function nativeReminders(state: LifeState): NativeReminder[] {
         title: `该做：${item.t}`,
         body: `${item.s}${item.e !== item.s ? `–${item.e}` : ''} · 最低：${minOf(state, item)}`,
       });
-      if (list.length >= 60) return list;
+      if (list.length >= 120) return list;
     }
   }
   return list;

@@ -6,7 +6,7 @@
       name="viewport"
       content="width=device-width, initial-scale=1.0, viewport-fit=cover"
     />
-    <meta name="theme-color" content="#f6efe3" />
+    <meta name="theme-color" content="#f3f7fc" />
     <!-- 首帧主题要赶在样式表之前；生产环境 CSP 禁内联脚本，所以用静态文件。 -->
     <script src="%BASE_URL%theme-boot.js"></script>
     <meta name="description" content="本地保存的生活计划、打卡、饮食与复盘手帐。" />
@@ -22,7 +22,7 @@
       html,
       body {
         margin: 0;
-        background: #f6efe3;
+        background: #f3f7fc;
       }
       #boot {
         position: fixed;
@@ -33,75 +33,78 @@
         justify-content: center;
         padding: 22px;
         box-sizing: border-box;
-        background: #f6efe3;
-        font-family:
-          'PingFang SC', 'Noto Sans SC', 'Microsoft YaHei', system-ui, sans-serif;
-        color: #3a3128;
+        background:
+          radial-gradient(520px 320px at 20% 0%, rgba(8, 127, 173, 0.14), transparent 60%),
+          radial-gradient(420px 300px at 90% 100%, rgba(108, 99, 217, 0.12), transparent 60%),
+          #f3f7fc;
+        font-family: system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+        color: #172a40;
       }
       #boot .boot-paper {
         width: 100%;
-        max-width: 380px;
-        padding: 26px 22px 18px;
+        max-width: 360px;
+        padding: 26px 22px 20px;
         box-sizing: border-box;
         text-align: center;
         border-radius: 24px;
-        border: 1px solid #e4d7c2;
-        background: linear-gradient(165deg, #fffdf8, #f7f0e2 70%);
-        box-shadow: 0 22px 46px rgba(83, 65, 44, 0.16);
+        border: 1px solid #dce6f0;
+        background: rgba(255, 255, 255, 0.86);
+        box-shadow: 0 24px 50px rgba(16, 42, 67, 0.12);
       }
       #boot .boot-kicker {
-        margin: 0 0 8px;
+        margin: 0 0 10px;
         font-size: 10px;
         letter-spacing: 4px;
-        color: rgba(138, 87, 20, 0.6);
+        color: #087fad;
       }
       #boot .boot-cat {
         display: block;
-        width: 168px;
-        height: 168px;
+        width: 156px;
+        height: 156px;
         margin: 0 auto 4px;
-        border-radius: 24px;
-        background: #feefd8;
+        border-radius: 26px;
+        background: #eaf1f8;
       }
       #boot .boot-title {
         margin: 0;
-        font-size: 26px;
-        letter-spacing: 3px;
+        font-size: 24px;
+        letter-spacing: 4px;
       }
       #boot .boot-sub {
         margin: 6px 0 14px;
         font-size: 12.5px;
-        color: #7a6a55;
+        color: #566b82;
       }
       #boot .boot-line {
         margin: 6px 0;
         font-size: 12px;
-        color: #7a6a55;
+        color: #66798e;
       }
-
-      /* 开机封面也跟随主题属性，避免深色下先闪一块亮纸。 */
       html[data-theme="dark"],
       html[data-theme="dark"] body {
-        background: #15120e;
+        background: #08111f;
       }
       html[data-theme="dark"] #boot {
-        background: #15120e;
-        color: #ece3d3;
+        background:
+          radial-gradient(520px 340px at 20% 0%, rgba(99, 215, 245, 0.16), transparent 60%),
+          radial-gradient(420px 320px at 90% 100%, rgba(156, 145, 255, 0.16), transparent 60%),
+          #08111f;
+        color: #edf6ff;
       }
       html[data-theme="dark"] #boot .boot-paper {
-        border-color: rgba(255, 255, 255, 0.1);
-        background: linear-gradient(165deg, #241f18, #1b1712);
-        box-shadow: 0 22px 46px rgba(0, 0, 0, 0.55);
+        border-color: rgba(150, 190, 225, 0.16);
+        background: rgba(16, 29, 48, 0.86);
+        box-shadow: 0 24px 50px rgba(0, 0, 0, 0.5);
       }
       html[data-theme="dark"] #boot .boot-cat {
-        background: #2a2218;
+        background: #152740;
       }
       html[data-theme="dark"] #boot .boot-sub,
       html[data-theme="dark"] #boot .boot-line {
-        color: #b7a992;
+        color: #a8bcd1;
       }
       html[data-theme="dark"] #boot .boot-kicker {
-        color: rgba(214, 154, 85, 0.7);
+        color: #63d7f5;
       }
     </style>
   </head>

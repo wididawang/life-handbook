@@ -10,7 +10,7 @@ export const THEME_MODES: { id: ThemeMode; label: string }[] = [
 ];
 
 /** 与 base.css 的纸色保持一致，供浏览器状态栏使用。 */
-const PAPER = { light: '#f6efe3', dark: '#15120e' };
+const PAPER = { light: '#f3f7fc', dark: '#08111f' };
 
 const THEME_KEY = 'lc_theme_v1';
 

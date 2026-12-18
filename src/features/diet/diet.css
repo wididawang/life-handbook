@@ -5,7 +5,7 @@
   height: 31px;
   border-radius: 9px;
   border: 1px solid var(--line);
-  background: #fffdf8;
+  background: var(--surface);
   color: var(--ink-soft);
   font-size: 14px;
   line-height: 1;
@@ -22,14 +22,14 @@
 }
 
 .status-btn.is-min {
-  background: #c98a3c;
-  border-color: #c98a3c;
+  background: var(--warm);
+  border-color: var(--warm);
   color: #fff;
 }
 
 .status-btn.is-skip {
-  background: #b3402a;
-  border-color: #b3402a;
+  background: var(--danger);
+  border-color: var(--danger);
   color: #fff;
 }
 
@@ -53,16 +53,16 @@
   letter-spacing: 0.02em;
   padding: 4px 10px;
   border-radius: 999px;
-  background: rgba(47, 81, 61, 0.08);
-  border: 1px solid rgba(47, 81, 61, 0.14);
-  color: #2f5b45;
+  background: rgb(var(--accent-rgb) / 0.08);
+  border: 1px solid rgb(var(--accent-rgb) / 0.14);
+  color: var(--accent-strong);
   font-variant-numeric: tabular-nums;
 }
 
 .stat-bad {
-  background: rgba(127, 47, 22, 0.07);
-  border-color: rgba(127, 47, 22, 0.16);
-  color: #8a3a22;
+  background: rgb(var(--danger-rgb) / 0.07);
+  border-color: rgb(var(--danger-rgb) / 0.16);
+  color: var(--danger);
 }
 
 .tip-list {
@@ -116,7 +116,7 @@
   z-index: 70;
   display: flex;
   align-items: flex-end;
-  background: rgba(30, 22, 12, 0.4);
+  background: rgb(var(--surface-rgb) / 0.4);
 }
 
 .meal-sheet {
@@ -142,7 +142,7 @@
   padding: 10px 12px;
   border-radius: 10px;
   border: 1px solid var(--line);
-  background: #fffdf8;
+  background: var(--surface);
   font: inherit;
   font-size: 14px;
   line-height: 1.7;
@@ -154,11 +154,11 @@ html[data-theme="dark"] .meal-mask {
 }
 
 html[data-theme="dark"] .meal-sheet {
-  background: #211c16;
+  background: var(--surface);
 }
 
 html[data-theme="dark"] .meal-sheet-input {
-  background: #17130f;
+  background: var(--surface-2);
   color: var(--ink);
 }
 
@@ -167,14 +167,14 @@ html[data-theme="dark"] .meal-sheet-input {
 }
 
 .item-click:hover {
-  border-color: #d8c5a3;
+  border-color: var(--border);
 }
 
 .item-current {
-  border-color: rgba(47, 81, 61, 0.5);
+  border-color: rgb(var(--accent-rgb) / 0.5);
   box-shadow:
-  0 0 0 1px rgba(47, 81, 61, 0.22) inset,
-  0 8px 18px rgba(47, 81, 61, 0.08);
+  0 0 0 1px rgb(var(--accent-rgb) / 0.22) inset,
+  0 8px 18px rgb(var(--accent-rgb) / 0.08);
 }
 
 .item-current .item-time {
@@ -182,22 +182,22 @@ html[data-theme="dark"] .meal-sheet-input {
 }
 
 .tag-ok {
-  color: #2f5b45;
-  background: rgba(47, 81, 61, 0.09);
-  border-color: rgba(47, 81, 61, 0.18);
+  color: var(--accent-strong);
+  background: rgb(var(--accent-rgb) / 0.09);
+  border-color: rgb(var(--accent-rgb) / 0.18);
 }
 
 .tag-bad {
-  color: #8a3a22;
-  background: rgba(127, 47, 22, 0.08);
-  border-color: rgba(127, 47, 22, 0.16);
+  color: var(--danger);
+  background: rgb(var(--danger-rgb) / 0.08);
+  border-color: rgb(var(--danger-rgb) / 0.16);
 }
 
 /* 四餐栏名统一，字号沿用 .item-time。 */
 .meal-label {
   font-size: 12.5px;
   letter-spacing: 0.12em;
-  color: #8f7c5f;
+  color: var(--text-faint);
 }
 
 @media (max-width: 520px) {
@@ -208,67 +208,67 @@ html[data-theme="dark"] .meal-sheet-input {
 }
 
 html[data-theme="dark"] .status-btn {
-    background: #1d1913;
+    background: var(--surface-2);
     border-color: var(--line);
     color: var(--ink-soft);
   }
 
 html[data-theme="dark"] .stat {
-    background: rgba(141, 191, 162, 0.1);
-    border-color: rgba(141, 191, 162, 0.18);
-    color: #a9d3b8;
+    background: rgb(var(--accent-rgb) / 0.1);
+    border-color: rgb(var(--accent-rgb) / 0.18);
+    color: var(--success);
   }
 
 html[data-theme="dark"] .stat-bad {
-    background: rgba(217, 122, 99, 0.1);
-    border-color: rgba(217, 122, 99, 0.22);
-    color: #e8a491;
+    background: rgb(var(--danger-rgb) / 0.1);
+    border-color: rgb(var(--danger-rgb) / 0.22);
+    color: var(--danger);
   }
 
 html[data-theme="dark"] .item-click:hover {
-    border-color: #4c4333;
+    border-color: var(--border-strong);
   }
 
 html[data-theme="dark"] .item-current {
-    border-color: rgba(141, 191, 162, 0.5);
+    border-color: rgb(var(--accent-rgb) / 0.5);
     box-shadow:
-      0 0 0 1px rgba(141, 191, 162, 0.22) inset,
+      0 0 0 1px rgb(var(--accent-rgb) / 0.22) inset,
       0 8px 18px rgba(0, 0, 0, 0.35);
   }
 
 html[data-theme="dark"] .tag-ok {
-    color: #a9d3b8;
-    background: rgba(141, 191, 162, 0.12);
-    border-color: rgba(141, 191, 162, 0.22);
+    color: var(--success);
+    background: rgb(var(--accent-rgb) / 0.12);
+    border-color: rgb(var(--accent-rgb) / 0.22);
   }
 
 html[data-theme="dark"] .tag-bad {
-    color: #e8a491;
-    background: rgba(217, 122, 99, 0.12);
-    border-color: rgba(217, 122, 99, 0.22);
+    color: var(--danger);
+    background: rgb(var(--danger-rgb) / 0.12);
+    border-color: rgb(var(--danger-rgb) / 0.22);
   }
 
 html[data-theme="dark"] .meal-label {
-    color: #9c8d74;
+    color: var(--text-faint);
   }
 
 
 html[data-theme="dark"] .status-btn.is-ok {
-    background: #3f6b52;
-    border-color: #3f6b52;
-    color: #f3f7f2;
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--surface);
   }
 
 html[data-theme="dark"] .status-btn.is-min {
-    background: #8a5a1f;
-    border-color: #8a5a1f;
-    color: #fdf3e2;
+    background: var(--warm);
+    border-color: var(--warm);
+    color: var(--surface-2);
   }
 
 html[data-theme="dark"] .status-btn.is-bad {
-    background: #8d4030;
-    border-color: #8d4030;
-    color: #fdf0ec;
+    background: var(--danger);
+    border-color: var(--danger);
+    color: var(--surface-2);
   }
 
 /* ---- 身体数据 / 分析师 ---- */
@@ -326,7 +326,7 @@ html[data-theme="dark"] .status-btn.is-bad {
   gap: 6px;
   padding: 6px 9px;
   border-radius: 8px;
-  background: rgba(47, 81, 61, 0.06);
+  background: rgb(var(--accent-rgb) / 0.06);
   font-size: 11.5px;
   font-variant-numeric: tabular-nums;
   color: var(--ink-soft);
@@ -425,7 +425,7 @@ html[data-theme="dark"] .status-btn.is-bad {
   padding: 8px;
   border-radius: 10px;
   border: 1px solid var(--line);
-  background: rgba(47, 81, 61, 0.04);
+  background: rgb(var(--accent-rgb) / 0.04);
 }
 
 .photo-pick img {

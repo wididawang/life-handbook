@@ -8,7 +8,7 @@
   align-items: center;
   justify-content: center;
   padding: 18px;
-  background: rgba(18, 15, 11, 0.46);
+  background: rgb(var(--surface-rgb) / 0.46);
   backdrop-filter: blur(4px);
   animation: np-in 0.18s ease-out;
 }
@@ -49,11 +49,11 @@
   padding: 11px 12px;
   border-radius: 12px;
   background: rgba(255, 255, 255, 0.72);
-  box-shadow: 0 8px 18px rgba(40, 30, 18, 0.12);
+  box-shadow: 0 8px 18px rgb(var(--surface-rgb) / 0.12);
 }
 
 html[data-theme="dark"] .np-notice {
-  background: rgba(38, 33, 26, 0.92);
+  background: rgb(var(--surface-rgb) / 0.92);
 }
 
 .np-icon {
@@ -115,9 +115,9 @@ html[data-theme="dark"] .np-notice {
   background: var(--ink-faint);
 }
 
-.np-row.ok .np-dot { background: #2f8f5b; }
-.np-row.warn .np-dot { background: #c98a24; }
-.np-row.bad .np-dot { background: #c0492c; }
+.np-row.ok .np-dot { background: var(--success); }
+.np-row.warn .np-dot { background: var(--warm); }
+.np-row.bad .np-dot { background: var(--danger); }
 
 .np-label { flex: none; }
 .np-value { flex: 1; color: var(--ink); }
