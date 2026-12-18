@@ -1,3 +1,4 @@
+import { readPhoto } from './photos';
 import { mirrorState } from './native';
 import { emptyState, isObj, normalizeState, type NormalizeResult } from './schema';
 import { STORAGE_KEYS, type LifeState } from './types';
@@ -11,8 +12,11 @@ export function safeStorage(): Storage | null {
   }
 }
 
-/** 备份文件体积上限：超过多半是选错了文件，也可能是恶意构造的超大 JSON。 */
-export const MAX_IMPORT_BYTES = 8 * 1024 * 1024;
+/**
+ * 备份文件体积上限。带照片的备份会大一些，留到 64 MB；
+ * 再大多半是选错了文件，也可能是恶意构造的超大 JSON。
+ */
+export const MAX_IMPORT_BYTES = 64 * 1024 * 1024;
 
 /** `exportBackup` 会写出的字段；用来认出「这确实是一份手帐备份」。 */
 const BACKUP_KEYS = ['days', 'min', 'diet', 'planEdit', 'tasks', 'notes', 'anni', 'quit'] as const;
@@ -97,13 +101,40 @@ export function exportBackup(state: LifeState): string {
   return JSON.stringify(state, null, 2);
 }
 
+/** 备份里能带上的照片：三餐照片 + 记录配图。图片本体不在 state 里。 */
+export function backupPhotoIds(state: LifeState): string[] {
+  const ids = new Set<string>();
+  for (const list of Object.values(state.photo ?? {})) {
+    for (const id of list) ids.add(id);
+  }
+  for (const notes of Object.values(state.notes)) {
+    for (const note of notes) if (note.pic) ids.add(note.pic);
+  }
+  return [...ids];
+}
+
+/** 带照片的备份：一个 JSON，图片按 dataURL 塞在 photos 里。照片多时文件会比较大。 */
+export async function exportBackupWithPhotos(state: LifeState): Promise<string> {
+  const photos: Record<string, string> = {};
+  for (const id of backupPhotoIds(state)) {
+    const src = await readPhoto(id);
+    if (src) photos[id] = src;
+  }
+  return JSON.stringify({
+    app: 'life-handbook',
+    exportedAt: new Date().toISOString(),
+    state,
+    photos,
+  });
+}
+
 export type ImportResult =
-  | { ok: true; state: LifeState; warnings: string[] }
+  | { ok: true; state: LifeState; warnings: string[]; photos: Record<string, string> }
   | { ok: false; error: string };
 
 export function importBackup(text: string): ImportResult {
   if (text.length > MAX_IMPORT_BYTES) {
-    return { ok: false, error: '这个文件超过 8 MB，多半不是手帐备份，先确认选对了文件。' };
+    return { ok: false, error: '这个文件超过 64 MB，多半不是手帐备份，先确认选对了文件。' };
   }
   let parsed: unknown;
   try {
@@ -114,11 +145,19 @@ export function importBackup(text: string): ImportResult {
   if (!isObj(parsed)) {
     return { ok: false, error: '备份内容应该是一个对象。' };
   }
+  // 带照片的新备份把数据放在 state 里，旧的直接把字段铺在最外层。
+  const body = isObj(parsed.state) ? parsed.state : parsed;
   // 手帐备份至少有其中一个字段。
   // 别的 JSON 也能过校验，会把数据清空。
-  if (!BACKUP_KEYS.some((key) => key in parsed)) {
+  if (!BACKUP_KEYS.some((key) => key in body)) {
     return { ok: false, error: '这份文件里没有手帐数据，先确认选对了文件。' };
   }
-  const { state, warnings } = normalizeState(parsed);
-  return { ok: true, state, warnings };
+  const photos: Record<string, string> = {};
+  if (isObj(parsed.photos)) {
+    for (const [id, src] of Object.entries(parsed.photos)) {
+      if (typeof src === 'string' && src.startsWith('data:image/')) photos[id] = src;
+    }
+  }
+  const { state, warnings } = normalizeState(body);
+  return { ok: true, state, warnings, photos };
 }

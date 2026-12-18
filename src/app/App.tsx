@@ -28,13 +28,13 @@ const MorePage = lazy(() => import('../features/more/MorePage'));
 
 type Tab = 'today' | 'plan' | 'note' | 'diet' | 'review' | 'more';
 
-const TABS: { id: Tab; label: string }[] = [
-  { id: 'today', label: '今天' },
-  { id: 'plan', label: '计划' },
-  { id: 'note', label: '记录' },
-  { id: 'diet', label: '饮食' },
-  { id: 'review', label: '复盘' },
-  { id: 'more', label: '更多' },
+const TABS: { id: Tab; label: string; icon: string }[] = [
+  { id: 'today', label: '今天', icon: 'M12 4a8 8 0 1 0 0 16a8 8 0 0 0 0-16Zm0 4v4l2.5 1.5' },
+  { id: 'plan', label: '计划', icon: 'M5 7h14M5 12h14M5 17h9' },
+  { id: 'note', label: '记录', icon: 'M6 4h9l3 3v13H6V4Zm3 6h6M9 13h6M9 16h4' },
+  { id: 'diet', label: '饮食', icon: 'M4 12h16a8 8 0 0 1-16 0Zm8-8v3M8 5l1 2M16 5l-1 2' },
+  { id: 'review', label: '复盘', icon: 'M4 19V5M4 19h16M8 16v-5M12 16V8M16 16v-7' },
+  { id: 'more', label: '更多', icon: 'M6 6h.01M12 6h.01M18 6h.01M6 12h.01M12 12h.01M18 12h.01M6 18h.01M12 18h.01M18 18h.01' },
 ];
 
 const TAB_IDS = TABS.map((item) => item.id);
@@ -185,7 +185,7 @@ export default function App() {
   const dayLabel = `${now.getMonth() + 1}月${now.getDate()}日 · ${WEEKDAY_LABELS[now.getDay()]}`;
 
   return (
-    <main className="app">
+    <main className="app" data-tab={tab}>
       {introOpen && <IntroScreen onDone={closeIntro} />}
       {buildOpen && !introOpen && (
         <BuildPlan
@@ -226,8 +226,12 @@ export default function App() {
       )}
       <header className="topbar">
         <div className="brand">
-          <span className="brand-en">LIFE LOG</span>
+          <span className="brand-en">AURORA · LIFE OS</span>
           <span className="brand-cn">生活手帐</span>
+        </div>
+        <div className="topbar-meta">
+          <span>{dayLabel}</span>
+          <span className="topbar-dot" aria-hidden="true" />
         </div>
       </header>
 
@@ -314,7 +318,10 @@ export default function App() {
             aria-current={tab === item.id ? 'page' : undefined}
             onClick={() => goTab(item.id)}
           >
-            {item.label}
+            <svg className="tab-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d={item.icon} />
+            </svg>
+            <span>{item.label}</span>
           </button>
         ))}
       </nav>

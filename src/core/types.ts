@@ -100,6 +100,8 @@ export interface Note {
   hm: string;
   tag: string;
   text: string;
+  /** 配图 id；图片本体在 photos 里，不跟着记录进 localStorage。 */
+  pic?: string;
 }
 
 export interface Anniversary {

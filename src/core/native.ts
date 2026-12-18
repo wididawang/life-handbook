@@ -46,25 +46,44 @@ export const HEALTH_KB_URL = IS_NATIVE
 const FILE_NAME = 'life-handbook.json';
 const DIR = Directory.Data;
 
-const THEME_COLOR = { light: '#f6efe3', dark: '#15120e' } as const;
+const THEME_COLOR = { light: '#F3F7FC', dark: '#08111F' } as const;
 
 /** 连打文字时不必每 300ms 都写一次文件，攒一下。 */
 const MIRROR_DELAY = 800;
 let timer: number | undefined;
-let queued: string | null = null;
+/** 最近一次待写的内容；写盘期间来的新内容只覆盖它，不会被丢掉。 */
+let pending: string | null = null;
 let writing = false;
+let lastError = '';
 
-async function writeOnce(json: string): Promise<void> {
+/** 串行写盘：同一时间只有一个写入任务，写完如果还有更新的内容就再写一轮。 */
+async function drain(): Promise<void> {
   if (writing) return;
   writing = true;
   try {
-    await Filesystem.writeFile({ path: FILE_NAME, directory: DIR, data: json, encoding: Encoding.UTF8 });
-    await backupOnce(json);
-  } catch {
-    // 写盘失败不打断操作。
+    while (pending !== null) {
+      const json = pending;
+      pending = null;
+      try {
+        await Filesystem.writeFile({ path: FILE_NAME, directory: DIR, data: json, encoding: Encoding.UTF8 });
+        lastError = '';
+        await backupOnce(json);
+      } catch (error) {
+        // 写盘失败不打断操作，但留下痕迹，下次还能重试。
+        pending = pending ?? json;
+        lastError = String(error);
+        logDiag('error', '镜像写入失败', lastError);
+        break;
+      }
+    }
   } finally {
     writing = false;
   }
+}
+
+/** 最近一次镜像写入失败的原因，空串表示正常。 */
+export function mirrorError(): string {
+  return lastError;
 }
 
 /** 自动备份的目录与保留份数。 */
@@ -151,22 +170,16 @@ export async function readBackup(name: string): Promise<string | null> {
 /** 排队把这份数据镜像到磁盘；重复调用只保留最后一份。 */
 export function mirrorState(json: string): void {
   if (!IS_NATIVE) return;
-  queued = json;
+  pending = json;
   window.clearTimeout(timer);
-  timer = window.setTimeout(() => {
-    const pendingJson = queued;
-    queued = null;
-    if (pendingJson) void writeOnce(pendingJson);
-  }, MIRROR_DELAY);
+  timer = window.setTimeout(() => void drain(), MIRROR_DELAY);
 }
 
-/** 立刻写真（切后台、关页时用），不排队。 */
+/** 立刻写盘（切后台、关页时用）。正在写也会等这一轮结束后补写最新一份。 */
 export function flushMirror(): void {
   if (!IS_NATIVE) return;
   window.clearTimeout(timer);
-  const pendingJson = queued;
-  queued = null;
-  if (pendingJson) void writeOnce(pendingJson);
+  void drain();
 }
 
 /**

@@ -13,7 +13,7 @@
   font-size: 14.5px;
   font-weight: 600;
   letter-spacing: 0.02em;
-  color: #2f2a1f;
+  color: var(--text);
 }
 
 /* 周标题的日期能折行。 */
@@ -55,7 +55,7 @@
 }
 
 .week-col.is-today {
-  background: rgba(47, 81, 61, 0.05);
+  background: var(--accent-soft);
 }
 
 .week-pct {
@@ -73,10 +73,10 @@
   height: 11px;
   display: flex;
   align-items: stretch;
-  background: rgba(59, 50, 38, 0.07);
+  background: var(--surface-2);
   border-radius: 999px;
   overflow: hidden;
-  box-shadow: inset 0 1px 2px rgba(88, 68, 44, 0.06);
+  box-shadow: inset 0 1px 2px rgba(8, 20, 36, 0.08);
 }
 
 .week-fill {
@@ -84,7 +84,7 @@
   z-index: 1;
   height: 100%;
   border-radius: 999px;
-  background: linear-gradient(90deg, #8fc4a5, #2f5b45);
+  background: linear-gradient(90deg, var(--success), var(--accent-strong));
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4);
   transition: width 0.4s cubic-bezier(0.3, 0.7, 0.3, 1);
 }
@@ -93,16 +93,16 @@
 .week-future {
   background: repeating-linear-gradient(
   135deg,
-  rgba(59, 50, 38, 0.09) 0 3px,
-  rgba(59, 50, 38, 0.02) 3px 8px
+  var(--border) 0 3px,
+  transparent 3px 8px
   );
   box-shadow: none;
 }
 
 .week-col.is-today .week-track {
   box-shadow:
-  inset 0 1px 2px rgba(88, 68, 44, 0.06),
-  0 0 0 1px rgba(47, 81, 61, 0.28);
+  inset 0 1px 2px rgb(var(--ink-rgb) / 0.06),
+  0 0 0 1px var(--accent);
 }
 
 .week-label {
@@ -147,7 +147,7 @@
 .module-head b {
   font-weight: 600;
   letter-spacing: 0.02em;
-  color: #3f3626;
+  color: var(--text);
 }
 
 .module-head span {
@@ -161,15 +161,15 @@
 }
 
 .progress-good {
-  background: linear-gradient(90deg, #7bb795, #2f5b45);
+  background: linear-gradient(90deg, var(--success), var(--accent-strong));
 }
 
 .progress-mid {
-  background: linear-gradient(90deg, #eec184, #a9691c);
+  background: linear-gradient(90deg, var(--warm), var(--warm));
 }
 
 .progress-bad {
-  background: linear-gradient(90deg, #d9a08f, #963f27);
+  background: linear-gradient(90deg, var(--danger), var(--danger));
 }
 
 .heatmap {
@@ -183,8 +183,8 @@
 .heat {
   aspect-ratio: 1;
   border-radius: 5px;
-  background: rgba(59, 50, 38, 0.07);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5);
+  background: var(--surface-2);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
   transition: transform 0.16s ease;
 }
 
@@ -193,19 +193,19 @@
 }
 
 .heat-1 {
-  background: #f0dcc4;
+  background: var(--surface-2);
 }
 
 .heat-2 {
-  background: #dfc39a;
+  background: var(--border);
 }
 
 .heat-3 {
-  background: #a9c6a4;
+  background: var(--success);
 }
 
 .heat-4 {
-  background: linear-gradient(160deg, #4d7a5f, #2f513d);
+  background: linear-gradient(160deg, var(--accent), var(--accent-strong));
 }
 
 @media (max-width: 520px) {
@@ -269,7 +269,7 @@ html[data-theme="dark"] .module-head b {
   }
 
 html[data-theme="dark"] .week-col.is-today {
-    background: rgba(141, 191, 162, 0.08);
+    background: var(--accent-soft);
   }
 
 html[data-theme="dark"] .week-track {
@@ -291,17 +291,53 @@ html[data-theme="dark"] .heat {
   }
 
 html[data-theme="dark"] .heat-1 {
-    background: #4a3a28;
+    background: var(--border);
   }
 
 html[data-theme="dark"] .heat-2 {
-    background: #6b5232;
+    background: var(--text-muted);
   }
 
 html[data-theme="dark"] .heat-3 {
-    background: #42634a;
+    background: var(--accent);
   }
 
 html[data-theme="dark"] .heat-4 {
-    background: linear-gradient(160deg, #5d8f70, #3b6349);
+    background: linear-gradient(160deg, var(--accent), var(--accent));
   }
+/* 本周照片墙：一行三张，日期压在下面 */
+.photo-wall {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.wall-cell {
+  position: relative;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--paper-soft);
+  cursor: zoom-in;
+  aspect-ratio: 1;
+}
+
+.wall-cell img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.wall-cell span {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 2px 6px;
+  font-size: 10.5px;
+  color: #fff;
+  background: linear-gradient(180deg, transparent, rgba(0, 0, 0, 0.62));
+  text-align: left;
+}

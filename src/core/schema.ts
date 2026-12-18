@@ -190,7 +190,14 @@ function normalizeNotes(raw: unknown): Record<DateKey, Note[]> {
       const id = asStr(n.id);
       const text = asStr(n.text);
       if (!id || !text) return null;
-      return { id, hm: asClock(n.hm) ?? '', tag: asStr(n.tag), text };
+      const pic = asStr(n.pic);
+      return {
+        id,
+        hm: asClock(n.hm) ?? '',
+        tag: asStr(n.tag),
+        text,
+        ...(pic && /^p[a-z0-9]+$/i.test(pic) ? { pic } : {}),
+      };
     }).filter((n): n is Note => n !== null);
     if (notes.length) out[key] = notes;
   }

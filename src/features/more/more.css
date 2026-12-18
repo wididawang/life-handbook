@@ -16,8 +16,8 @@
   font: inherit;
   font-size: 14px;
   color: var(--ink);
-  background: #fffdf9;
-  border: 1px solid #e6dac6;
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 10px;
   padding: 8px 11px;
   min-width: 0;
@@ -32,8 +32,8 @@
 .quit-method input:focus,
 .data-actions input:focus {
   outline: none;
-  border-color: #9db3a4;
-  box-shadow: 0 0 0 3px rgba(47, 81, 61, 0.1);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgb(var(--accent-rgb) / 0.1);
 }
 
 /* 输入框 38px，按钮跟着对齐。 */
@@ -66,14 +66,14 @@
 }
 
 .btn-ghost:hover {
-  background: rgba(59, 50, 38, 0.05);
+  background: rgb(var(--ink-rgb) / 0.05);
   border-color: transparent;
   box-shadow: none;
 }
 
 .btn-on {
-  background: linear-gradient(180deg, #3a5e49, #2f513d);
-  border-color: #2f513d;
+  background: linear-gradient(180deg, var(--accent), var(--accent-strong));
+  border-color: var(--accent-strong);
   color: #fff;
 }
 
@@ -94,8 +94,8 @@
   gap: 13px;
   padding: 11px 13px;
   border-radius: 12px;
-  background: linear-gradient(180deg, #fffdf8, #fbf5ea);
-  border: 1px solid #e9decb;
+  background: linear-gradient(180deg, var(--surface), var(--surface));
+  border: 1px solid var(--border);
   box-shadow: var(--shadow-xs);
 }
 
@@ -104,7 +104,7 @@
   font-size: 15px;
   font-weight: 700;
   letter-spacing: -0.01em;
-  color: #a2601b;
+  color: var(--warm);
   font-variant-numeric: tabular-nums;
 }
 
@@ -120,8 +120,8 @@
   margin-top: 13px;
   padding: 13px;
   border-radius: 12px;
-  background: linear-gradient(180deg, #fffdf8, #fbf5ea);
-  border: 1px solid #e9decb;
+  background: linear-gradient(180deg, var(--surface), var(--surface));
+  border: 1px solid var(--border);
   box-shadow: var(--shadow-xs);
 }
 
@@ -163,7 +163,7 @@
 .quit-best {
   margin: 9px 0 0;
   font-size: 12.5px;
-  color: #a2601b;
+  color: var(--warm);
 }
 
 .data-actions {
@@ -204,8 +204,8 @@
   font-size: 14px;
   line-height: 1.7;
   color: var(--ink);
-  background: #fffdf9;
-  border: 1px solid #e6dac6;
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 10px;
   padding: 11px 12px;
   resize: vertical;
@@ -217,19 +217,19 @@
 
 .idea-box:focus {
   outline: none;
-  border-color: #9db3a4;
-  box-shadow: 0 0 0 3px rgba(47, 81, 61, 0.1);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgb(var(--accent-rgb) / 0.1);
 }
 
 html[data-theme="dark"] .idea-box {
-    background: #191510;
-    border-color: #3a3326;
+    background: var(--surface-2);
+    border-color: var(--border);
     color: var(--ink);
   }
 
 html[data-theme="dark"] .idea-box:focus {
-    border-color: #6f9781;
-    box-shadow: 0 0 0 3px rgba(141, 191, 162, 0.16);
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgb(var(--accent-rgb) / 0.16);
   }
 
 
@@ -238,28 +238,28 @@ html[data-theme="dark"] .form-row input[type='date'],
 html[data-theme="dark"] .form-row input[type='month'],
 html[data-theme="dark"] .quit-method input,
 html[data-theme="dark"] .data-actions input[type='month'] {
-    background: #191510;
-    border-color: #3a3326;
+    background: var(--surface-2);
+    border-color: var(--border);
     color: var(--ink);
   }
 
 html[data-theme="dark"] .form-row input:focus,
 html[data-theme="dark"] .quit-method input:focus,
 html[data-theme="dark"] .data-actions input:focus {
-    border-color: #6f9781;
-    box-shadow: 0 0 0 3px rgba(141, 191, 162, 0.16);
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgb(var(--accent-rgb) / 0.16);
   }
 
 html[data-theme="dark"] .anni-item,
 html[data-theme="dark"] .quit-card {
-    background: linear-gradient(180deg, #211c16, #1b1712);
+    background: linear-gradient(180deg, var(--surface), var(--surface));
     border-color: var(--line);
   }
 
 html[data-theme="dark"] .btn-on {
-    background: linear-gradient(180deg, #4c7a60, #335741);
-    border-color: #3a6046;
-    color: #f3f7f2;
+    background: linear-gradient(180deg, var(--accent), var(--accent-strong));
+    border-color: var(--accent-strong);
+    color: var(--surface);
   }/* 页顶目录条：五张卡一屏放不下，给一条能点的跳转。 */
 .jump-bar {
   display: flex;

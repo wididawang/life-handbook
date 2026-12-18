@@ -14,7 +14,7 @@
 
 /* 快写满时计数变赭色。 */
 .note-count-near {
-  color: #a2601b;
+  color: var(--warm);
   font-weight: 600;
 }
 
@@ -50,7 +50,7 @@
   padding: 10px 13px;
   border-radius: 11px;
   border: 1px solid var(--line);
-  background: #fffdf9;
+  background: var(--surface);
   color: var(--ink);
   font: inherit;
   font-size: 13.5px;
@@ -59,7 +59,7 @@
 .note-filter input:focus {
   outline: none;
   border-color: var(--core);
-  box-shadow: 0 0 0 3px rgba(47, 81, 61, 0.1);
+  box-shadow: 0 0 0 3px rgb(var(--accent-rgb) / 0.1);
 }
 
 .note-edit textarea {
@@ -68,7 +68,7 @@
   padding: 9px 11px;
   border-radius: 10px;
   border: 1px solid var(--line);
-  background: #fffdf9;
+  background: var(--surface);
   color: var(--ink);
   font: inherit;
   font-size: 14px;
@@ -79,7 +79,7 @@
 .note-edit textarea:focus {
   outline: none;
   border-color: var(--core);
-  box-shadow: 0 0 0 3px rgba(47, 81, 61, 0.1);
+  box-shadow: 0 0 0 3px rgb(var(--accent-rgb) / 0.1);
 }
 
 .note-edit-meta {
@@ -104,7 +104,7 @@
   padding: 7px 9px;
   border-radius: 9px;
   border: 1px solid var(--line);
-  background: #fffdf9;
+  background: var(--surface);
   color: var(--ink);
   font: inherit;
   font-size: 14px;
@@ -113,25 +113,25 @@
 .note-edit-meta input:focus {
   outline: none;
   border-color: var(--core);
-  box-shadow: 0 0 0 3px rgba(47, 81, 61, 0.1);
+  box-shadow: 0 0 0 3px rgb(var(--accent-rgb) / 0.1);
 }
 
 html[data-theme="dark"] .note-filter input,
 html[data-theme="dark"] .note-edit textarea,
 html[data-theme="dark"] .note-edit-meta input {
-    background: #191510;
-    border-color: #3a3326;
+    background: var(--surface-2);
+    border-color: var(--border);
   }
 
 html[data-theme="dark"] .note-filter input:focus,
 html[data-theme="dark"] .note-edit textarea:focus,
 html[data-theme="dark"] .note-edit-meta input:focus {
-    border-color: #6f9781;
-    box-shadow: 0 0 0 3px rgba(141, 191, 162, 0.16);
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgb(var(--accent-rgb) / 0.16);
   }
 
 html[data-theme="dark"] .note-count-near {
-    color: #d99a55;
+    color: var(--warm);
   }
 
 /* 时间筛选放搜索框下。 */
@@ -142,4 +142,34 @@ html[data-theme="dark"] .note-count-near {
 .span-switch button {
   padding-inline: 14px;
   font-size: 12.5px;
+}
+
+/* 记录配图：小缩略图，点开看大图 */
+.note-photo {
+  display: block;
+  margin-top: 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.note-photo img {
+  display: block;
+  width: 96px;
+  height: 96px;
+  object-fit: cover;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+}
+
+.note-pending {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.note-pending .hint {
+  margin: 0;
 }
