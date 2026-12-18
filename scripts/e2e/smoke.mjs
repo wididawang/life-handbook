@@ -287,9 +287,21 @@ async function main() {
 
     await freshPage.getByRole('button', { name: '更多' }).click();
     await freshPage.waitForTimeout(300);
+    await freshPage.getByRole('button', { name: '猫元素' }).click();
+    await freshPage.waitForTimeout(300);
+    check('有猫元素设置卡', (await freshPage.locator('.cat-density-seg').count()) === 1);
+    check('五只猫都露脸', (await freshPage.locator('.cat-row .cat-face').count()) >= 5);
+    await freshPage.getByRole('button', { name: '今天' }).click();
+    await freshPage.waitForTimeout(400);
+    check('猫碗在今天的完成度上', (await freshPage.locator('.cat-bowl').count()) === 1);
+    check('页签图标都是猫', (await freshPage.locator('.tab svg').count()) === 5);
+    await freshPage.getByRole('button', { name: '更多' }).click();
+    await freshPage.waitForTimeout(300);
     await freshPage.getByRole('button', { name: '再看一次上手' }).click();
     await freshPage.waitForTimeout(300);
     check('更多里能重看上手', (await freshPage.locator('.tips-card').count()) === 1);
+
+
     await fresh.close();
   } finally {
     await browser.close();
@@ -306,3 +318,6 @@ async function main() {
 }
 
 await main();
+
+
+
