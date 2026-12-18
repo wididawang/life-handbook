@@ -10,6 +10,7 @@ import { WEEKDAY_LABELS, nowClock, parseKey } from '../../core/time';
 import type { LifeStore } from '../../core/store';
 import { useTodayKey } from '../../core/useToday';
 import { Toast } from '../../ui/Toast';
+import { CatFace } from '../../ui/cats';
 import { useFlash } from '../../ui/useFlash';
 import { NOTE_SPANS, spanStart, type NoteSpan } from './range';
 import './notes.css';
@@ -217,6 +218,7 @@ export default function NotesPage({ store }: { store: LifeStore }) {
           <h2>留下今天的证据</h2>
           <p className="hint">不必写成文章，一句话也值得被收好。</p>
         </div>
+        <CatFace tone="cream" mood="open" size={34} className="cat-deco" />
       </div>
 
       <div className="card form-card">

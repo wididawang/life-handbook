@@ -69,6 +69,7 @@ import {
   type ThemePreset,
 } from '../../core/theme';
 import ModuleCenter from './ModuleCenter';
+import CatStyle from './CatStyle';
 import TemplateCenter from './TemplateCenter';
 import { anniInfo } from './anni';
 import { buildMonthDetailCsv, buildMonthSummaryCsv } from './exportCsv';
@@ -89,6 +90,7 @@ const SECTIONS = [
   { id: 'sec-habit', label: '戒习惯' },
   { id: 'sec-remind', label: '到点提醒' },
   { id: 'sec-theme', label: '外观' },
+  { id: 'sec-cat', label: '猫元素' },
   { id: 'sec-data', label: '数据' },
   { id: 'sec-feedback', label: '意见' },
 ];
@@ -820,6 +822,7 @@ export default function MorePage({ store }: { store: LifeStore }) {
       </section>
 
             <h2 className="more-group-title">设置与数据</h2>
+      <CatStyle />
       <section
         className={`card${folded.theme ? ' is-folded' : ''}`}
         id="sec-theme"

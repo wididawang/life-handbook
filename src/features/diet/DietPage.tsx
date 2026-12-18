@@ -5,6 +5,7 @@ import { WEEK_ORDER, WEEKDAY_LABELS, parseKey, todayKey } from '../../core/time'
 import type { BodyProfile, DietDay, Weekday } from '../../core/types';
 import { useTodayKey } from '../../core/useToday';
 import { Toast } from '../../ui/Toast';
+import { CatFace } from '../../ui/cats';
 import { useFlash } from '../../ui/useFlash';
 import { targetsOf } from './body';
 import { coachReport } from './coach';
@@ -425,6 +426,7 @@ export default function DietPage({ store }: { store: LifeStore }) {
               : '心情、睡眠、运动、学习、消费，按需开启、只做自我观察。'}
           </p>
         </div>
+        <CatFace tone={view === 'diet' ? 'orange' : 'gray'} mood="happy" size={34} className="cat-deco" />
       </div>
 
       <nav className="os-tabs" aria-label="饮食与生活状态">
