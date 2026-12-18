@@ -27,6 +27,7 @@ import type {
 import { useTodayKey } from '../../core/useToday';
 import { markPlanMade } from '../../core/yesterday';
 import { Toast } from '../../ui/Toast';
+import { CatFace } from '../../ui/cats';
 import { useFlash } from '../../ui/useFlash';
 import { KIND } from '../../data/builtin';
 import TimeField from './TimeField';
@@ -578,7 +579,12 @@ export default function PlanPage({ store }: { store: LifeStore }) {
       </div>
 
       <ul className="list">
-        {state.tasks.length === 0 && <li className="hint">还没加过任务。</li>}
+        {state.tasks.length === 0 && (
+          <li className="hint plan-empty">
+            <CatFace tone="cream" mood="sleepy" size={34} />
+            还没加过任务。
+          </li>
+        )}
         {state.tasks.map((task) =>
           editingTaskId === task.id ? (
             <TaskForm

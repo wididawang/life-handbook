@@ -3,6 +3,7 @@ import type { LifeStore } from '../../core/store';
 import { readPhoto } from '../../core/photos';
 import { addDays, keyOf, pct, parseKey, startOfWeek } from '../../core/time';
 import { useTodayKey } from '../../core/useToday';
+import { CatFace } from '../../ui/cats';
 import { buildLast30, buildStreak, buildWeeklyReview, compareWeeks, mostSkipped } from './review';
 import './review.css';
 
@@ -130,6 +131,7 @@ export default function ReviewPage({ store }: { store: LifeStore }) {
           <h2>看见坚持，不审判自己</h2>
           <p className="hint">复盘是为了下周过得更顺手。</p>
         </div>
+        <CatFace tone="ink" mood="calm" size={34} className="cat-deco" />
       </div>
 
       <section className="card review-week">

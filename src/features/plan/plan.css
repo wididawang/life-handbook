@@ -293,3 +293,9 @@ html[data-theme='dark'] .ai-fold {
   background: var(--accent);
   box-shadow: 0 0 8px var(--glow-accent);
 }
+.plan-empty {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+

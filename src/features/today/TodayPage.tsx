@@ -9,6 +9,8 @@ import type { PlanItem, TaskStatus } from '../../core/types';
 import { useLifeOs } from '../../core/useLifeOs';
 import { useTodayKey } from '../../core/useToday';
 import DatePicker from '../../ui/DatePicker';
+import { CatBowl, CatFace, PawPrint } from '../../ui/cats';
+import { meow } from '../../core/meow';
 import { Toast } from '../../ui/Toast';
 import { useFlash } from '../../ui/useFlash';
 import { anniInfo } from '../more/anni';
@@ -17,7 +19,6 @@ import { buildDayCsv } from './dayCsv';
 import Cockpit from './Cockpit';
 import { isPending, isSettled, resolveIndex } from './deck';
 import TaskCard from './TaskCard';
-import WaterRing from './WaterRing';
 import './today.css';
 
 interface LeavingCard {
@@ -128,6 +129,9 @@ export default function TodayPage({
   const handleStatus = (status: TaskStatus) => {
     if (!item) return;
     setStatus(dateKey, item.id, status);
+    // 完成叫一声，只做最低轻声应一下。
+    if (status === 'done') meow('happy');
+    else if (status === 'min') meow('soft');
     if (statuses[index] === status) return;
 
     const next = [...statuses];
@@ -144,6 +148,7 @@ export default function TodayPage({
     if (!ids.length) return;
     update((prev) => markMany(prev, dateKey, ids, status));
     setPeek(null);
+    if (status === 'done') meow('done');
     setNotice(
       status === 'done'
         ? `${ids.length} 块已确认完成`
@@ -207,6 +212,7 @@ export default function TodayPage({
       // 存不下就只影响刷新后的状态。
     }
     if (next) setDeckOpen(false);
+    meow(next ? 'soft' : 'happy');
   };
 
   return (
@@ -241,6 +247,7 @@ export default function TodayPage({
       <DatePicker open={calOpen} value={dateKey} onPick={goTo} onClose={() => setCalOpen(false)} />
 
       <section className="today-brief card" aria-label="今日摘要">
+        <CatFace tone="orange" mood={isToday ? 'open' : 'calm'} size={26} className="cat-deco" />
         <p className="today-brief-text">{briefParts.join(' · ')}</p>
         {isToday && (
           <button
@@ -287,7 +294,7 @@ export default function TodayPage({
               </div>
             </div>
           </div>
-          <WaterRing pct={mustPct} done={progress.mustDone} total={progress.mustTotal} />
+          <CatBowl pct={mustPct} done={progress.mustDone} total={progress.mustTotal} />
         </div>
       </section>
 
@@ -321,6 +328,7 @@ export default function TodayPage({
               恢复正常
             </button>
           </div>
+          <CatFace tone="gray" mood="sleepy" size={34} className="lowpower-cat" />
           {items.filter((it) => isMust(it)).length === 0 ? (
             <p className="hint">今天没有排必做，轻松一点。</p>
           ) : (
@@ -357,8 +365,9 @@ export default function TodayPage({
       ) : item ? (
         <>
           <div className="card deck-toggle">
+            <CatFace tone={allDone ? 'orange' : 'calico'} mood={allDone ? 'happy' : 'open'} size={30} className="cat-deco" />
             <div>
-              <b>{allDone ? '今天的时间块都定完了' : `还有 ${pendingCount} 块待处理`}</b>
+              <b>{allDone ? '今天的牌都定了，橘子翻了个肚皮' : `还有 ${pendingCount} 块待处理`}</b>
               <p className="hint">
                 {allDone ? '想看可以展开回看，不用再逐张翻。' : '首页先看上面的重点，需要时再展开逐项处理。'}
               </p>
@@ -424,6 +433,7 @@ export default function TodayPage({
         </>
       ) : (
         <section className="card empty-deck">
+          <CatFace tone="cream" mood="sleepy" size={52} className="empty-cat" />
           <p className="empty-deck-title">{isToday ? '今天还没有时间块' : '这天没有排时间块'}</p>
           <p className="hint">
             {isToday
@@ -443,6 +453,7 @@ export default function TodayPage({
           {mustCount} 条必做 · 共 {items.length} 个时间块
         </span>
         <span className="foot-safety">
+          <PawPrint size={13} className="foot-paw" />
           数据只存在这个浏览器里
           <button
             type="button"
