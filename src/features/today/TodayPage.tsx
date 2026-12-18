@@ -17,6 +17,7 @@ import { anniInfo } from '../more/anni';
 import { buildStreak } from '../review/review';
 import { buildDayCsv } from './dayCsv';
 import Cockpit from './Cockpit';
+import CatCrew from './CatCrew';
 import { isPending, isSettled, resolveIndex } from './deck';
 import TaskCard from './TaskCard';
 import './today.css';
@@ -260,6 +261,8 @@ export default function TodayPage({
           </button>
         )}
       </section>
+
+      {isToday && <CatCrew store={store} lowPower={lowPower} allDone={allDone} />}
 
       <section className="hero">
         <div className="hero-main">
