@@ -13,6 +13,9 @@ const CORE_OPTIONAL = [
   './icon-512.png',
   './icon-maskable-512.png',
   './favicon-32.png',
+  './cats/cat2.json',
+  './cats/cat3.json',
+  './sounds/meow.ogg',
 ];
 
 async function putAll(cache, urls, label, required = false) {

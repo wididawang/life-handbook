@@ -1,7 +1,7 @@
 {
   "name": "life-handbook",
   "private": true,
-  "version": "0.7.0",
+  "version": "0.8.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -24,6 +24,7 @@
     "@capacitor/share": "^8.0.3",
     "@capacitor/splash-screen": "^8.0.2",
     "@capacitor/status-bar": "^8.0.4",
+    "lottie-web": "^5.13.0",
     "preact": "^11.2.0"
   },
   "devDependencies": {
@@ -39,4 +40,3 @@
     "vitest": "^5.1.2"
   }
 }
-
