@@ -1,11 +1,13 @@
-// 离线缓存。Vite 给文件名带哈希，新部署自然换新文件；改这里的缓存逻辑时才动 CACHE_VERSION。
+// 离线缓存。每次构建由 vite.config.ts 注入唯一缓存名，安装失败只删本次新缓存，不碰旧版本。
 
-const CACHE_VERSION = 'life-handbook-v47';
-const CORE = [
+const CACHE_VERSION = '__BUILD_CACHE_VERSION__';
+const CORE_REQUIRED = [
   './',
   './index.html',
   './theme-boot.js',
   './manifest.webmanifest',
+];
+const CORE_OPTIONAL = [
   './icon-180.png',
   './icon-192.png',
   './icon-512.png',
@@ -31,20 +33,11 @@ async function putAll(cache, urls, label, required = false) {
   if (required && failed > 0) throw new Error(`${label}有 ${failed} 个资源没缓存成功`);
 }
 
-async function dropCaches() {
-  const keys = await caches.keys();
-  await Promise.all(
-    keys
-      .filter((key) => key.startsWith('life-handbook-'))
-      .map((key) => caches.delete(key)),
-  );
-}
 
-// 预缓存外壳、构建清单里的页面分包，以及 index.html 里带哈希的资源。
-// 清单缺失或核心/入口资源失败都算安装失败，不留半残缓存。
 async function precache() {
   const cache = await caches.open(CACHE_VERSION);
-  await putAll(cache, CORE, '外壳', true);
+  await putAll(cache, CORE_REQUIRED, '外壳', true);
+  await putAll(cache, CORE_OPTIONAL, '图标', false);
 
   const manifestRes = await fetch('./precache-manifest.json', { cache: 'no-store' });
   if (!manifestRes.ok) throw new Error(`构建清单拉取失败 ${manifestRes.status}`);
@@ -68,9 +61,10 @@ self.addEventListener('install', (event) => {
   // 不直接 skipWaiting：等用户点「刷新」再接管。
   event.waitUntil(
     precache().catch(async (error) => {
-      console.warn('[sw] 预缓存失败，放弃这次安装并清理旧缓存', String(error));
+      console.warn('[sw] 预缓存失败，放弃这次安装；旧缓存保持不动', String(error));
       try {
-        await dropCaches();
+        // 只清本次构建的新缓存；旧版本的缓存绝不碰。
+        await caches.delete(CACHE_VERSION);
       } catch {
         // 清理失败也要让安装失败，不能激活半残版本。
       }

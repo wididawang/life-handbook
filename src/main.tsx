@@ -15,11 +15,14 @@ import {
   initNativeShell,
   IS_NATIVE,
   restoreFromDisk,
+  restoreOsFromDisk,
 } from './core/native';
 import { decideChunkRecovery } from './core/chunkRecovery';
 import { checkWebStateHealth, importBackup, safeStorage, saveState } from './core/storage';
 import { commitImport } from './core/importTransaction';
-import { loadLifeOs, saveLifeOs } from './core/lifeos';
+import { loadLifeOs } from './core/lifeos';
+import { saveLifeOsPersisted } from './core/lifeosPersist';
+import { applyPreferences } from './core/preferences';
 import { readPhoto, removePhotoFile, savePhoto } from './core/photos';
 import { emptyState } from './core/schema';
 import { STORAGE_KEYS } from './core/types';
@@ -111,8 +114,9 @@ function showRecovery(message: string): void {
           readPhoto,
           savePhoto,
           removePhotoFile,
-          saveLifeOs: (nextOs) => saveLifeOs(nextOs),
+          saveLifeOs: (nextOs) => saveLifeOsPersisted(nextOs),
           readLifeOs: loadLifeOs,
+          applyPreferences: (prefs) => applyPreferences(prefs),
         });
         if (!commit.ok) {
           window.alert(`这份备份没导进去：${commit.error}`);
@@ -145,6 +149,18 @@ async function boot(): Promise<void> {
     }
     if (decision.status === 'failed') {
       showRecovery(decision.error ?? '本机和浏览器里的数据都读不出来。');
+      return;
+    }
+    let osDecision: Awaited<ReturnType<typeof restoreOsFromDisk>>;
+    try {
+      osDecision = await restoreOsFromDisk();
+    } catch (error) {
+      console.error('restoreOsFromDisk failed', error);
+      showRecovery('读取生活模块数据时出错了，原数据没有被覆盖。');
+      return;
+    }
+    if (osDecision.status === 'failed') {
+      showRecovery(osDecision.error ?? '本机和浏览器里的生活模块数据都读不出来。');
       return;
     }
   } else {

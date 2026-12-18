@@ -1,8 +1,8 @@
 // 备份导入事务：预校验已在 importBackup 完成；这里负责写照片 → 写状态 → 回读校验 → 失败全部回滚。
 import { loadLifeOs, type LifeOs } from './lifeos';
+import type { Preferences } from './preferences';
 import { parseStateText, normalizeState } from './schema';
-import type { PersistenceResult } from './storage';
-import type { ImportResult } from './storage';
+import { precheckMainStateCapacity, type PersistenceResult, type ImportResult } from './storage';
 import type { LifeState } from './types';
 
 export interface ImportTransactionDeps {
@@ -16,6 +16,8 @@ export interface ImportTransactionDeps {
   /** 不传则不处理生活 OS 数据（兼容旧调用）。 */
   saveLifeOs?: (os: LifeOs) => boolean;
   readLifeOs?: () => LifeOs;
+  /** 不传则不恢复设置；设置写失败只给提示，不回滚主数据。 */
+  applyPreferences?: (prefs: Partial<Preferences>) => string[];
 }
 
 export type ImportCommitResult =
@@ -40,12 +42,14 @@ export async function commitImport(
   result: Extract<ImportResult, { ok: true }>,
   deps: ImportTransactionDeps,
 ): Promise<ImportCommitResult> {
-  // 1. 预校验：状态能规范化，否则不动任何东西。
+  // 1. 预校验：状态能规范化、主状态体积本地放得下，否则不动任何东西。
   try {
     normalizeState(result.state);
   } catch {
     return { ok: false, error: '备份状态校验没通过，未写入。' };
   }
+  const capacityError = precheckMainStateCapacity(result.state);
+  if (capacityError) return { ok: false, error: capacityError };
 
   const previousPhotos = new Map<string, string | null>();
   const written: string[] = [];
@@ -74,7 +78,13 @@ export async function commitImport(
   }
   if (saved.local !== 'saved') {
     await restorePhotos(deps, previousPhotos);
-    return { ok: false, error: '浏览器不允许写入本地存储，导入已回滚。' };
+    return {
+      ok: false,
+      error:
+        saved.local === 'unavailable'
+          ? '浏览器不允许使用本地存储，导入已回滚。'
+          : '写入本地存储失败（多半是空间不够），导入已回滚，当前记录没有改动。',
+    };
   }
 
   // 4. 回读校验：确认落盘内容确实能解析、且和导入结果一致。
@@ -117,6 +127,13 @@ export async function commitImport(
   }
 
   const warnings = [...result.warnings];
+  if (result.preferences && deps.applyPreferences) {
+    try {
+      warnings.push(...deps.applyPreferences(result.preferences));
+    } catch {
+      warnings.push('主题或提醒设置没恢复。');
+    }
+  }
   if (written.length < Object.keys(result.photos).length) warnings.push('部分照片没有写进去。');
   return { ok: true, warnings };
 }

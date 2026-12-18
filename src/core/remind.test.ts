@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_REMINDERS, nativeReminders, quietAt, shouldRing } from './remind';
+import { MAX_REMINDERS, nativeReminders, planNativeReminders, quietAt, shouldRing } from './remind';
 import { emptyState } from './schema';
 
 // 2026-01-03 周六，2026-01-04 周日，2026-01-05 周一
@@ -80,5 +80,20 @@ describe('nativeReminders', () => {
   it('caps the list at MAX_REMINDERS instead of overflowing silently', () => {
     const list = nativeReminders(baseState(30), new Date(2026, 0, 5, 0, 0));
     expect(list).toHaveLength(MAX_REMINDERS);
+  });
+
+  it('reports total and omitted counts so the UI can explain truncation', () => {
+    const plan = planNativeReminders(baseState(30), new Date(2026, 0, 5, 0, 0));
+    // 每天 30 条自定义任务 + 内置默认任务，5 个工作日合计 165 条可响，超过 120 条上限，45 条被截断。
+    expect(plan.total).toBe(165);
+    expect(plan.items).toHaveLength(MAX_REMINDERS);
+    expect(plan.omitted).toBe(45);
+  });
+
+  it('reports zero omitted when everything fits', () => {
+    const plan = planNativeReminders(baseState(3), new Date(2026, 0, 5, 0, 0));
+    expect(plan.total).toBeLessThanOrEqual(MAX_REMINDERS);
+    expect(plan.omitted).toBe(0);
+    expect(plan.items).toHaveLength(plan.total);
   });
 });

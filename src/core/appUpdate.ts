@@ -64,22 +64,60 @@ interface ManifestJson {
 }
 
 /** 清单里的哈希统一成大写、去掉 `sha256:` 前缀，方便直接比。 */
-function normalizeHash(value: string | undefined | null): string | undefined {
+export function normalizeHash(value: string | undefined | null): string | undefined {
   if (!value) return undefined;
   const hex = value.replace(/^sha256:/i, '').trim().toUpperCase();
   return /^[0-9A-F]{64}$/.test(hex) ? hex : undefined;
 }
 
-/** 按数字逐段比：'0.3.5' 与 '0.3.10' 不能靠字符串比。 */
-export function isNewer(remote: string, local: string): boolean {
-  const a = remote.split(/[.\-+]/).map((part) => Number.parseInt(part, 10));
-  const b = local.split(/[.\-+]/).map((part) => Number.parseInt(part, 10));
-  for (let i = 0; i < Math.max(a.length, b.length); i += 1) {
-    const left = Number.isNaN(a[i]) ? 0 : a[i] ?? 0;
-    const right = Number.isNaN(b[i]) ? 0 : b[i] ?? 0;
-    if (left !== right) return left > right;
+interface ParsedVersion {
+  core: [number, number, number];
+  pre: string[];
+}
+
+function parseVersion(raw: string): ParsedVersion | null {
+  const text = typeof raw === 'string' ? raw.trim() : '';
+  const match = /^v?(\d+)(?:\.(\d+))?(?:\.(\d+))?(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$/.exec(text);
+  if (!match) return null;
+  return {
+    core: [Number(match[1]), Number(match[2] ?? 0), Number(match[3] ?? 0)],
+    pre: match[4] ? match[4].split('.') : [],
+  };
+}
+
+function comparePre(a: string[], b: string[]): number {
+  if (a.length === 0 && b.length === 0) return 0;
+  if (a.length === 0) return 1; // 正式版高于同主干的预发布版
+  if (b.length === 0) return -1;
+  const len = Math.max(a.length, b.length);
+  for (let i = 0; i < len; i += 1) {
+    const left = a[i];
+    const right = b[i];
+    if (left === undefined) return -1;
+    if (right === undefined) return 1;
+    const ln = /^\d+$/.test(left);
+    const rn = /^\d+$/.test(right);
+    if (ln && rn) {
+      const diff = Number(left) - Number(right);
+      if (diff !== 0) return diff > 0 ? 1 : -1;
+    } else if (ln !== rn) {
+      return ln ? -1 : 1;
+    } else if (left !== right) {
+      return left > right ? 1 : -1;
+    }
   }
-  return false;
+  return 0;
+}
+
+/** 按数字逐段比，并正确处理预发布后缀：0.5.1-beta.1 低于 0.5.1。 */
+export function isNewer(remote: string, local: string): boolean {
+  const a = parseVersion(remote);
+  const b = parseVersion(local);
+  if (!a || !b) return false;
+  for (let i = 0; i < 3; i += 1) {
+    if (a.core[i] !== b.core[i]) return a.core[i] > b.core[i];
+  }
+  return comparePre(a.pre, b.pre) > 0;
 }
 
 /** 先读 Pages 版本清单；拿不到或没更新就退回 GitHub Release。 */
@@ -150,7 +188,7 @@ async function fetchManifest(signal?: AbortSignal): Promise<ReleaseInfo | null> 
  * 串行「失败才换源」有个大坑：慢而不死的地址永远不报错，用户就卡在 20KB/s 上看进度条不动。
  * 所以下载前先实测，快慢一目了然。全部探不通就返回 null，外层退回串行重试。
  */
-async function pickFastest(urls: string[]): Promise<{ order: string[]; probe: string }> {
+export async function pickFastest(urls: string[]): Promise<{ order: string[]; probe: string }> {
   const probes = await Promise.all(
     urls.map(async (url) => {
       const controller = typeof AbortController === 'function' ? new AbortController() : null;
@@ -411,7 +449,7 @@ async function installFrom(path: string): Promise<InstallResult> {
 }
 
 /** 把各种异常压成一句人能看懂的话。 */
-function describe(error: unknown): string {
+export function describe(error: unknown): string {
   if (error instanceof Error) {
     const name = error.name || '';
     const text = error.message || '';

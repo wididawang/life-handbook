@@ -2,6 +2,7 @@ import { readPhoto } from './photos';
 import { IS_NATIVE, mirrorState, mirrorStatus, restoredFallbackJson } from './native';
 import { checksumText } from './checksum';
 import { importLifeOs, loadLifeOs, type LifeOs } from './lifeos';
+import { collectPreferences, parsePreferences, type Preferences } from './preferences';
 import type { StateMeta } from './restore';
 import { emptyState, isObj, isValidPhotoId, normalizeState, parseStateText, type NormalizeResult } from './schema';
 import { STORAGE_KEYS, type LifeState } from './types';
@@ -196,9 +197,9 @@ export function storedBytes(): number {
   }
 }
 
-/** 备份文件的内容，文件名由调用方决定。附带生活 OS 数据，旧版读取时会忽略这个字段。 */
+/** 备份文件的内容，文件名由调用方决定。附带生活 OS 与用户设置，旧版读取时会忽略这些字段。 */
 export function exportBackup(state: LifeState, lifeOs: LifeOs = loadLifeOs()): string {
-  return JSON.stringify({ ...state, lifeOs }, null, 2);
+  return JSON.stringify({ ...state, lifeOs, preferences: collectPreferences() }, null, 2);
 }
 
 /** 备份里能带上的照片：三餐照片 + 记录配图。 */
@@ -226,6 +227,7 @@ export async function exportBackupWithPhotos(state: LifeState, lifeOs: LifeOs = 
     state,
     lifeOs,
     photos,
+    preferences: collectPreferences(),
   });
 }
 
@@ -245,6 +247,8 @@ export type ImportResult =
       state: LifeState;
       /** 备份里带有生活 OS 数据（任务、目标、习惯、日志等）时才有。 */
       lifeOs?: LifeOs;
+      /** 备份里带有主题 / 提醒等设置时才有。 */
+      preferences?: Partial<Preferences>;
       warnings: string[];
       photos: Record<string, string>;
       overview: BackupOverview;
@@ -283,6 +287,41 @@ function countOverview(state: LifeState, photosIncluded: number): BackupOverview
   };
 }
 
+/** 导入前粗查浏览器本地存储能不能放下新的主状态，避免写完照片才失败回滚。 */
+export function precheckMainStateCapacity(state: LifeState): string | null {
+  const store = safeStorage();
+  if (!store) return '浏览器不允许使用本地存储，导入没法进行；请检查隐私模式或换用 App。';
+  let json: string;
+  try {
+    json = JSON.stringify(state);
+  } catch {
+    return '导入的数据无法序列化保存，已取消导入。';
+  }
+  let oldChars = 0;
+  try {
+    oldChars = store.getItem(STORAGE_KEYS.life)?.length ?? 0;
+  } catch {
+    return '读不到当前本地记录，已取消导入。';
+  }
+  // 覆盖写入时只占用「比原来多出来的那部分」空间，存量大小可以抵消。
+  const delta = json.length - oldChars;
+  if (delta <= 0) return null;
+  const mb = (json.length * 2 / 1048576).toFixed(1);
+  const probe = '__lc_import_capacity_probe__';
+  try {
+    store.setItem(probe, 'x'.repeat(delta));
+  } catch {
+    return `导入后的记录约 ${mb} MB，浏览器本地存储空间不够。请先在「更多 → 数据」下载一份备份，清理浏览器数据或换用 App 再导入。`;
+  } finally {
+    try {
+      store.removeItem(probe);
+    } catch {
+      // 探针键清不掉不影响导入。
+    }
+  }
+  return null;
+}
+
 export function importBackup(text: string): ImportResult {
   const bytes = typeof TextEncoder !== 'undefined' ? new TextEncoder().encode(text).length : text.length;
   if (bytes > MAX_IMPORT_BYTES) {
@@ -292,7 +331,7 @@ export function importBackup(text: string): ImportResult {
   try {
     parsed = JSON.parse(text);
   } catch {
-    return { ok: false, error: '内容不是合法的 JSON。' };
+    return { ok: false, error: '文件内容不是有效的备份（JSON 解析失败），可能选错了文件或文件已损坏。' };
   }
   if (!isObj(parsed)) return { ok: false, error: '备份内容应该是一个对象。' };
   const checked = validateBackupBody(parsed);
@@ -315,10 +354,17 @@ export function importBackup(text: string): ImportResult {
   warnings.push(...normalized.warnings);
   const rawLifeOs = isObj(parsed.lifeOs) ? parsed.lifeOs : isObj(checked.body.lifeOs) ? checked.body.lifeOs : null;
   const lifeOs = rawLifeOs ? importLifeOs(rawLifeOs) : undefined;
+  const rawPrefs = isObj(parsed.preferences)
+    ? parsed.preferences
+    : isObj(checked.body.preferences)
+      ? checked.body.preferences
+      : undefined;
+  const preferences = parsePreferences(rawPrefs);
   return {
     ok: true,
     state: normalized.state,
     ...(lifeOs ? { lifeOs } : {}),
+    ...(preferences ? { preferences } : {}),
     warnings,
     photos,
     overview: countOverview(normalized.state, Object.keys(photos).length),

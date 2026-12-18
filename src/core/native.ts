@@ -9,6 +9,8 @@ import { Directory, Encoding, Filesystem } from '@capacitor/filesystem';
 import { SplashScreen } from '@capacitor/splash-screen';
 import { StatusBar, Style } from '@capacitor/status-bar';
 import { logDiag } from './diag';
+import { decideOsRestore, packOsMirror, unpackOsMirror, type OsRestoreDecision } from './lifeosMirror';
+import { LIFEOS_KEY, replaceLifeOs } from './lifeos';
 import { decideRestore, type RestoreDecision, type StateMeta } from './restore';
 import { STORAGE_KEYS } from './types';
 
@@ -58,8 +60,10 @@ export const HEALTH_KB_URL = IS_NATIVE
 
 /** 放在 App 私有数据目录：卸载即清，不需要申请任何存储权限。 */
 const FILE_NAME = 'life-handbook.json';
+const OS_FILE_NAME = 'life-handbook-os.json';
 const DIR = Directory.Data;
 const SNAPSHOT_KEY = 'lc_corrupt_snapshot_v1';
+const OS_SNAPSHOT_KEY = 'lc_corrupt_snapshot_os_v1';
 
 const THEME_COLOR = { light: '#F3F7FC', dark: '#08111F', nebula: '#0D0B1A', daylight: '#F7F4EE' } as const;
 
@@ -85,6 +89,14 @@ let retryCount = 0;
 let forceBackup = false;
 let restoredFallback: string | null = null;
 let bootWarnings: string[] = [];
+
+/** 生活模块独立镜像队列：不改主状态写入链路，失败只重试自己的文件。 */
+let osTimer: number | undefined;
+let osRetryTimer: number | undefined;
+let osPending: string | null = null;
+let osActive: Promise<void> | null = null;
+let osLastError = '';
+let osRetryCount = 0;
 
 export interface MirrorStatus {
   pending: boolean;
@@ -222,7 +234,8 @@ export async function flushMirror(): Promise<MirrorFlushResult> {
     retryTimer = undefined;
   }
   if (pending === null && !active) {
-    return lastError ? { ok: false, error: lastError } : { ok: true };
+    if (lastError) return { ok: false, error: lastError };
+    return flushOsMirror();
   }
   retryCount = 0;
   forceBackup = true;
@@ -230,7 +243,8 @@ export async function flushMirror(): Promise<MirrorFlushResult> {
     await kick();
     if (lastError) break;
   }
-  return lastError ? { ok: false, error: lastError } : { ok: true };
+  if (lastError) return { ok: false, error: lastError };
+  return flushOsMirror();
 }
 
 /** 用户点重试：清掉失败计数再写一遍。 */
@@ -241,6 +255,79 @@ export async function retryMirror(): Promise<MirrorFlushResult> {
   return flushMirror();
 }
 
+function scheduleOsRetry(): void {
+  if (!IS_NATIVE || osRetryCount >= MAX_AUTO_RETRIES) return;
+  const delay = RETRY_DELAYS[Math.min(osRetryCount, RETRY_DELAYS.length - 1)];
+  osRetryCount += 1;
+  if (osRetryTimer !== undefined) window.clearTimeout(osRetryTimer);
+  osRetryTimer = window.setTimeout(() => {
+    osRetryTimer = undefined;
+    if (osPending !== null) void kickOs();
+  }, delay);
+}
+
+async function runOsLoop(): Promise<void> {
+  try {
+    while (osPending !== null) {
+      const json = osPending;
+      osPending = null;
+      try {
+        await Filesystem.writeFile({ path: OS_FILE_NAME, directory: DIR, data: json, encoding: Encoding.UTF8 });
+        osLastError = '';
+        osRetryCount = 0;
+        const stateRaw = localStorageOrNull()?.getItem(STORAGE_KEYS.life) ?? restoredFallback;
+        if (stateRaw) await backupOnce(stateRaw, false);
+      } catch (error) {
+        osPending = osPending ?? json;
+        osLastError = String(error);
+        logDiag('error', '生活模块镜像写入失败', osLastError);
+        scheduleOsRetry();
+        break;
+      }
+    }
+  } finally {
+    osActive = null;
+  }
+}
+
+function kickOs(): Promise<void> {
+  if (!osActive) osActive = runOsLoop();
+  return osActive;
+}
+
+/** 排队把生活模块镜像到独立文件；连续调用只保留最新一份。 */
+export function mirrorOsState(json: string): void {
+  if (!IS_NATIVE) return;
+  osPending = json;
+  if (osTimer !== undefined) window.clearTimeout(osTimer);
+  osTimer = window.setTimeout(() => {
+    osTimer = undefined;
+    void kickOs();
+  }, MIRROR_DELAY);
+}
+
+/** 把生活模块镜像也立刻写完；和主状态一起用于退出、更新前等待。 */
+export async function flushOsMirror(): Promise<MirrorFlushResult> {
+  if (!IS_NATIVE) return { ok: true };
+  if (osTimer !== undefined) {
+    window.clearTimeout(osTimer);
+    osTimer = undefined;
+  }
+  if (osRetryTimer !== undefined) {
+    window.clearTimeout(osRetryTimer);
+    osRetryTimer = undefined;
+  }
+  if (osPending === null && !osActive) {
+    return osLastError ? { ok: false, error: osLastError } : { ok: true };
+  }
+  osRetryCount = 0;
+  while (osPending !== null || osActive) {
+    await kickOs();
+    if (osLastError) break;
+  }
+  return osLastError ? { ok: false, error: osLastError } : { ok: true };
+}
+
 /** 自动备份的目录与保留份数。 */
 const BACKUP_DIR = 'backups';
 const BACKUP_KEEP = 7;
@@ -248,10 +335,32 @@ const BACKUP_KEEP = 7;
 const BACKUP_INTERVAL = 5 * 60_000;
 let backupDay = '';
 let lastBackupAt = 0;
+let backupBusy = false;
 
 function dayStamp(date = new Date()): string {
   const pad = (value: number): string => String(value).padStart(2, '0');
   return `${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}`;
+}
+
+function currentOsRaw(): string | null {
+  try {
+    return localStorageOrNull()?.getItem(LIFEOS_KEY) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** 自动备份写成扁平 { ...LifeState, lifeOs }，现有 importBackup 能直接读，旧版忽略多余字段。 */
+function composeBackupData(stateJson: string, osRaw: string | null): string {
+  try {
+    const state = JSON.parse(stateJson) as unknown;
+    if (typeof state !== 'object' || state === null || Array.isArray(state)) return stateJson;
+    const os = unpackOsMirror(osRaw)?.lifeOs;
+    if (!os) return stateJson;
+    return JSON.stringify({ ...(state as Record<string, unknown>), lifeOs: os });
+  } catch {
+    return stateJson;
+  }
 }
 
 /**
@@ -263,18 +372,21 @@ async function backupOnce(json: string, force = false): Promise<void> {
   const day = dayStamp();
   if (day === backupDay && !force && Date.now() - lastBackupAt < BACKUP_INTERVAL) return;
   if (day === backupDay && lastBackupAt > 0 && Date.now() - lastBackupAt < 60_000 && !force) return;
+  if (backupBusy) return;
+  backupBusy = true;
   const name = `life-handbook-${day}.json`;
   const tmp = `${name}.tmp`;
+  const data = composeBackupData(json, currentOsRaw());
   try {
     await Filesystem.mkdir({ path: BACKUP_DIR, directory: DIR, recursive: true });
     await Filesystem.writeFile({
       path: `${BACKUP_DIR}/${tmp}`,
       directory: DIR,
-      data: json,
+      data,
       encoding: Encoding.UTF8,
     });
     const check = await Filesystem.readFile({ path: `${BACKUP_DIR}/${tmp}`, directory: DIR, encoding: Encoding.UTF8 });
-    if (typeof check.data !== 'string' || check.data !== json) throw new Error('自动备份校验不一致');
+    if (typeof check.data !== 'string' || check.data !== data) throw new Error('自动备份校验不一致');
     await Filesystem.rename({
       from: `${BACKUP_DIR}/${tmp}`,
       to: `${BACKUP_DIR}/${name}`,
@@ -296,6 +408,8 @@ async function backupOnce(json: string, force = false): Promise<void> {
   } catch (error) {
     // 失败不更新 backupDay，下次还会再试；旧备份保持原样。
     logDiag('warn', '自动备份失败', String(error));
+  } finally {
+    backupBusy = false;
   }
 }
 
@@ -411,6 +525,95 @@ export async function restoreFromDisk(): Promise<RestoreDecision> {
   return decision;
 }
 
+function saveOsSnapshot(snapshot: { at: string; local?: string; disk?: string }): void {
+  logDiag('warn', '生活模块发现损坏数据，已留快照', `${snapshot.local?.length ?? 0}/${snapshot.disk?.length ?? 0} 字符`);
+  try {
+    localStorageOrNull()?.setItem(OS_SNAPSHOT_KEY, JSON.stringify(snapshot));
+  } catch {
+    // 快照存不下也保留原数据，不覆盖。
+  }
+}
+
+/** 启动时核对本地生活模块与独立磁盘镜像；本地好优先本地，坏的一边用另一边补。 */
+export async function restoreOsFromDisk(): Promise<OsRestoreDecision> {
+  if (!IS_NATIVE) return { status: 'empty', use: 'none', warnings: [] };
+
+  let diskRaw: string | null = null;
+  let diskReadError: 'missing' | 'read-error' = 'missing';
+  try {
+    const file = await Filesystem.readFile({ path: OS_FILE_NAME, directory: DIR, encoding: Encoding.UTF8 });
+    if (typeof file.data === 'string' && file.data.trim().length > 0) diskRaw = file.data;
+  } catch (error) {
+    diskReadError = classifyDiskReadError(error);
+  }
+
+  const store = localStorageOrNull();
+  let localRaw: string | null = null;
+  try {
+    localRaw = store?.getItem(LIFEOS_KEY) ?? null;
+  } catch {
+    localRaw = null;
+  }
+
+  // 磁盘不是「没有文件」而是读不了：本地能用就先用，绝不拿旧数据覆盖磁盘。
+  if (diskReadError === 'read-error') {
+    const localOnly = decideOsRestore(localRaw, null);
+    if (localOnly.status === 'restored' && localOnly.os) {
+      localOnly.mirrorLocal = undefined;
+      localOnly.warnings.push('生活模块的本机文件暂时读不到，先使用浏览器里的记录，没有覆盖磁盘副本。');
+      replaceLifeOs(localOnly.os);
+      bootWarnings = [...bootWarnings, ...localOnly.warnings];
+      return localOnly;
+    }
+    const failed: OsRestoreDecision = {
+      status: 'failed',
+      use: 'none',
+      warnings: [],
+      error: '读不到生活模块的本机文件，浏览器里的记录也不可用，已停止启动以免覆盖原记录。',
+    };
+    if (localOnly.snapshotLocal) failed.snapshotLocal = localOnly.snapshotLocal;
+    saveOsSnapshot({
+      at: new Date().toISOString(),
+      ...(failed.snapshotLocal ? { local: failed.snapshotLocal } : {}),
+    });
+    bootWarnings = [...failed.warnings];
+    return failed;
+  }
+
+  const decision = decideOsRestore(localRaw, diskRaw);
+  if (decision.status === 'failed') {
+    saveOsSnapshot({
+      at: new Date().toISOString(),
+      ...(decision.snapshotLocal ? { local: decision.snapshotLocal } : {}),
+      ...(decision.snapshotDisk ? { disk: decision.snapshotDisk } : {}),
+    });
+    bootWarnings = [...decision.warnings];
+    return decision;
+  }
+  if (decision.snapshotLocal || decision.snapshotDisk) {
+    saveOsSnapshot({
+      at: new Date().toISOString(),
+      ...(decision.snapshotLocal ? { local: decision.snapshotLocal } : {}),
+      ...(decision.snapshotDisk ? { disk: decision.snapshotDisk } : {}),
+    });
+  }
+  if (decision.status === 'restored' && decision.os) {
+    if (decision.writeLocal) {
+      try {
+        store?.setItem(LIFEOS_KEY, decision.writeLocal);
+      } catch {
+        // 写不回本地也先用内存恢复的数据。
+      }
+    }
+    replaceLifeOs(decision.os);
+    bootWarnings = [...bootWarnings, ...decision.warnings];
+    if (decision.mirrorLocal) mirrorOsState(packOsMirror(decision.os, Date.now()));
+  } else {
+    bootWarnings = [...bootWarnings, ...decision.warnings];
+  }
+  return decision;
+}
+
 /** 启动恢复时从磁盘救回来的数据；loadState 在 localStorage 读不到时用它。 */
 export function restoredFallbackJson(): string | null {
   return restoredFallback;
@@ -449,7 +652,7 @@ export function initNativeShell(): void {
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') {
       void flushMirror();
-    } else if (pending !== null || lastError) {
+    } else if (pending !== null || lastError || osPending !== null || osLastError) {
       // 回前台把没写成功的再试一次。
       void flushMirror();
     }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { normalizeState } from './schema';
+import { isValidDateKey, normalizeState } from './schema';
 import type { LifeState } from './types';
 import { calc, isLive, planFor, statusOf } from './plan';
 import { importBackup, MAX_IMPORT_BYTES } from './storage';
@@ -169,5 +169,21 @@ describe('importBackup', () => {
     const result = importBackup(JSON.stringify(legacy));
     expect(result.ok).toBe(true);
     if (result.ok) expect(result.state.tasks).toHaveLength(1);
+  });
+});
+
+describe('isValidDateKey', () => {
+  it('accepts real calendar dates including leap day', () => {
+    expect(isValidDateKey('2026-12-18')).toBe(true);
+    expect(isValidDateKey('2024-02-29')).toBe(true);
+  });
+
+  it('rejects impossible dates and non-date strings', () => {
+    expect(isValidDateKey('2026-02-29')).toBe(false);
+    expect(isValidDateKey('2026-13-01')).toBe(false);
+    expect(isValidDateKey('2026-04-31')).toBe(false);
+    expect(isValidDateKey('2026-1-5')).toBe(false);
+    expect(isValidDateKey('明天')).toBe(false);
+    expect(isValidDateKey(20261218)).toBe(false);
   });
 });

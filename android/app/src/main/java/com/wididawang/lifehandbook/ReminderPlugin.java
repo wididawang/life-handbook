@@ -51,6 +51,7 @@ public class ReminderPlugin extends Plugin {
 
     static final String PREFS = "lh_reminder";
     static final String KEY_ITEMS = "items";
+    static final String KEY_REQUEST_CODE_MIGRATED = "request_code_fnv_migrated";
     static final String CHANNEL_ID = "lh-remind";
     /** 和 JS 侧 MAX_REMINDERS 保持一致。 */
     static final int MAX_ITEMS = 120;
@@ -151,6 +152,9 @@ public class ReminderPlugin extends Plugin {
         }
 
         JSONArray old = readItems(context);
+        // 旧版用 String.hashCode() 当 requestCode，升级后先一次性取消旧闹钟，
+        // 再按新算法重排，避免同一条提醒新旧两个闹钟各响一次。
+        migrateLegacyAlarmsOnce(context, manager);
         for (int i = 0; i < old.length(); i += 1) {
             JSONObject item = old.optJSONObject(i);
             if (item == null) continue;
@@ -283,6 +287,43 @@ public class ReminderPlugin extends Plugin {
         }
     }
 
+    /** 旧版 requestCode：String.hashCode()，相邻日期的 id 容易撞号。仅用于取消旧闹钟。 */
+    static int legacyRequestCode(String id) {
+        return id.hashCode();
+    }
+
+    /** 新版 requestCode：FNV-1a 32 位散列，取正数，id 分布更均匀。 */
+    static int requestCode(String id) {
+        int hash = 0x811c9dc5;
+        for (int i = 0; i < id.length(); i += 1) {
+            hash ^= id.charAt(i);
+            hash *= 0x01000193;
+        }
+        return hash & 0x7fffffff;
+    }
+
+    /**
+     * 升级迁移：把 SharedPreferences 里旧版排过的闹钟按旧 requestCode 全部取消一次，
+     * 之后由 sync / BootReceiver 用新的 requestCode 重排。只做一次。
+     */
+    static void migrateLegacyAlarmsOnce(Context context, AlarmManager manager) {
+        try {
+            SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+            if (prefs.getBoolean(KEY_REQUEST_CODE_MIGRATED, false)) return;
+            JSONArray old = readItems(context);
+            for (int i = 0; i < old.length(); i += 1) {
+                JSONObject item = old.optJSONObject(i);
+                if (item == null) continue;
+                String id = item.optString("id", "");
+                if (id.isEmpty()) continue;
+                cancelWithCode(context, manager, legacyRequestCode(id));
+            }
+            prefs.edit().putBoolean(KEY_REQUEST_CODE_MIGRATED, true).apply();
+        } catch (Exception ignored) {
+            // 迁移失败下次 sync / 开机再试
+        }
+    }
+
     static boolean scheduleOne(Context context, AlarmManager manager, JSONObject item) {
         if (manager == null) return false;
         String id = item.optString("id", "");
@@ -295,7 +336,7 @@ public class ReminderPlugin extends Plugin {
         intent.putExtra("body", item.optString("body", ""));
         PendingIntent pending = PendingIntent.getBroadcast(
                 context,
-                id.hashCode(),
+                requestCode(id),
                 intent,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
         );
@@ -310,12 +351,12 @@ public class ReminderPlugin extends Plugin {
         return true;
     }
 
-    static void cancelOne(Context context, AlarmManager manager, String id) {
+    private static void cancelWithCode(Context context, AlarmManager manager, int code) {
         try {
             Intent intent = new Intent(context, ReminderReceiver.class);
             PendingIntent pending = PendingIntent.getBroadcast(
                     context,
-                    id.hashCode(),
+                    code,
                     intent,
                     PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
             );
@@ -324,6 +365,12 @@ public class ReminderPlugin extends Plugin {
         } catch (Exception ignored) {
             // 这一条取消失败就算了
         }
+    }
+
+    static void cancelOne(Context context, AlarmManager manager, String id) {
+        cancelWithCode(context, manager, requestCode(id));
+        // 迁移前留下的旧闹钟也顺手取消，避免 clear 之后还响。
+        cancelWithCode(context, manager, legacyRequestCode(id));
     }
 
     static void cancelAll(Context context) {

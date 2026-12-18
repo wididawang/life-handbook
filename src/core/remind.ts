@@ -24,7 +24,7 @@ export interface QuietRule {
   to: Clock;
 }
 
-const QUIET_DEFAULT: QuietRule = { sat: true, sun: true, night: true, from: '22:00', to: '06:30' };
+export const QUIET_DEFAULT: QuietRule = { sat: true, sun: true, night: true, from: '22:00', to: '06:30' };
 
 export function quietRule(): QuietRule {
   try {
@@ -257,14 +257,23 @@ function atOf(day: Date, hm: string): number {
 /** 未来一周最多排这么多条；Android 原生侧 MAX_ITEMS 与此一致。 */
 export const MAX_REMINDERS = 120;
 
-export function nativeReminders(state: LifeState, base: Date = new Date()): NativeReminder[] {
+export interface ReminderPlan {
+  /** 实际排进系统闹钟的条目（最多 MAX_REMINDERS 条）。 */
+  items: NativeReminder[];
+  /** 未来 7 天符合条件、应当响的提醒总数。 */
+  total: number;
+  /** 因上限没有排进去的条数。 */
+  omitted: number;
+}
+
+/** 未来 7 天符合条件的提醒总数与截断情况，供界面提示和排程共用。 */
+export function planNativeReminders(state: LifeState, base: Date = new Date()): ReminderPlan {
   const now = base.getTime();
-  const list: NativeReminder[] = [];
+  const all: NativeReminder[] = [];
   const today = startOfDay(base);
   // 按本地日历加天，夏令时切换日不会把提醒漂到 23 点/1 点。
   const days: Date[] = [];
   for (let i = 0; i < 7; i++) days.push(addDays(today, i));
-  let truncated = false;
 
   for (const day of days) {
     const dayKey = keyOf(day);
@@ -282,21 +291,24 @@ export function nativeReminders(state: LifeState, base: Date = new Date()): Nati
       if (at <= now - 120_000) continue;
       if (statuses[item.id]) continue;
       if (!shouldRing(item, day, toMin(item.s))) continue;
-      if (list.length >= MAX_REMINDERS) {
-        truncated = true;
-        break;
-      }
-      list.push({
+      all.push({
         id: `${dayKey}-${item.id}`,
         at,
         title: `该做：${item.t}`,
         body: `${item.s}${item.e !== item.s ? `–${item.e}` : ''} · 最低：${minOf(state, item)}`,
       });
     }
-    if (truncated) break;
   }
-  if (truncated) logDiag('warn', `提醒超过 ${MAX_REMINDERS} 条上限，后面的已截断`);
-  return list;
+  const items = all.slice(0, MAX_REMINDERS);
+  const omitted = all.length - items.length;
+  if (omitted > 0) {
+    logDiag('warn', `未来 7 天共 ${all.length} 条提醒，超过 ${MAX_REMINDERS} 条上限，${omitted} 条已截断`);
+  }
+  return { items, total: all.length, omitted };
+}
+
+export function nativeReminders(state: LifeState, base: Date = new Date()): NativeReminder[] {
+  return planNativeReminders(state, base).items;
 }
 
 let lastSignature = '';

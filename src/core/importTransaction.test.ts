@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { commitImport, type ImportTransactionDeps } from './importTransaction';
 import { addOsTask, emptyLifeOs, setModuleEnabled, type LifeOs } from './lifeos';
 import { emptyState } from './schema';
@@ -47,6 +47,26 @@ function resultWith(photos: Record<string, string>, lifeOs?: LifeOs): Extract<Im
 
 const photoA = 'data:image/jpeg;base64,AAAA';
 const photoB = 'data:image/jpeg;base64,BBBB';
+
+// commitImport 会先预检 localStorage 容量，这里给一个够用的假存储。
+const backing = new Map<string, string>();
+beforeEach(() => {
+  backing.clear();
+  vi.stubGlobal('window', {
+    localStorage: {
+      getItem: (key: string) => backing.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        backing.set(key, value);
+      },
+      removeItem: (key: string) => {
+        backing.delete(key);
+      },
+    },
+  });
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
 describe('commitImport transaction', () => {
   it('writes photos, state and lifeOs on success', async () => {

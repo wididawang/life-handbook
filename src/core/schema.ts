@@ -53,12 +53,14 @@ const asClock = (v: unknown): Clock | null => {
 };
 
 /** 只认真实存在的 `YYYY-MM-DD`，避免把「明天」「2026-13-45」写进日期计算。 */
-const asDateKey = (v: unknown): DateKey | null => {
-  if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return null;
+export function isValidDateKey(v: unknown): v is DateKey {
+  if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
   const [y, m, d] = v.split('-').map(Number);
   const date = new Date(y, m - 1, d);
-  return date.getFullYear() === y && date.getMonth() === m - 1 && date.getDate() === d ? v : null;
-};
+  return date.getFullYear() === y && date.getMonth() === m - 1 && date.getDate() === d;
+}
+
+const asDateKey = (v: unknown): DateKey | null => (isValidDateKey(v) ? v : null);
 
 const asKind = (v: unknown, fallback: TaskKind = 'flex'): TaskKind =>
   TASK_KINDS.includes(v as TaskKind) ? (v as TaskKind) : fallback;

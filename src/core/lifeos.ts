@@ -1,6 +1,7 @@
 // 生活 OS 的独立数据：任务收件箱、日历、目标、项目、习惯、生活日志、复盘与界面布局。
 // 和 lc_life_v1 分开存；关掉模块或回退版本都不影响原来的打卡、时间表、饮食和记录。
 import { newId } from './ids';
+import { isValidDateKey } from './schema';
 import { addDays, keyOf, parseKey } from './time';
 import type { DateKey, Weekday } from './types';
 
@@ -216,7 +217,7 @@ export function emptyLifeOs(): LifeOs {
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const str = (v: unknown, max = 4000): string => (typeof v === 'string' ? v.slice(0, max) : '');
-const dateOk = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
+const dateOk = isValidDateKey;
 const clockOk = (v: unknown): string | undefined =>
   typeof v === 'string' && /^\d{2}:\d{2}$/.test(v) ? v : undefined;
 const num = (v: unknown, lo: number, hi: number): number | undefined =>

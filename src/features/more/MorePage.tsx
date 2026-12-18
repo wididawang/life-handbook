@@ -15,7 +15,9 @@ import {
 import type { LifeStore } from '../../core/store';
 import { cleanupOrphanPhotos, findOrphanPhotos, readPhoto, removePhotoFile, savePhoto } from '../../core/photos';
 import { commitImport } from '../../core/importTransaction';
-import { loadLifeOs, saveLifeOs } from '../../core/lifeos';
+import { loadLifeOs } from '../../core/lifeos';
+import { saveLifeOsPersisted } from '../../core/lifeosPersist';
+import { applyPreferences } from '../../core/preferences';
 import {
   backupPhotoIds,
   exportBackup,
@@ -45,6 +47,8 @@ import { useCardFold } from '../../ui/cardFold';
 import { buildFeedbackText, feedbackReady, submitFeedback } from '../../core/feedback';
 import { IS_NATIVE, listBackups, readBackup, type BackupEntry } from '../../core/native';
 import {
+  MAX_REMINDERS,
+  planNativeReminders,
   quietRule,
   refreshNativeReminders,
   reminderEnabled,
@@ -54,6 +58,7 @@ import {
   type QuietRule,
 } from '../../core/remind';
 import {
+  applyTheme,
   readTheme,
   readThemePreset,
   setThemeMode,
@@ -230,8 +235,9 @@ export default function MorePage({ store }: { store: LifeStore }) {
       readPhoto,
       savePhoto,
       removePhotoFile,
-      saveLifeOs: (nextOs) => saveLifeOs(nextOs),
+      saveLifeOs: (nextOs) => saveLifeOsPersisted(nextOs),
       readLifeOs: loadLifeOs,
+      applyPreferences: (prefs) => applyPreferences(prefs),
     });
     if (!commit.ok) {
       say(`导入失败：${commit.error}`);
@@ -241,6 +247,12 @@ export default function MorePage({ store }: { store: LifeStore }) {
     undoRef.current = state;
     setCanUndo(true);
     replaceState(result.state);
+    applyTheme();
+    setThemeModeState(readTheme());
+    setPreset(readThemePreset());
+    setRemember(reminderEnabled());
+    setQuiet(quietRule());
+    if (IS_NATIVE && reminderEnabled()) void refreshNativeReminders(result.state);
     // 照片已由导入事务写入并校验；这里只核对备份里引用到的照片是否都能读出来。
     const photoCount = Object.keys(result.photos).length;
     let photoFailed = 0;
@@ -345,8 +357,9 @@ export default function MorePage({ store }: { store: LifeStore }) {
       readPhoto,
       savePhoto,
       removePhotoFile,
-      saveLifeOs: (nextOs) => saveLifeOs(nextOs),
+      saveLifeOs: (nextOs) => saveLifeOsPersisted(nextOs),
       readLifeOs: loadLifeOs,
+      applyPreferences: (prefs) => applyPreferences(prefs),
     });
     if (!commit.ok) {
       say(`恢复失败：${commit.error}`);
@@ -355,6 +368,12 @@ export default function MorePage({ store }: { store: LifeStore }) {
     undoRef.current = state;
     setCanUndo(true);
     replaceState(result.state);
+    applyTheme();
+    setThemeModeState(readTheme());
+    setPreset(readThemePreset());
+    setRemember(reminderEnabled());
+    setQuiet(quietRule());
+    if (IS_NATIVE && reminderEnabled()) void refreshNativeReminders(result.state);
     setAutoBackups(null);
     say(`已恢复到 ${label}，点「撤回导入」可以退回去`);
   };
@@ -742,6 +761,14 @@ export default function MorePage({ store }: { store: LifeStore }) {
             ? '到点由系统闹钟响，锁屏、免打扰也照响。个别机型省电策略会推迟几分钟，把本应用加进「后台不限制」最稳。'
             : '只在应用开着时生效：到点 5 分钟内没勾才弹；关掉页面就不响。'}
         </p>
+        {IS_NATIVE && remember && (() => {
+          const plan = planNativeReminders(state);
+          return plan.omitted > 0 ? (
+            <p className="hint" role="status">
+              未来 7 天共有 {plan.total} 条提醒，系统最多只排 {MAX_REMINDERS} 条，后面的 {plan.omitted} 条不会响。想都收到，可以在计划里少开几个提醒。
+            </p>
+          ) : null;
+        })()}
 
         <div className="quiet-box">
           <p className="hint">这些时候不响</p>

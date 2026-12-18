@@ -29,6 +29,9 @@ public class BootReceiver extends BroadcastReceiver {
         AlarmManager manager = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
         if (manager == null) return;
 
+        // 覆盖安装新版后，先把旧 requestCode 排的闹钟取消一次，再按新算法重排。
+        ReminderPlugin.migrateLegacyAlarmsOnce(context, manager);
+
         JSONArray items = ReminderPlugin.readItems(context);
         JSONArray keep = new JSONArray();
         long now = System.currentTimeMillis();

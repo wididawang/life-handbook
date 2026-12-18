@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   loadLifeOs,
-  saveLifeOs,
   LIFEOS_KEY,
   type LifeOs,
 } from './lifeos';
+import { saveLifeOsPersisted } from './lifeosPersist';
 
 const EVENT = 'lc-lifeos';
 
@@ -34,7 +34,7 @@ export function useLifeOs(): {
     const current = loadLifeOs();
     const next = producer(current);
     if (next === current) return current;
-    const ok = saveLifeOs(next);
+    const ok = saveLifeOsPersisted(next);
     setSaveFailed(!ok);
     setOs(loadLifeOs());
     return next;
