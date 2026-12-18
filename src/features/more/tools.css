@@ -286,6 +286,7 @@
 }
 
 .cat-roster-item {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -320,6 +321,21 @@
 .cat-roster-item.on {
   border-color: rgba(140, 95, 60, 0.28);
   background: rgba(248, 181, 115, 0.14);
+}
+
+/* 这个点值班的那只猫，右上角挂个小牌子。 */
+.cat-roster-item.on-duty::after {
+  content: '值班中';
+  position: absolute;
+  top: -5px;
+  right: -2px;
+  padding: 0 4px;
+  border-radius: 999px;
+  font-size: 8.5px;
+  line-height: 1.6;
+  white-space: nowrap;
+  background: var(--warm);
+  color: #fff;
 }
 
 .cat-roster-line {

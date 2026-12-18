@@ -14,6 +14,15 @@ const FUR: Record<CatTone, { body: string; ear: string; stripe: string; eye: str
   gray: { body: '#c7cfdb', ear: '#b0bac9', stripe: '#9daab9', eye: '#4b3626', line: '#74839a', blush: '#f0a2a9' },
 };
 
+/** 每只猫的嗓音：数值是猫叫的播放倍速，墨墨低一点，小花脆一点。 */
+export const CAT_VOICE: Record<CatTone, number> = {
+  orange: 1,
+  ink: 0.82,
+  cream: 0.92,
+  calico: 1.18,
+  gray: 0.96,
+};
+
 /** 五只猫的档案：名字、差事，还有一句它们自己的话。 */
 export const CAT_ROSTER: { tone: CatTone; name: string; role: string; line: string; mood: CatMood }[] = [
   { tone: 'orange', name: '橘子', role: '打卡管家', line: '你每做完一件，我就替你叫一声好。', mood: 'open' },

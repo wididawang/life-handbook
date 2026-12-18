@@ -38,3 +38,20 @@ export function catDuties({
     gray: lowPower ? '今天只留必做，我陪你坐一会儿。' : '我在旁边坐着，你忙你的。',
   };
 }
+
+/** 这个点谁在值班：低电量日灰灰陪坐，夜里墨墨守夜，活干完了小花报喜，早上橘子打卡，白天年糕看家。 */
+export function onDutyTone({
+  hour,
+  lowPower,
+  allDone = false,
+}: {
+  hour: number;
+  lowPower: boolean;
+  allDone?: boolean;
+}): CatDutyTone {
+  if (lowPower) return 'gray';
+  if (hour >= 22 || hour < 5) return 'ink';
+  if (allDone) return 'calico';
+  if (hour < 10) return 'orange';
+  return 'cream';
+}
