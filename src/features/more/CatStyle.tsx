@@ -11,16 +11,30 @@ import {
   type CatDensity,
 } from '../../core/catStyle';
 import { meow, meowPreview } from '../../core/meow';
+import { useLifeOs } from '../../core/useLifeOs';
+import { useTodayKey } from '../../core/useToday';
+import type { LifeStore } from '../../core/store';
 import { CAT_ROSTER, CatFace, type CatTone } from '../../ui/cats';
 import { AnimatedCat } from '../../ui/AnimatedCat';
+import { catDuties } from './catDuty';
 import './tools.css';
 
-export default function CatStyle() {
+export default function CatStyle({ store }: { store: LifeStore }) {
+  const { os } = useLifeOs();
+  const today = useTodayKey();
   const [density, setDensity] = useState<CatDensity>(() => readCatDensity());
   const [sound, setSound] = useState<boolean>(() => readCatSound());
   const [anim, setAnim] = useState<boolean>(() => readCatAnim());
   const [picked, setPicked] = useState<CatTone>('orange');
   const pickedCat = CAT_ROSTER.find((cat) => cat.tone === picked) ?? CAT_ROSTER[0];
+
+  let lowPower = false;
+  try {
+    lowPower = window.localStorage.getItem('lc_lowpower_day') === today;
+  } catch {
+    // 读不到就当不是低电量日。
+  }
+  const duties = catDuties({ state: store.state, os, today, hour: new Date().getHours(), lowPower });
 
   const petCat = (tone: CatTone): void => {
     setPicked(tone);
@@ -124,15 +138,16 @@ export default function CatStyle() {
             aria-pressed={picked === cat.tone}
             onClick={() => petCat(cat.tone)}
           >
-            <CatFace tone={cat.tone} mood={cat.mood} size={36} />
+            <CatFace tone={cat.tone} mood={cat.mood} size={36} outfit />
             <b>{cat.name}</b>
             <span>{cat.role}</span>
           </button>
         ))}
       </div>
       <p className="cat-roster-line">
-        <b>{pickedCat.name}</b>：{pickedCat.line}
+        <b>{pickedCat.name}</b>：{duties[pickedCat.tone]}
       </p>
+      <p className="hint cat-roster-sub">{pickedCat.line}</p>
 
       <p className="hint cat-credit">
         猫动画来自 LottieFiles 免费素材，猫叫录音来自 Wikimedia Commons（CC BY-SA 3.0）。
