@@ -31,7 +31,7 @@ function audioEl(): HTMLAudioElement | null {
   }
 }
 
-function playFile(kind: MeowKind): Promise<void> {
+function playFile(kind: MeowKind, pitch: number): Promise<void> {
   return new Promise((resolve, reject) => {
     const node = audioEl();
     if (!node || !recorderOk) {
@@ -43,7 +43,7 @@ function playFile(kind: MeowKind): Promise<void> {
       node.pause();
       node.currentTime = 0;
       // 每次微调一点点速度和音高，连着叫几声不会像复读。
-      node.playbackRate = rate * (0.97 + Math.random() * 0.06);
+      node.playbackRate = rate * pitch * (0.97 + Math.random() * 0.06);
       node.volume = volume;
       node.onerror = () => {
         recorderOk = false;
@@ -80,7 +80,7 @@ function audioCtx(): AudioContext | null {
   }
 }
 
-function synth(kind: MeowKind, gainPeak: number): void {
+function synth(kind: MeowKind, gainPeak: number, pitch: number): void {
   const ac = audioCtx();
   if (!ac) return;
   if (ac.state === 'suspended') void ac.resume();
@@ -92,9 +92,9 @@ function synth(kind: MeowKind, gainPeak: number): void {
   const filter = ac.createBiquadFilter();
 
   osc.type = 'sawtooth';
-  osc.frequency.setValueAtTime(f0, t0);
-  osc.frequency.exponentialRampToValueAtTime(f1, t0 + dur * 0.32);
-  osc.frequency.exponentialRampToValueAtTime(f2, t0 + dur * 0.92);
+  osc.frequency.setValueAtTime(f0 * pitch, t0);
+  osc.frequency.exponentialRampToValueAtTime(f1 * pitch, t0 + dur * 0.32);
+  osc.frequency.exponentialRampToValueAtTime(f2 * pitch, t0 + dur * 0.92);
 
   filter.type = 'lowpass';
   filter.frequency.setValueAtTime(2200, t0);
@@ -112,17 +112,17 @@ function synth(kind: MeowKind, gainPeak: number): void {
   osc.stop(t0 + dur + 0.05);
 }
 
-/** 完成一件事、切低电量、收尾时叫一声；静音或浏览器不给声音时安静跳过。 */
-export function meow(kind: MeowKind = 'happy'): void {
+/** 完成一件事、切低电量、收尾时叫一声；静音或浏览器不给声音时安静跳过。pitch 用来让每只猫有自己的音高。 */
+export function meow(kind: MeowKind = 'happy', pitch = 1): void {
   if (!readCatSound()) return;
   const now = Date.now();
   if (now - last < 220) return;
   last = now;
 
-  playFile(kind).catch(() => synth(kind, 0.13));
+  playFile(kind, pitch).catch(() => synth(kind, 0.13, pitch));
 }
 
 /** 设置页的试听按钮：不管静音开关，直接叫一声。 */
 export function meowPreview(): void {
-  playFile('happy').catch(() => synth('happy', 0.13));
+  playFile('happy', 1).catch(() => synth('happy', 0.13, 1));
 }

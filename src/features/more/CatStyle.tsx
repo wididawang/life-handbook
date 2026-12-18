@@ -14,9 +14,9 @@ import { meow, meowPreview } from '../../core/meow';
 import { useLifeOs } from '../../core/useLifeOs';
 import { useTodayKey } from '../../core/useToday';
 import type { LifeStore } from '../../core/store';
-import { CAT_ROSTER, CatFace, type CatTone } from '../../ui/cats';
+import { CAT_ROSTER, CAT_VOICE, CatFace, type CatTone } from '../../ui/cats';
 import { AnimatedCat } from '../../ui/AnimatedCat';
-import { catDuties } from './catDuty';
+import { catDuties, onDutyTone } from './catDuty';
 import './tools.css';
 
 export default function CatStyle({ store }: { store: LifeStore }) {
@@ -34,11 +34,13 @@ export default function CatStyle({ store }: { store: LifeStore }) {
   } catch {
     // 读不到就当不是低电量日。
   }
-  const duties = catDuties({ state: store.state, os, today, hour: new Date().getHours(), lowPower });
+  const hour = new Date().getHours();
+  const duties = catDuties({ state: store.state, os, today, hour, lowPower });
+  const onDuty = onDutyTone({ hour, lowPower });
 
   const petCat = (tone: CatTone): void => {
     setPicked(tone);
-    meow('soft');
+    meow('soft', CAT_VOICE[tone]);
   };
 
   const pick = (id: CatDensity): void => {
@@ -134,7 +136,7 @@ export default function CatStyle({ store }: { store: LifeStore }) {
           <button
             key={cat.tone}
             type="button"
-            className={`cat-roster-item${picked === cat.tone ? ' on' : ''}`}
+            className={`cat-roster-item${picked === cat.tone ? ' on' : ''}${cat.tone === onDuty ? ' on-duty' : ''}`}
             aria-pressed={picked === cat.tone}
             onClick={() => petCat(cat.tone)}
           >
