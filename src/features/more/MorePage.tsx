@@ -13,7 +13,9 @@ import {
   toggleQuitLog,
 } from '../../core/mutations';
 import type { LifeStore } from '../../core/store';
-import { readPhoto, savePhoto } from '../../core/photos';
+import { cleanupOrphanPhotos, findOrphanPhotos, readPhoto, removePhotoFile, savePhoto } from '../../core/photos';
+import { commitImport } from '../../core/importTransaction';
+import { loadLifeOs, saveLifeOs } from '../../core/lifeos';
 import {
   backupPhotoIds,
   exportBackup,
@@ -22,8 +24,11 @@ import {
   lastBackupAt,
   markBackupDone,
   MAX_IMPORT_BYTES,
+  safeStorage,
+  saveState,
   storedBytes,
 } from '../../core/storage';
+import { STORAGE_KEYS } from '../../core/types';
 import { pad2, parseKey, todayKey } from '../../core/time';
 import type { Anniversary, LifeState, QuitGroup } from '../../core/types';
 import { useTodayKey } from '../../core/useToday';
@@ -48,7 +53,18 @@ import {
   setReminderEnabled,
   type QuietRule,
 } from '../../core/remind';
-import { readTheme, setThemeMode, THEME_MODES, type ThemeMode } from '../../core/theme';
+import {
+  readTheme,
+  readThemePreset,
+  setThemeMode,
+  setThemePreset,
+  THEME_MODES,
+  THEME_PRESETS,
+  type ThemeMode,
+  type ThemePreset,
+} from '../../core/theme';
+import ModuleCenter from './ModuleCenter';
+import TemplateCenter from './TemplateCenter';
 import { anniInfo } from './anni';
 import { buildMonthDetailCsv, buildMonthSummaryCsv } from './exportCsv';
 import { buildNotesMarkdown } from './notesExport';
@@ -62,6 +78,8 @@ const thisMonth = (): string => {
 
 /** 本页六张卡，页顶给一条跳到各卡的目录。 */
 const SECTIONS = [
+  { id: 'sec-modules', label: '模块' },
+  { id: 'sec-templates', label: '模板' },
   { id: 'sec-anni', label: '纪念日' },
   { id: 'sec-habit', label: '戒习惯' },
   { id: 'sec-remind', label: '到点提醒' },
@@ -91,6 +109,7 @@ export default function MorePage({ store }: { store: LifeStore }) {
   const [quiet, setQuiet] = useState<QuietRule>(quietRule);
   const [noticeOpen, setNoticeOpen] = useState(false);
   const [themeMode, setThemeModeState] = useState<ThemeMode>(readTheme);
+  const [preset, setPreset] = useState<ThemePreset>(readThemePreset);
   const [checking, setChecking] = useState(false);
   const [idea, setIdea] = useState('');
   const [sending, setSending] = useState(false);
@@ -197,44 +216,76 @@ export default function MorePage({ store }: { store: LifeStore }) {
       reset();
       return;
     }
-    if (!window.confirm('导入会覆盖当前数据，继续？')) {
+    const o = result.overview;
+    const warn = result.warnings.length ? `\n\n修正/跳过：${result.warnings.join(' ')}` : '';
+    const summary = `打卡 ${o.days} 天 · 记录 ${o.notes} 条 · 任务 ${o.tasks} 条 · 饮食 ${o.diet} 天 · 纪念日 ${o.anni} 个 · 照片 ${o.photos} 张（备份含图 ${o.photosIncluded} 张）`;
+    if (!window.confirm(`这份备份里有：\n${summary}${warn}\n\n导入会覆盖当前数据，继续？`)) {
+      reset();
+      return;
+    }
+    const commit = await commitImport(result, {
+      beforeState: state,
+      saveState: (nextState) => saveState(nextState),
+      readPersistedState: () => safeStorage()?.getItem(STORAGE_KEYS.life) ?? null,
+      readPhoto,
+      savePhoto,
+      removePhotoFile,
+      saveLifeOs: (nextOs) => saveLifeOs(nextOs),
+      readLifeOs: loadLifeOs,
+    });
+    if (!commit.ok) {
+      say(`导入失败：${commit.error}`);
       reset();
       return;
     }
     undoRef.current = state;
     setCanUndo(true);
     replaceState(result.state);
-    // 备份里带了的照片，一张张写回本机
+    // 照片已由导入事务写入并校验；这里只核对备份里引用到的照片是否都能读出来。
     const photoCount = Object.keys(result.photos).length;
-    for (const [id, src] of Object.entries(result.photos)) {
-      try {
-        await savePhoto(id, src);
-      } catch {
-        // 单张写失败不影响整体恢复
+    let photoFailed = 0;
+    const missing = new Set<string>();
+    for (const id of backupPhotoIds(result.state)) {
+      if (!(await readPhoto(id))) {
+        missing.add(id);
+        if (id in result.photos) photoFailed += 1;
       }
-    }
-    // 恢复完再核对一遍：记录里引用的照片，是否真的能读出来。
-    const refIds = new Set<string>();
-    for (const list of Object.values(result.state.notes)) {
-      for (const note of list ?? []) {
-        if (note.pic) refIds.add(note.pic);
-      }
-    }
-    let missingPhotos = 0;
-    for (const id of refIds) {
-      if (!(await readPhoto(id))) missingPhotos++;
     }
     const base = result.warnings.length
       ? `已恢复，修正了 ${result.warnings.length} 处`
       : photoCount
         ? `已恢复，连 ${photoCount} 张照片一起回来了`
         : '已恢复';
+    const photoNote = photoFailed
+      ? `；有 ${photoFailed} 张照片没写进去`
+      : '';
     say(
-      missingPhotos
-        ? `${base}；有 ${missingPhotos} 张照片这台设备上没有，可用带照片的备份再导一次`
-        : `${base}，点「撤回导入」能退回。`,
+      missing.size
+        ? `${base}${photoNote}；有 ${missing.size} 张照片这台设备上没有，可用带照片的备份再导一次`
+        : `${base}${photoNote}，点「撤回导入」能退回。`,
     );
     reset();
+  };
+
+  /** 找没有记录引用的照片；只列出来，用户确认后才删。 */
+  const scanOrphans = async (): Promise<void> => {
+    if (busyPhotos) return;
+    setBusyPhotos(true);
+    try {
+      const refs = backupPhotoIds(state);
+      const orphans = await findOrphanPhotos(refs);
+      if (!orphans.length) {
+        say('没有多余的照片');
+        return;
+      }
+      if (!window.confirm(`找到 ${orphans.length} 张没有记录引用的照片，删掉它们？`)) return;
+      const removed = await cleanupOrphanPhotos(refs, orphans);
+      say(`清掉了 ${removed} 张多余照片`);
+    } catch {
+      say('检查照片时出错了');
+    } finally {
+      setBusyPhotos(false);
+    }
   };
 
   const exportCsv = (kind: 'summary' | 'detail'): void => {
@@ -287,17 +338,23 @@ export default function MorePage({ store }: { store: LifeStore }) {
       say(`恢复失败：${result.error}`);
       return;
     }
+    const commit = await commitImport(result, {
+      beforeState: state,
+      saveState: (nextState) => saveState(nextState),
+      readPersistedState: () => safeStorage()?.getItem(STORAGE_KEYS.life) ?? null,
+      readPhoto,
+      savePhoto,
+      removePhotoFile,
+      saveLifeOs: (nextOs) => saveLifeOs(nextOs),
+      readLifeOs: loadLifeOs,
+    });
+    if (!commit.ok) {
+      say(`恢复失败：${commit.error}`);
+      return;
+    }
     undoRef.current = state;
     setCanUndo(true);
     replaceState(result.state);
-    // 带照片的老备份也能把图带回来
-    for (const [id, src] of Object.entries(result.photos)) {
-      try {
-        await savePhoto(id, src);
-      } catch {
-        // 单张写失败不影响整体恢复
-      }
-    }
     setAutoBackups(null);
     say(`已恢复到 ${label}，点「撤回导入」可以退回去`);
   };
@@ -415,6 +472,13 @@ export default function MorePage({ store }: { store: LifeStore }) {
     say(mode === 'auto' ? '外观已改为跟随系统' : `外观已换成${label}`);
   };
 
+  const pickPreset = (next: ThemePreset): void => {
+    setThemePreset(next);
+    setPreset(next);
+    const label = THEME_PRESETS.find((item) => item.id === next)?.label ?? '';
+    say(`配色已换成${label}`);
+  };
+
   const jumpTo = (id: string): void => {
     document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
@@ -435,6 +499,9 @@ export default function MorePage({ store }: { store: LifeStore }) {
           </button>
         ))}
       </nav>
+
+      <ModuleCenter />
+      <TemplateCenter />
 
             <section
         className={`card${folded.anni ? ' is-folded' : ''}`}
@@ -756,6 +823,24 @@ export default function MorePage({ store }: { store: LifeStore }) {
             </button>
           ))}
         </div>
+        <p className="hint module-note">配色预设（星云固定在深色，晨雾固定在浅色；极光跟随上面的选择）</p>
+        <div className="theme-presets" role="group" aria-label="配色预设">
+          {THEME_PRESETS.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              className={`theme-preset${preset === item.id ? ' on' : ''}`}
+              aria-pressed={preset === item.id}
+              onClick={() => pickPreset(item.id)}
+            >
+              <span className={`theme-swatch swatch-${item.id}`} aria-hidden="true" />
+              <span>
+                <b>{item.label}</b>
+                <span className="hint">{item.desc}</span>
+              </span>
+            </button>
+          ))}
+        </div>
       </section>
 
       <section className="card" id="sec-help">
@@ -799,6 +884,9 @@ export default function MorePage({ store }: { store: LifeStore }) {
           </button>
           <button type="button" className="btn" onClick={() => fileRef.current?.click()}>
             导入备份
+          </button>
+          <button type="button" className="btn" disabled={busyPhotos} onClick={() => void scanOrphans()}>
+            {busyPhotos ? '正在检查…' : '清理无引用照片'}
           </button>
           {canUndo && (
             <button type="button" className="btn" onClick={undoImport}>

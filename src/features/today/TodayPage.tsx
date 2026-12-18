@@ -12,6 +12,7 @@ import { Toast } from '../../ui/Toast';
 import { useFlash } from '../../ui/useFlash';
 import { buildStreak } from '../review/review';
 import { buildDayCsv } from './dayCsv';
+import Cockpit from './Cockpit';
 import { isPending, isSettled, resolveIndex } from './deck';
 import QuoteCard from './QuoteCard';
 import TaskCard from './TaskCard';
@@ -28,10 +29,12 @@ interface LeavingCard {
 export default function TodayPage({
   store,
   onGoPlan,
+  onGoTab,
   onSwipePage,
 }: {
   store: LifeStore;
   onGoPlan: () => void;
+  onGoTab?: (tab: 'plan' | 'diet' | 'review' | 'more') => void;
   /** 牌堆翻到头后继续横滑，交给外壳切页。 */
   onSwipePage?: (dir: 'next' | 'prev') => void;
 }) {
@@ -221,6 +224,8 @@ export default function TodayPage({
           <WaterRing pct={mustPct} done={progress.mustDone} total={progress.mustTotal} />
         </div>
       </section>
+
+      {isToday && <Cockpit store={store} onGoTab={onGoTab} />}
 
       <QuoteCard />
 

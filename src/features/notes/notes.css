@@ -173,3 +173,15 @@ html[data-theme="dark"] .note-count-near {
 .note-pending .hint {
   margin: 0;
 }
+
+.note-templates {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.note-templates .hint {
+  margin: 0;
+}

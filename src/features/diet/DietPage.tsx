@@ -20,6 +20,7 @@ import {
 import { healthCheckedMs, loadHealthKb, onHealthKbChange, refreshHealthKb } from './healthKb';
 import type { HealthKbState } from './healthKb';
 import PhotoStrip from './PhotoStrip';
+import LifePanel from './LifePanel';
 import './diet.css';
 
 const proteinLabel = (p: number, low: number, high: number): string =>
@@ -303,6 +304,7 @@ export default function DietPage({ store }: { store: LifeStore }) {
   const { state, update } = store;
   const todayWeekday = parseKey(useTodayKey()).getDay() as Weekday;
   const [picked, setPicked] = useState<Weekday | null>(null);
+  const [view, setView] = useState<'diet' | 'life'>('diet');
   const weekday = picked ?? todayWeekday;
   const [editing, setEditing] = useState(false);
   const [mealAt, setMealAt] = useState<number | null>(null);
@@ -416,13 +418,40 @@ export default function DietPage({ store }: { store: LifeStore }) {
     <>
       <div className="section-head">
         <div>
-          <h2>吃得明白，也吃得开心</h2>
-          <p className="hint">按杯/碗/个记；填了身高体重才算得出差多少。</p>
+          <h2>{view === 'diet' ? '吃得明白，也吃得开心' : '生活状态，心里有数'}</h2>
+          <p className="hint">
+            {view === 'diet'
+              ? '按杯/碗/个记；填了身高体重才算得出差多少。'
+              : '心情、睡眠、运动、学习、消费，按需开启、只做自我观察。'}
+          </p>
         </div>
       </div>
 
+      <nav className="os-tabs" aria-label="饮食与生活状态">
+        <button
+          type="button"
+          className={view === 'diet' ? 'on' : ''}
+          aria-current={view === 'diet' ? 'true' : undefined}
+          onClick={() => setView('diet')}
+        >
+          饮食
+        </button>
+        <button
+          type="button"
+          className={view === 'life' ? 'on' : ''}
+          aria-current={view === 'life' ? 'true' : undefined}
+          onClick={() => setView('life')}
+        >
+          生活状态
+        </button>
+      </nav>
+
       <Toast items={notices} />
 
+      {view === 'life' && <LifePanel />}
+
+      {view === 'diet' && (
+        <>
       <BodyCard
         body={body}
         weight={latestWeight}
@@ -637,6 +666,8 @@ export default function DietPage({ store }: { store: LifeStore }) {
         <span>按常见分量估算，不作医疗建议。</span>
         <span>数据只存在这台设备里。</span>
       </footer>
+        </>
+      )}
     </>
   );
 }

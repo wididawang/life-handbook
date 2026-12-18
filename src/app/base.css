@@ -1368,11 +1368,79 @@ select {
   cursor: zoom-out;
 }
 
+.photo-close {
+  position: absolute;
+  top: calc(14px + env(safe-area-inset-top, 0px));
+  right: 14px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 14px;
+  cursor: pointer;
+}
+
 .photo-mask img {
   max-width: 100%;
   max-height: 100%;
   border-radius: 12px;
   box-shadow: var(--shadow-lg);
+}
+
+/* —— 启动恢复界面 —— */
+.recovery {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 24px 18px calc(24px + env(safe-area-inset-bottom, 0px));
+  background: var(--bg);
+  color: var(--text);
+  text-align: center;
+}
+
+.recovery h1 {
+  margin: 0;
+  font-size: 20px;
+}
+
+.recovery p {
+  margin: 0;
+  max-width: 34em;
+  font-size: 14px;
+  line-height: 1.7;
+  color: var(--text-muted);
+}
+
+.recovery-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.recovery textarea {
+  width: min(560px, 100%);
+  min-height: 140px;
+  padding: 10px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+/* —— 键盘焦点 —— */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 /* —— 更新进度浮层 —— */
@@ -1518,14 +1586,15 @@ select {
     justify-content: center;
   }
 
+  .btn,
   .btn-sm,
   .segmented button,
   .foot-backup {
-    min-height: 40px;
+    min-height: 44px;
   }
 
   .chip {
-    min-height: 36px;
+    min-height: 44px;
   }
 
   .foot-backup {

@@ -79,13 +79,14 @@ export default function PhotoStrip({
   };
 
   const drop = async (id: string): Promise<void> => {
+    // 先更新记录里的引用，再清显示缓存；文件留给孤立照片清理，避免误删共用的图。
+    onChange(ids.filter((x) => x !== id));
     await removePhoto(id);
     setUrls((prev) => {
       const next = { ...prev };
       delete next[id];
       return next;
     });
-    onChange(ids.filter((x) => x !== id));
   };
 
   return (

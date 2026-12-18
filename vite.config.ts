@@ -36,9 +36,28 @@ const cspMeta: Plugin = {
 
 // `base: './'` keeps asset paths relative, which works on GitHub Pages,
 // a custom domain, and local preview without rebuilding.
+/** 构建后列出所有 JS/CSS 分包，Service Worker 安装时按清单预缓存六个页面。 */
+function precacheManifest(): Plugin {
+  return {
+    name: 'lh-precache-manifest',
+    apply: 'build',
+    generateBundle(_options, bundle) {
+      const assets = Object.keys(bundle)
+        .filter((file) => /\.(js|css)$/.test(file) && !file.endsWith('.map'))
+        .map((file) => `./${file}`)
+        .sort();
+      this.emitFile({
+        type: 'asset',
+        fileName: 'precache-manifest.json',
+        source: JSON.stringify({ assets }, null, 2),
+      });
+    },
+  };
+}
+
 export default defineConfig({
   base: './',
-  plugins: [preact(), cspMeta],
+  plugins: [preact(), cspMeta, precacheManifest()],
   server: {
     allowedHosts: ['.monkeycode-ai.online'],
   },

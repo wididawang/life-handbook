@@ -8,7 +8,7 @@ import { registerPlugin } from '@capacitor/core';
 import { logDiag } from './diag';
 import { IS_NATIVE } from './native';
 import { planFor, minOf } from './plan';
-import { keyOf, nowMinutes, toMin } from './time';
+import { addDays, keyOf, nowMinutes, startOfDay, toMin } from './time';
 import type { Clock, LifeState } from './types';
 
 const ENABLED_KEY = 'lc_remind_v1';
@@ -254,11 +254,17 @@ function atOf(day: Date, hm: string): number {
  * 排七天而不是一两天：手机放个周末不开，提醒不能跟着断。
  * 每次打开/改动计划都会重排，所以改了表当天就能生效。
  */
-export function nativeReminders(state: LifeState): NativeReminder[] {
-  const now = Date.now();
+/** 未来一周最多排这么多条；Android 原生侧 MAX_ITEMS 与此一致。 */
+export const MAX_REMINDERS = 120;
+
+export function nativeReminders(state: LifeState, base: Date = new Date()): NativeReminder[] {
+  const now = base.getTime();
   const list: NativeReminder[] = [];
-  const days = [];
-  for (let i = 0; i < 7; i++) days.push(new Date(now + i * 86_400_000));
+  const today = startOfDay(base);
+  // 按本地日历加天，夏令时切换日不会把提醒漂到 23 点/1 点。
+  const days: Date[] = [];
+  for (let i = 0; i < 7; i++) days.push(addDays(today, i));
+  let truncated = false;
 
   for (const day of days) {
     const dayKey = keyOf(day);
@@ -276,15 +282,20 @@ export function nativeReminders(state: LifeState): NativeReminder[] {
       if (at <= now - 120_000) continue;
       if (statuses[item.id]) continue;
       if (!shouldRing(item, day, toMin(item.s))) continue;
+      if (list.length >= MAX_REMINDERS) {
+        truncated = true;
+        break;
+      }
       list.push({
         id: `${dayKey}-${item.id}`,
         at,
         title: `该做：${item.t}`,
         body: `${item.s}${item.e !== item.s ? `–${item.e}` : ''} · 最低：${minOf(state, item)}`,
       });
-      if (list.length >= 120) return list;
     }
+    if (truncated) break;
   }
+  if (truncated) logDiag('warn', `提醒超过 ${MAX_REMINDERS} 条上限，后面的已截断`);
   return list;
 }
 

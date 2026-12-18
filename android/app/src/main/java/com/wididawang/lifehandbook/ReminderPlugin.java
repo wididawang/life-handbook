@@ -13,6 +13,7 @@ import android.media.RingtoneManager;
 import android.net.Uri;
 import android.os.Build;
 import android.provider.Settings;
+import android.util.Log;
 
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
@@ -51,7 +52,9 @@ public class ReminderPlugin extends Plugin {
     static final String PREFS = "lh_reminder";
     static final String KEY_ITEMS = "items";
     static final String CHANNEL_ID = "lh-remind";
-    private static final int MAX_ITEMS = 60;
+    /** 和 JS 侧 MAX_REMINDERS 保持一致。 */
+    static final int MAX_ITEMS = 120;
+    private static final String TAG = "LifeHandbookReminder";
 
     /**
      * 闹钟类通道：重要性拉到 HIGH，声音用系统闹钟铃声、走闹钟音轨。
@@ -132,6 +135,9 @@ public class ReminderPlugin extends Plugin {
         Set<String> keep = new HashSet<>();
         JSONArray saved = new JSONArray();
         List<JSONObject> incoming = new ArrayList<>();
+        if (items.length() > MAX_ITEMS) {
+            Log.w(TAG, "提醒超过上限，已截断：" + items.length() + " -> " + MAX_ITEMS);
+        }
         for (int i = 0; i < items.length() && saved.length() < MAX_ITEMS; i += 1) {
             try {
                 JSONObject item = items.getJSONObject(i);

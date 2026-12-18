@@ -103,14 +103,22 @@ describe('planFor / calc', () => {
 });
 
 describe('normalizeState hardening', () => {
-  it('pads clocks and throws away impossible times', () => {
-    const { state } = normalizeState({
+  it('pads clocks and drops tasks with impossible times instead of guessing 00:00', () => {
+    const { state, stats, warnings } = normalizeState({
       planEdit: { wk: { g1: { s: '9:00', e: '99:99' } } },
-      tasks: [{ id: 't1', t: '写周报', s: '24:00', e: '09:30' }],
+      tasks: [
+        { id: 't1', t: '写周报', s: '24:00', e: '09:30' },
+        { id: 't2', t: '晨跑', s: '7:05', e: '7:45' },
+      ],
     });
     expect(state.planEdit.wk.g1.s).toBe('09:00');
     expect(state.planEdit.wk.g1.e).toBeUndefined();
-    expect(state.tasks[0].s).toBe('00:00');
+    expect(state.tasks).toHaveLength(1);
+    expect(state.tasks[0].id).toBe('t2');
+    expect(state.tasks[0].s).toBe('07:05');
+    expect(state.tasks[0].e).toBe('07:45');
+    expect(stats.badTaskTimes).toBe(1);
+    expect(warnings.some((item) => item.includes('时间格式不对'))).toBe(true);
   });
 
   it('drops impossible dates and duplicate weekday entries', () => {

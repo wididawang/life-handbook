@@ -82,6 +82,41 @@ export default function TimeWheel({ title = '选择时间', value, original, onC
   const [hour, minute] = split(value);
   const [h, setH] = useState(hour);
   const [m, setM] = useState(minute);
+  const sheetRef = useRef<HTMLDivElement | null>(null);
+  const cancelRef = useRef(onCancel);
+  cancelRef.current = onCancel;
+
+  useEffect(() => {
+    const previous = document.activeElement as HTMLElement | null;
+    const sheet = sheetRef.current;
+    sheet?.querySelector<HTMLElement>('button')?.focus();
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        cancelRef.current();
+        return;
+      }
+      if (event.key !== 'Tab') return;
+      const nodes = sheet?.querySelectorAll<HTMLElement>('button:not([disabled]), [href], [tabindex]:not([tabindex="-1"])');
+      if (!nodes || nodes.length === 0) return;
+      const list = Array.from(nodes);
+      const firstNode = list[0];
+      const lastNode = list[list.length - 1];
+      const active = document.activeElement;
+      if (event.shiftKey && (active === firstNode || !sheet?.contains(active))) {
+        event.preventDefault();
+        lastNode.focus();
+      } else if (!event.shiftKey && active === lastNode) {
+        event.preventDefault();
+        firstNode.focus();
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      previous?.focus?.();
+    };
+  }, []);
 
   const hours = Array.from({ length: 24 }, (_, i) => pad(i));
   const minutes = Array.from({ length: 60 }, (_, i) => pad(i));
@@ -94,7 +129,7 @@ export default function TimeWheel({ title = '选择时间', value, original, onC
 
   return createPortal(
     <div className="tw-mask" role="dialog" aria-modal="true" aria-label={title} onClick={onCancel}>
-      <div className="tw-sheet" onClick={(e) => e.stopPropagation()}>
+      <div className="tw-sheet" ref={sheetRef} onClick={(e) => e.stopPropagation()}>
         <p className="tw-title">{title}</p>
         <div className="tw-box">
           <div className="tw-band" aria-hidden="true" />

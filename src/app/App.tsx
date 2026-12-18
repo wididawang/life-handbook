@@ -10,6 +10,7 @@ import HandleTips from '../features/onboard/HandleTips';
 import { markBuilt, markTipsSeen, onTipsAgain, shouldBuild, tipsSeen } from '../features/onboard/flag';
 import { planMadeToday, yesterdayMade } from '../core/yesterday';
 import { useLifeState } from '../core/store';
+import { IS_NATIVE, takeBootWarnings } from '../core/native';
 import { downloadText } from '../core/download';
 import { exportBackup, markBackupDone } from '../core/storage';
 import { todayKey, WEEKDAY_LABELS } from '../core/time';
@@ -18,12 +19,14 @@ import { startReminderLoop } from '../core/remind';
 import { applyUpdate, subscribeUpdate } from '../core/update';
 import { blocksSwipe, stepTab, swipeDir, type SwipeDir } from '../ui/swipe';
 import { pickTab } from './tablink';
+import QuickCapture from '../features/quick/QuickCapture';
+import './lifeos.css';
 
 const TodayPage = lazy(() => import('../features/today/TodayPage'));
-const PlanPage = lazy(() => import('../features/plan/PlanPage'));
+const PlanPage = lazy(() => import('../features/plan/PlanHub'));
 const NotesPage = lazy(() => import('../features/notes/NotesPage'));
 const DietPage = lazy(() => import('../features/diet/DietPage'));
-const ReviewPage = lazy(() => import('../features/review/ReviewPage'));
+const ReviewPage = lazy(() => import('../features/review/ReviewHub'));
 const MorePage = lazy(() => import('../features/more/MorePage'));
 
 type Tab = 'today' | 'plan' | 'note' | 'diet' | 'review' | 'more';
@@ -62,7 +65,21 @@ export default function App() {
   const [tipsOpen, setTipsOpen] = useState(false);
   const [updateReady, setUpdateReady] = useState(false);
   const [online, setOnline] = useState(() => navigator.onLine);
-  const { warnings, saveFailed, loaded, state, retrySave } = store;
+  const { warnings, saveFailed, nativeError, loaded, state, retrySave } = store;
+  const [bootWarnings] = useState(() => takeBootWarnings());
+  const [chunkError, setChunkError] = useState('');
+  useEffect(() => {
+    const onChunk = (event: Event): void => {
+      const detail = (event as CustomEvent<string>).detail;
+      setChunkError(
+        detail === 'offline'
+          ? '这一页的资源还没缓存，连上网后再打开。'
+          : '这一页没加载出来，刷新一次试试；数据还在。',
+      );
+    };
+    window.addEventListener('lc-chunk-error', onChunk);
+    return () => window.removeEventListener('lc-chunk-error', onChunk);
+  }, []);
   const pageRef = useRef<HTMLDivElement>(null);
   // 没数据也没开始记时才提示。
   const blank = !loaded && Object.keys(state.days).length === 0;
@@ -101,6 +118,19 @@ export default function App() {
   }, []);
 
   useEffect(() => startReminderLoop(() => stateRef.current), []);
+
+  // 子模块里需要切页（例如从饮食页去模块中心）时发个通知，外面统一接。
+  useEffect(() => {
+    const onOpenTab = (event: Event): void => {
+      const next = (event as CustomEvent<string>).detail;
+      if ((TAB_IDS as readonly string[]).includes(next)) {
+        setTab(next as Tab);
+        window.scrollTo({ top: 0 });
+      }
+    };
+    window.addEventListener('lc-open-tab', onOpenTab);
+    return () => window.removeEventListener('lc-open-tab', onOpenTab);
+  }, []);
 
   // 开场、建表都过去了，再问今天的表；当天确认过就不问。
   useEffect(() => {
@@ -254,11 +284,27 @@ export default function App() {
           还没有记录，从今天第一块开始。
         </div>
       )}
-      {warnings.map((warning, i) => (
+      {[...bootWarnings, ...warnings].map((warning, i) => (
         <div key={`${i}-${warning}`} className="banner banner-warn">
           {warning}
         </div>
       ))}
+      {chunkError && (
+        <div className="banner banner-warn banner-update" role="status" aria-live="polite">
+          <span>{chunkError}</span>
+          <button type="button" className="btn btn-sm" onClick={() => window.location.reload()}>
+            刷新
+          </button>
+        </div>
+      )}
+      {IS_NATIVE && nativeError && (
+        <div className="banner banner-warn banner-update" role="status" aria-live="polite">
+          <span>手机里的备份还没写成功，记录先存在浏览器里。</span>
+          <button type="button" className="btn btn-sm" onClick={retrySave}>
+            重试保存
+          </button>
+        </div>
+      )}
       {saveFailed && (
         <div className="banner banner-warn banner-update">
           <span>保存失败，存储可能满了。</span>
@@ -297,7 +343,12 @@ export default function App() {
         <ErrorBoundary key={tab}>
           <Suspense fallback={<div className="page-loading">正在翻开这一页…</div>}>
             {tab === 'today' && (
-              <TodayPage store={store} onGoPlan={() => goTab('plan')} onSwipePage={swipeTo} />
+              <TodayPage
+                store={store}
+                onGoPlan={() => goTab('plan')}
+                onGoTab={(next) => goTab(next)}
+                onSwipePage={swipeTo}
+              />
             )}
             {tab === 'plan' && <PlanPage store={store} />}
             {tab === 'note' && <NotesPage store={store} />}
@@ -325,6 +376,7 @@ export default function App() {
           </button>
         ))}
       </nav>
+      <QuickCapture store={store} />
       <InstallPrompt />
     </main>
   );

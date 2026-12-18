@@ -1,6 +1,6 @@
 // 离线缓存。Vite 给文件名带哈希，新部署自然换新文件；改这里的缓存逻辑时才动 CACHE_VERSION。
 
-const CACHE_VERSION = 'life-handbook-v45';
+const CACHE_VERSION = 'life-handbook-v47';
 const CORE = [
   './',
   './index.html',
@@ -13,57 +13,70 @@ const CORE = [
   './favicon-32.png',
 ];
 
-// 预缓存外壳和 index.html 里带哈希的 JS/CSS，头一次打开也能离线。
-async function precache() {
-  const cache = await caches.open(CACHE_VERSION);
-  // 逐项缓存：某个图标 404 不会让整个安装失败，缺的留给运行时再补。
+async function putAll(cache, urls, label, required = false) {
+  let failed = 0;
   await Promise.allSettled(
-    CORE.map(async (url) => {
-      const response = await fetch(url, { cache: 'no-cache' });
-      if (!response.ok) throw new Error(`${url} ${response.status}`);
-      await cache.put(url, response);
+    [...urls].map(async (url) => {
+      try {
+        const response = await fetch(url, { cache: 'no-cache' });
+        if (!response.ok) throw new Error(`${url} ${response.status}`);
+        await cache.put(url, response);
+      } catch (error) {
+        failed += 1;
+        console.warn(`[sw] ${label} 缓存失败`, url, String(error));
+      }
     }),
   );
+  // 外壳是离线启动的底线，缺一个就放弃这次安装，不激活半残版本。
+  if (required && failed > 0) throw new Error(`${label}有 ${failed} 个资源没缓存成功`);
+}
 
-  try {
-    const response = await fetch('./index.html', { cache: 'no-cache' });
-    if (!response.ok) return;
-    const html = await response.text();
-    const matches = html.matchAll(/(?:src|href)="([^"]+)"/g);
-    const urls = new Set();
-    for (const match of matches) {
-      const url = match[1];
-      if (url.startsWith('./') || url.startsWith('/')) urls.add(url);
-    }
-    await Promise.all(
-      [...urls].map(async (url) => {
-        try {
-          const asset = await fetch(url, { cache: 'no-cache' });
-          if (asset.ok) await cache.put(url, asset);
-        } catch {
-          // 失败的就跳过，运行时缓存还会再取。
-        }
-      }),
-    );
+async function dropCaches() {
+  const keys = await caches.keys();
+  await Promise.all(
+    keys
+      .filter((key) => key.startsWith('life-handbook-'))
+      .map((key) => caches.delete(key)),
+  );
+}
 
-    // 每次部署都会生成新的哈希文件名，旧文件永远不会再被请求。
-    // 不按「index.html 有没有引用」来删（懒加载分包本来就不在里面），
-    // 改成按数量兜底：assets 缓存超过 80 个就从最早进缓存的开始删。
-    const assets = (await cache.keys()).filter((request) =>
-      new URL(request.url).pathname.includes('/assets/'),
-    );
-    if (assets.length > 80) {
-      await Promise.all(assets.slice(0, assets.length - 80).map((request) => cache.delete(request)));
-    }
-  } catch {
-    // 安装阶段的离线请求：外壳已缓存。
+// 预缓存外壳、构建清单里的页面分包，以及 index.html 里带哈希的资源。
+// 清单缺失或核心/入口资源失败都算安装失败，不留半残缓存。
+async function precache() {
+  const cache = await caches.open(CACHE_VERSION);
+  await putAll(cache, CORE, '外壳', true);
+
+  const manifestRes = await fetch('./precache-manifest.json', { cache: 'no-store' });
+  if (!manifestRes.ok) throw new Error(`构建清单拉取失败 ${manifestRes.status}`);
+  const manifest = await manifestRes.json();
+  if (!Array.isArray(manifest.assets)) throw new Error('构建清单格式不对');
+  await putAll(cache, manifest.assets, '分包', true);
+
+  const response = await fetch('./index.html', { cache: 'no-cache' });
+  if (!response.ok) throw new Error(`入口页拉取失败 ${response.status}`);
+  const html = await response.text();
+  const matches = html.matchAll(/(?:src|href)="([^"]+)"/g);
+  const urls = new Set();
+  for (const match of matches) {
+    const url = match[1];
+    if (url.startsWith('./') || url.startsWith('/')) urls.add(url);
   }
+  await putAll(cache, urls, '入口', true);
 }
 
 self.addEventListener('install', (event) => {
   // 不直接 skipWaiting：等用户点「刷新」再接管。
-  // 旧页面里的分包还引用着旧文件名，立刻换缓存会让它取不到文件而白屏。
-  event.waitUntil(precache());
+  event.waitUntil(
+    precache().catch(async (error) => {
+      console.warn('[sw] 预缓存失败，放弃这次安装并清理旧缓存', String(error));
+      try {
+        await dropCaches();
+      } catch {
+        // 清理失败也要让安装失败，不能激活半残版本。
+      }
+      throw error;
+    }),
+  );
 });
 
 self.addEventListener('message', (event) => {
@@ -72,11 +85,13 @@ self.addEventListener('message', (event) => {
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches
-      .keys()
-      .then((keys) =>
-        Promise.all(keys.filter((key) => key !== CACHE_VERSION).map((key) => caches.delete(key))),
-      )
+    caches.keys().then((keys) =>
+      Promise.all(
+        keys
+          .filter((key) => key.startsWith('life-handbook-') && key !== CACHE_VERSION)
+          .map((key) => caches.delete(key)),
+      ),
+    )
       .then(() => self.clients.claim()),
   );
 });
@@ -88,24 +103,24 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
-  // 知识包要拿到最新版本，直接交给网络，不读也不写缓存。
-  if (url.pathname.endsWith('/plan-kb.json')) return;
+  // 知识包和构建清单要拿最新版，直接走网络。
+  if (url.pathname.endsWith('/plan-kb.json') || url.pathname.endsWith('/health-kb.json') || url.pathname.endsWith('/precache-manifest.json')) return;
 
   if (request.mode === 'navigate') {
     event.respondWith(
       fetch(request)
         .then((response) => {
-          // Pages 偶尔会回 5xx/404；别把错误页当成首页交给浏览器，否则就是一片空白。
           if (!response.ok) throw new Error(`navigation ${response.status}`);
           const copy = response.clone();
-          caches.open(CACHE_VERSION).then((cache) => cache.put(request, copy));
+          event.waitUntil(caches.open(CACHE_VERSION).then((cache) => cache.put(request, copy)));
           return response;
         })
         .catch(async () => {
+          const cache = await caches.open(CACHE_VERSION);
           return (
-            (await caches.match(request)) ||
-            (await caches.match('./index.html')) ||
-            (await caches.match('./'))
+            (await cache.match(request)) ||
+            (await cache.match('./index.html')) ||
+            (await cache.match('./'))
           );
         }),
     );
@@ -113,12 +128,13 @@ self.addEventListener('fetch', (event) => {
   }
 
   event.respondWith(
-    caches.match(request).then((cached) => {
+    caches.open(CACHE_VERSION).then(async (cache) => {
+      const cached = await cache.match(request);
       const network = fetch(request)
         .then((response) => {
           if (response && response.status === 200 && response.type === 'basic') {
             const copy = response.clone();
-            caches.open(CACHE_VERSION).then((cache) => cache.put(request, copy));
+            event.waitUntil(cache.put(request, copy));
           }
           return response;
         })
@@ -127,7 +143,3 @@ self.addEventListener('fetch', (event) => {
     }),
   );
 });
-
-
-
-

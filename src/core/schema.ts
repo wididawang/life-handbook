@@ -24,9 +24,14 @@ type Obj = Record<string, unknown>;
 const TASK_KINDS: TaskKind[] = ['core', 'flex', 'hard', 'soft'];
 const TASK_STATUSES: TaskStatus[] = ['done', 'min', 'skip', 'auto'];
 const QUIT_GROUPS: QuitGroup[] = ['tip', 'abi', 'mot'];
+const STATE_KEYS = ['days', 'min', 'diet', 'planEdit', 'tasks', 'notes', 'anni', 'quit'] as const;
+const PHOTO_ID_RE = /^p[a-zA-Z0-9_-]{4,40}$/;
 
 export const isObj = (v: unknown): v is Obj =>
   typeof v === 'object' && v !== null && !Array.isArray(v);
+
+export const isValidPhotoId = (id: unknown): id is string =>
+  typeof id === 'string' && PHOTO_ID_RE.test(id);
 
 const asStr = (v: unknown, fallback = ''): string =>
   typeof v === 'string' ? v : fallback;
@@ -75,7 +80,34 @@ const asStringRecord = (v: unknown): Record<string, string> => {
   return out;
 };
 
-function normalizeDays(raw: unknown): { days: Record<DateKey, DayRecord>; dropped: number } {
+/** 清洗过程中发现的问题计数，用来在导入/恢复时给具体提示。 */
+export interface NormalizeStats {
+  badStatuses: number;
+  badTaskTimes: number;
+  badNotes: number;
+  badPlanEdits: number;
+  badPhotoIds: number;
+  badDiet: number;
+  badBody: number;
+}
+
+export interface NormalizeResult {
+  state: LifeState;
+  warnings: string[];
+  stats: NormalizeStats;
+}
+
+const emptyStats = (): NormalizeStats => ({
+  badStatuses: 0,
+  badTaskTimes: 0,
+  badNotes: 0,
+  badPlanEdits: 0,
+  badPhotoIds: 0,
+  badDiet: 0,
+  badBody: 0,
+});
+
+function normalizeDays(raw: unknown, stats: NormalizeStats): { days: Record<DateKey, DayRecord>; dropped: number } {
   const out: Record<DateKey, DayRecord> = {};
   let dropped = 0;
   if (!isObj(raw)) return { days: out, dropped };
@@ -88,6 +120,7 @@ function normalizeDays(raw: unknown): { days: Record<DateKey, DayRecord>; droppe
     if (isObj(value.st)) {
       for (const [id, s] of Object.entries(value.st)) {
         if (TASK_STATUSES.includes(s as TaskStatus)) st[id] = s as TaskStatus;
+        else stats.badStatuses += 1;
       }
     }
     const day: DayRecord = {};
@@ -101,20 +134,25 @@ function normalizeDays(raw: unknown): { days: Record<DateKey, DayRecord>; droppe
   return { days: out, dropped };
 }
 
-function normalizePlanEdit(raw: unknown): Record<string, PlanEdit> {
+function normalizePlanEdit(raw: unknown, stats: NormalizeStats): Record<string, PlanEdit> {
   const out: Record<string, PlanEdit> = {};
   if (!isObj(raw)) return out;
   for (const [id, value] of Object.entries(raw)) {
-    if (!isObj(value)) continue;
+    if (!isObj(value)) {
+      stats.badPlanEdits += 1;
+      continue;
+    }
     const edit: PlanEdit = {};
     if (value.del === 1) edit.del = 1;
     if (typeof value.s === 'string') {
       const clock = asClock(value.s);
       if (clock) edit.s = clock;
+      else stats.badPlanEdits += 1;
     }
     if (typeof value.e === 'string') {
       const clock = asClock(value.e);
       if (clock) edit.e = clock;
+      else stats.badPlanEdits += 1;
     }
     if (typeof value.t === 'string') edit.t = value.t;
     if (value.k !== undefined) edit.k = asKind(value.k);
@@ -130,20 +168,23 @@ function normalizePlanEdit(raw: unknown): Record<string, PlanEdit> {
   return out;
 }
 
-function normalizePlanEditTable(raw: unknown): Record<PlanTable, Record<string, PlanEdit>> {
+function normalizePlanEditTable(raw: unknown, stats: NormalizeStats): Record<PlanTable, Record<string, PlanEdit>> {
   const o = isObj(raw) ? raw : {};
   return {
-    wk: normalizePlanEdit(o.wk),
-    rest: normalizePlanEdit(o.rest),
+    wk: normalizePlanEdit(o.wk, stats),
+    rest: normalizePlanEdit(o.rest, stats),
   };
 }
 
-function normalizeDiet(raw: unknown): Record<string, DietDay> {
+function normalizeDiet(raw: unknown, stats: NormalizeStats): Record<string, DietDay> {
   const out: Record<string, DietDay> = {};
   if (!isObj(raw)) return out;
   for (const [key, value] of Object.entries(raw)) {
     // 只认 0-6 这七个键。
-    if (!/^[0-6]$/.test(key) || !isObj(value)) continue;
+    if (!/^[0-6]$/.test(key) || !isObj(value)) {
+      stats.badDiet += 1;
+      continue;
+    }
     out[key] = {
       b: asStr(value.b),
       l: asStr(value.l),
@@ -154,17 +195,19 @@ function normalizeDiet(raw: unknown): Record<string, DietDay> {
   return out;
 }
 
-function normalizeTask(raw: unknown): Task | null {
+function normalizeTask(raw: unknown, stats: NormalizeStats): Task | null {
   if (!isObj(raw)) return null;
   const id = asStr(raw.id);
   const t = asStr(raw.t);
   if (!id || !t) return null;
-  const task: Task = {
-    id,
-    t,
-    s: asClock(raw.s) ?? '00:00',
-    e: asClock(raw.e) ?? '00:00',
-  };
+  // 时间不合法就丢掉这条任务，不再悄悄当成 00:00。
+  const s = asClock(raw.s);
+  const e = asClock(raw.e);
+  if (!s || !e) {
+    stats.badTaskTimes += 1;
+    return null;
+  }
+  const task: Task = { id, t, s, e };
   if (raw.k !== undefined) task.k = asKind(raw.k);
   if (typeof raw.m === 'string') task.m = raw.m;
   if (typeof raw.min === 'string') task.min = raw.min;
@@ -180,23 +223,34 @@ function normalizeTask(raw: unknown): Task | null {
   return task;
 }
 
-function normalizeNotes(raw: unknown): Record<DateKey, Note[]> {
+function normalizeNotes(raw: unknown, stats: NormalizeStats): Record<DateKey, Note[]> {
   const out: Record<DateKey, Note[]> = {};
   if (!isObj(raw)) return out;
   for (const [key, value] of Object.entries(raw)) {
     if (!asDateKey(key)) continue;
-    const notes = asArr(value).map((n): Note | null => {
-      if (!isObj(n)) return null;
+    if (!Array.isArray(value)) {
+      stats.badNotes += 1;
+      continue;
+    }
+    const notes = value.map((n): Note | null => {
+      if (!isObj(n)) {
+        stats.badNotes += 1;
+        return null;
+      }
       const id = asStr(n.id);
       const text = asStr(n.text);
-      if (!id || !text) return null;
+      if (!id || !text) {
+        stats.badNotes += 1;
+        return null;
+      }
       const pic = asStr(n.pic);
+      if (pic && !isValidPhotoId(pic)) stats.badPhotoIds += 1;
       return {
         id,
         hm: asClock(n.hm) ?? '',
         tag: asStr(n.tag),
         text,
-        ...(pic && /^p[a-z0-9]+$/i.test(pic) ? { pic } : {}),
+        ...(pic && isValidPhotoId(pic) ? { pic } : {}),
       };
     }).filter((n): n is Note => n !== null);
     if (notes.length) out[key] = notes;
@@ -290,13 +344,20 @@ function normalizeWeigh(raw: unknown): Record<DateKey, number> {
 }
 
 /** 图片引用：只存 id，真图在原生目录或 IndexedDB 里，备份 JSON 不会因此变大。 */
-function normalizePhoto(raw: unknown): Record<string, string[]> {
+function normalizePhoto(raw: unknown, stats: NormalizeStats): Record<string, string[]> {
   const out: Record<string, string[]> = {};
   if (!isObj(raw)) return out;
   for (const [key, value] of Object.entries(raw)) {
-    if (!/^[0-9]+-[0-9]+$|^n:[a-zA-Z0-9_-]+$/.test(key)) continue;
+    if (!/^[0-9]+-[0-9]+$|^n:[a-zA-Z0-9_-]+$/.test(key)) {
+      stats.badPhotoIds += 1;
+      continue;
+    }
     const ids = asArr(value)
-      .filter((id): id is string => typeof id === 'string' && /^p[a-zA-Z0-9_-]{4,40}$/.test(id))
+      .filter((id): id is string => {
+        if (isValidPhotoId(id)) return true;
+        stats.badPhotoIds += 1;
+        return false;
+      })
       .slice(0, 4);
     if (ids.length) out[key] = ids;
   }
@@ -309,14 +370,10 @@ function normalizeRestDays(raw: unknown): Weekday[] | undefined {
   return days.length ? days : undefined;
 }
 
-export interface NormalizeResult {
-  state: LifeState;
-  warnings: string[];
-}
-
 /** 把任意数据洗成合法状态，不抛错。 */
 export function normalizeState(raw: unknown): NormalizeResult {
   const warnings: string[] = [];
+  const stats = emptyStats();
   let source: Obj = {};
   if (isObj(raw)) {
     source = raw;
@@ -325,10 +382,10 @@ export function normalizeState(raw: unknown): NormalizeResult {
   }
 
   const tasks = asArr(source.tasks)
-    .map(normalizeTask)
+    .map((item) => normalizeTask(item, stats))
     .filter((t): t is Task => t !== null);
 
-  const notes = normalizeNotes(source.notes);
+  const notes = normalizeNotes(source.notes, stats);
   const anni = asArr(source.anni)
     .map(normalizeAnniversary)
     .filter((a): a is Anniversary => a !== null);
@@ -336,12 +393,12 @@ export function normalizeState(raw: unknown): NormalizeResult {
     .map(normalizeQuit)
     .filter((q): q is QuitHabit => q !== null);
 
-  const days = normalizeDays(source.days);
+  const days = normalizeDays(source.days, stats);
   const state: LifeState = {
     days: days.days,
     min: asStringRecord(source.min),
-    diet: normalizeDiet(source.diet),
-    planEdit: normalizePlanEditTable(source.planEdit),
+    diet: normalizeDiet(source.diet, stats),
+    planEdit: normalizePlanEditTable(source.planEdit, stats),
     tasks,
     notes,
     anni,
@@ -352,16 +409,39 @@ export function normalizeState(raw: unknown): NormalizeResult {
   if (restDays) state.restDays = restDays;
   const body = normalizeBody(source.body);
   if (body) state.body = body;
+  else if (source.body !== undefined && source.body !== null) stats.badBody = 1;
   const weigh = normalizeWeigh(source.weigh);
   if (Object.keys(weigh).length) state.weigh = weigh;
-  const photo = normalizePhoto(source.photo);
+  const photo = normalizePhoto(source.photo, stats);
   if (Object.keys(photo).length) state.photo = photo;
 
-  if (days.dropped > 0) {
-    warnings.push('有部分打卡记录格式不对，已跳过。');
+  const badTasks = asArr(source.tasks).length - tasks.length;
+  if (stats.badTaskTimes > 0) {
+    warnings.push(`有 ${stats.badTaskTimes} 条任务的时间格式不对，已跳过。`);
   }
-  if (asArr(source.tasks).length !== tasks.length) {
-    warnings.push('有部分任务格式不对，已跳过。');
+  if (badTasks - stats.badTaskTimes > 0) {
+    warnings.push(`有 ${badTasks - stats.badTaskTimes} 条任务格式不对，已跳过。`);
+  }
+  if (days.dropped > 0) {
+    warnings.push(`有 ${days.dropped} 条打卡记录格式不对，已跳过。`);
+  }
+  if (stats.badStatuses > 0) {
+    warnings.push(`有 ${stats.badStatuses} 个打卡状态无法识别，已去掉。`);
+  }
+  if (stats.badNotes > 0) {
+    warnings.push(`有 ${stats.badNotes} 条记录格式不对，已跳过。`);
+  }
+  if (stats.badPlanEdits > 0) {
+    warnings.push(`有 ${stats.badPlanEdits} 处计划修改的时间格式不对，已忽略。`);
+  }
+  if (stats.badPhotoIds > 0) {
+    warnings.push(`有 ${stats.badPhotoIds} 个照片编号格式不对，已忽略。`);
+  }
+  if (stats.badDiet > 0) {
+    warnings.push(`有 ${stats.badDiet} 条饮食记录格式不对，已跳过。`);
+  }
+  if (stats.badBody > 0) {
+    warnings.push('身体数据不完整或超出范围，已忽略。');
   }
   if (asArr(source.anni).length !== anni.length) {
     warnings.push('有部分纪念日格式不对，已跳过。');
@@ -370,10 +450,27 @@ export function normalizeState(raw: unknown): NormalizeResult {
     warnings.push('有部分习惯记录格式不对，已跳过。');
   }
 
-  return { state, warnings };
+  return { state, warnings, stats };
+}
+
+/** 解析存下来的整份状态；不是对象或没有任何手帐字段就算坏数据。 */
+export function parseStateText(raw: string): { ok: true; state: LifeState; warnings: string[] } | { ok: false; error: string } {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return { ok: false, error: '内容不是合法的 JSON' };
+  }
+  if (!isObj(parsed)) return { ok: false, error: '数据不是对象' };
+  if (!STATE_KEYS.some((key) => key in parsed)) return { ok: false, error: '内容里没有手帐字段' };
+  // 核心三块必须存在且类型正确，避免把半截或错类型的 JSON 当成有效数据。
+  if (!isObj(parsed.days) || !Array.isArray(parsed.tasks) || !isObj(parsed.notes)) {
+    return { ok: false, error: '核心字段缺失或类型不对' };
+  }
+  const { state, warnings } = normalizeState(parsed);
+  return { ok: true, state, warnings };
 }
 
 export function emptyState(): LifeState {
   return normalizeState({}).state;
 }
-

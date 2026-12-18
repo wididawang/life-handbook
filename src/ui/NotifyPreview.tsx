@@ -3,7 +3,7 @@
 // 以前只有开关，用户点了「到点提醒我」也不知道通知长啥样、更不知道是不是被系统掐了；
 // 这里把通知样子和三项状态摆在一起，差哪一项就给一个直接跳过去的按钮。
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { IS_NATIVE } from '../core/native';
 import {
   openReminderSettings,
@@ -30,6 +30,45 @@ const timeText = (ms: number): string => {
 export default function NotifyPreview({ onClose }: Props) {
   const [status, setStatus] = useState<ReminderStatus | null>(null);
   const [left, setLeft] = useState(0);
+  const sheetRef = useRef<HTMLDivElement | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
+  // 打开时把焦点收进弹层；Esc 关、Tab 只在弹层里循环；关掉后焦点还给原来的按钮。
+  useEffect(() => {
+    const previous = document.activeElement as HTMLElement | null;
+    const sheet = sheetRef.current;
+    const first = sheet?.querySelector<HTMLElement>('button, [href], input, select, textarea');
+    first?.focus();
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        onCloseRef.current();
+        return;
+      }
+      if (event.key !== 'Tab') return;
+      const nodes = sheet?.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      );
+      if (!nodes || nodes.length === 0) return;
+      const list = Array.from(nodes);
+      const firstNode = list[0];
+      const lastNode = list[list.length - 1];
+      const active = document.activeElement;
+      if (event.shiftKey && (active === firstNode || !sheet?.contains(active))) {
+        event.preventDefault();
+        lastNode.focus();
+      } else if (!event.shiftKey && active === lastNode) {
+        event.preventDefault();
+        firstNode.focus();
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      previous?.focus?.();
+    };
+  }, []);
 
   const load = (): void => {
     void reminderStatus().then(setStatus);
@@ -57,7 +96,7 @@ export default function NotifyPreview({ onClose }: Props) {
 
   return (
     <div className="np-mask" role="dialog" aria-modal="true" aria-label="应用通知预览" onClick={onClose}>
-      <div className="np-sheet" onClick={(e) => e.stopPropagation()}>
+      <div className="np-sheet" ref={sheetRef} onClick={(e) => e.stopPropagation()}>
         <p className="np-kicker">到点提醒 · 应用通知</p>
         <div className="np-phone" aria-hidden="true">
           <div className="np-notice">

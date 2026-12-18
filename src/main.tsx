@@ -9,7 +9,22 @@ import {
   setUpdateStage,
   showUpdateProgress,
 } from './ui/updateOverlay';
-import { flushMirror, initNativeShell, IS_NATIVE, restoreFromDisk } from './core/native';
+import {
+  corruptSnapshot,
+  flushMirror,
+  initNativeShell,
+  IS_NATIVE,
+  restoreFromDisk,
+} from './core/native';
+import { decideChunkRecovery } from './core/chunkRecovery';
+import { checkWebStateHealth, importBackup, safeStorage, saveState } from './core/storage';
+import { commitImport } from './core/importTransaction';
+import { loadLifeOs, saveLifeOs } from './core/lifeos';
+import { readPhoto, removePhotoFile, savePhoto } from './core/photos';
+import { emptyState } from './core/schema';
+import { STORAGE_KEYS } from './core/types';
+import { downloadText } from './core/download';
+import { todayKey } from './core/time';
 import { refreshKnowledge } from './features/plan/knowledge';
 import { refreshHealthKb } from './features/diet/healthKb';
 import { APP_VERSION } from './core/version';
@@ -19,6 +34,7 @@ import './app/base.css';
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Missing #root element');
+const rootEl = root as HTMLElement;
 
 /** 封面小字报当前步骤，卡住时截图能看。 */
 function setBootLine(text: string): void {
@@ -26,19 +42,117 @@ function setBootLine(text: string): void {
   if (line) line.textContent = text;
 }
 
+/** 两边数据都坏了：不挂正常界面，先停在这里等用户重试或导入备份，避免空数据盖掉原记录。 */
+function showRecovery(message: string): void {
+  document.getElementById('boot')?.remove();
+  rootEl.innerHTML = '';
+  const wrap = document.createElement('section');
+  wrap.className = 'recovery';
+  wrap.setAttribute('role', 'alert');
+
+  const title = document.createElement('h1');
+  title.textContent = '记录暂时打不开';
+  const text = document.createElement('p');
+  text.textContent = message;
+  const hint = document.createElement('p');
+  hint.className = 'hint';
+  hint.textContent = '原数据没有被覆盖。可以先导出损坏数据留底，或选一份备份文件导进来。';
+
+  const actions = document.createElement('div');
+  actions.className = 'recovery-actions';
+
+  const retry = document.createElement('button');
+  retry.type = 'button';
+  retry.className = 'btn btn-primary';
+  retry.textContent = '再试一次';
+  retry.onclick = () => window.location.reload();
+  actions.append(retry);
+
+  const backupBtn = document.createElement('button');
+  backupBtn.type = 'button';
+  backupBtn.className = 'btn';
+  backupBtn.textContent = '导出损坏数据';
+  backupBtn.onclick = () => {
+    const snapshot = corruptSnapshot();
+    if (!snapshot) {
+      window.alert('没有找到可导出的损坏数据。');
+      return;
+    }
+    downloadText(`生活手帐-损坏数据-${todayKey()}.json`, snapshot, 'application/json');
+  };
+  actions.append(backupBtn);
+
+  const label = document.createElement('label');
+  label.className = 'btn';
+  label.textContent = '导入备份文件';
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.accept = 'application/json,.json';
+  input.hidden = true;
+  input.onchange = () => {
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    void (async () => {
+      try {
+        if (file.size > 64 * 1024 * 1024) {
+          window.alert('文件超过 64 MB，多半不是备份。');
+          return;
+        }
+        const result = importBackup(await file.text());
+        if (!result.ok) {
+          window.alert(`这份备份导不进来：${result.error}`);
+          return;
+        }
+        const commit = await commitImport(result, {
+          beforeState: emptyState(),
+          saveState: (next) => saveState(next),
+          readPersistedState: () => safeStorage()?.getItem(STORAGE_KEYS.life) ?? null,
+          readPhoto,
+          savePhoto,
+          removePhotoFile,
+          saveLifeOs: (nextOs) => saveLifeOs(nextOs),
+          readLifeOs: loadLifeOs,
+        });
+        if (!commit.ok) {
+          window.alert(`这份备份没导进去：${commit.error}`);
+          return;
+        }
+        window.location.reload();
+      } catch (error) {
+        window.alert(`导入失败：${error instanceof Error ? error.message : String(error)}`);
+      }
+    })();
+  };
+  label.append(input);
+  actions.append(label);
+
+  wrap.append(title, text, hint, actions);
+  rootEl.append(wrap);
+}
+
 async function boot(): Promise<void> {
-  // 装成 App 后数据可能只在私有目录。
-  // 先补回本地再挂载。
-  // 读盘最多等 2 秒。
+  // 装成 App 后数据可能在私有目录。必须先完成校验再挂载，不能超时就用空数据启动。
   if (IS_NATIVE) {
-    setBootLine('正在读本机记录…');
+    setBootLine('正在校验本机记录…');
+    let decision: Awaited<ReturnType<typeof restoreFromDisk>>;
     try {
-      await Promise.race([
-        restoreFromDisk(),
-        new Promise<void>((done) => window.setTimeout(done, 2000)),
-      ]);
+      decision = await restoreFromDisk();
     } catch (error) {
       console.error('restoreFromDisk failed', error);
+      showRecovery('读取本机记录时出错了，原数据没有被覆盖。');
+      return;
+    }
+    if (decision.status === 'failed') {
+      showRecovery(decision.error ?? '本机和浏览器里的数据都读不出来。');
+      return;
+    }
+  } else {
+    // Web 端 localStorage 损坏也要停下并保留快照，不能拿空数据接着跑把原记录盖掉。
+    const health = checkWebStateHealth();
+    if (!health.ok) {
+      showRecovery('浏览器里的记录损坏了，原数据没有被覆盖。');
+      return;
     }
   }
   setBootLine('正在准备界面…');
@@ -46,40 +160,33 @@ async function boot(): Promise<void> {
   initTheme();
 
   try {
-    createRoot(root as HTMLElement).render(
+    createRoot(rootEl).render(
       <StrictMode>
         <App />
       </StrictMode>,
     );
   } catch (error) {
-    // 渲染出错也要给句话。
     console.error(error);
     setBootLine(`打开失败：${error instanceof Error ? error.message : String(error)}`);
   }
 
-  // 界面画出来就撤封面，不靠 effect。
-  // 免得 effect 出错时一直停在封面。
   window.requestAnimationFrame(() => {
-    if (root && root.innerHTML.length > 0) document.getElementById('boot')?.remove();
+    if (rootEl && rootEl.innerHTML.length > 0) document.getElementById('boot')?.remove();
   });
 
   initNativeShell();
 
-  // 开机顺手查知识包，先用内置版。
-  // 失败静默，不挡操作。
   window.setTimeout(() => {
     void refreshKnowledge();
     void refreshHealthKb();
   }, 1200);
 
   if (IS_NATIVE) {
-    // 稍后问一次要不要换新版。
-    // 说明只换程序、记录不动。
     window.setTimeout(() => void promptUpdate(), 2600);
   }
 }
 
-/** 有新版本就问一句，同意再下。 */
+/** 有新版本就问一句，同意再下；下载前必须等本机数据写完。 */
 async function promptUpdate(): Promise<void> {
   const info = await checkAppUpdate();
   if (!info) return;
@@ -91,8 +198,11 @@ async function promptUpdate(): Promise<void> {
   );
   if (!go) return;
 
-  // 下载前先把数据写盘。
-  flushMirror();
+  const flushed = await flushMirror();
+  if (!flushed.ok) {
+    window.alert('本机记录还没写进手机存储，这次先不更新，免得丢数据。稍后再试一次。');
+    return;
+  }
 
   showUpdateProgress(info.version);
   const result = await downloadAndInstall(info, (percent, stage, speed) => {
@@ -102,10 +212,8 @@ async function promptUpdate(): Promise<void> {
   });
 
   if (result.status === 'installed') {
-    // 安装界面已挡住，浮层撤掉。
     hideUpdateProgress();
   } else if (result.status === 'pending') {
-    // 后台下完，回前台再拉起安装器。
     setUpdateStage('下载完成，回到页面后自动打开安装界面');
   } else if (result.status === 'blocked') {
     hideUpdateProgress();
@@ -125,28 +233,50 @@ document.addEventListener('visibilitychange', () => {
     }
   })();
 });
-// 启动出错把原因写在封面上。
-void boot().catch((error: unknown) => {
-  console.error('boot failed', error);
-  setBootLine(`打开失败：${error instanceof Error ? error.message : String(error)}`);
+
+// 分包加载失败：在线只刷新一次，离线或同一版本反复失败就提示，不破坏已有数据。
+window.addEventListener('vite:preloadError', (event) => {
+  event.preventDefault();
+  const KEY = 'lc_chunk_reload_v1';
+  let last: string | null = null;
+  try {
+    last = window.sessionStorage.getItem(KEY);
+  } catch {
+    last = null;
+  }
+  const action = decideChunkRecovery(navigator.onLine, APP_VERSION, last);
+  if (action === 'reload') {
+    try {
+      window.sessionStorage.setItem(KEY, APP_VERSION);
+    } catch {
+      // 存不下就只刷这一次。
+    }
+    window.location.reload();
+    return;
+  }
+  window.dispatchEvent(new CustomEvent('lc-chunk-error', { detail: action }));
 });
 
-// 分包或缓存坏了时 JS 走不到这里。
-// 给封面一个能点的重试。
-window.setTimeout(() => {
-  const boot = document.getElementById('boot');
-  if (!boot) return; // React 已经挂上并把它撤掉了
+void boot().catch((error: unknown) => {
+  console.error('boot failed', error);
+  if (IS_NATIVE) showRecovery('启动时出错了，原数据没有被覆盖。');
+  else setBootLine(`打开失败：${error instanceof Error ? error.message : String(error)}`);
+});
 
-  const line = boot.querySelector('.boot-line');
+window.setTimeout(() => {
+  const bootEl = document.getElementById('boot');
+  if (!bootEl) return;
+
+  const line = bootEl.querySelector('.boot-line');
   if (line) line.textContent = '打开得有点慢，点一下重试';
-  boot.style.cursor = 'pointer';
-  boot.removeAttribute('aria-hidden');
-  boot.setAttribute('role', 'button');
-  boot.tabIndex = 0;
+  bootEl.style.cursor = 'pointer';
+  bootEl.removeAttribute('aria-hidden');
+  bootEl.setAttribute('role', 'button');
+  bootEl.tabIndex = 0;
 
   const retry = (): void => window.location.reload();
-  boot.addEventListener('click', retry);
-  boot.addEventListener('keydown', (event) => {
+  bootEl.addEventListener('click', retry);
+  bootEl.addEventListener('keydown', (event) => {
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
       retry();
@@ -154,6 +284,4 @@ window.setTimeout(() => {
   });
 }, 4000);
 
-// 注册离线缓存，顺便查新版。
-// App 内不启用。
 if (!IS_NATIVE) initServiceWorker();

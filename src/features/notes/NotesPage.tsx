@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { TAGS } from '../../data/builtin';
+import { NOTE_TEMPLATES } from '../../data/templates';
+import { toggleFavNote } from '../../core/lifeos';
+import { useLifeOs } from '../../core/useLifeOs';
 import type { DateKey, Note } from '../../core/types';
 import { addNote, removeNote, restoreNote, updateNote } from '../../core/mutations';
 import { preparePhoto, readPhoto, savePhoto } from '../../core/photos';
@@ -48,11 +51,34 @@ function NotePhoto({ id, onOpen }: { id: string; onOpen: (src: string) => void }
   );
 }
 
+const DRAFT_KEY = 'lc_note_draft_v1';
+
+function readDraft(): { text: string; tag: string } {
+  try {
+    const raw = window.localStorage.getItem(DRAFT_KEY);
+    if (!raw) return { text: '', tag: '' };
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') return { text: '', tag: '' };
+    const value = parsed as { text?: unknown; tag?: unknown };
+    return {
+      text: typeof value.text === 'string' ? value.text.slice(0, MAX_NOTE) : '',
+      tag: typeof value.tag === 'string' ? value.tag : '',
+    };
+  } catch {
+    return { text: '', tag: '' };
+  }
+}
+
+const initialDraft = readDraft();
+
 export default function NotesPage({ store }: { store: LifeStore }) {
   const { state, update } = store;
+  const { os, update: updateLife } = useLifeOs();
   const today = useTodayKey();
-  const [tag, setTag] = useState('');
-  const [text, setText] = useState('');
+  const [favOnly, setFavOnly] = useState(false);
+  const [tag, setTag] = useState(initialDraft.tag);
+  // 没点「记下来」的草稿跨页面保留，切走再回来还在。
+  const [text, setText] = useState(initialDraft.text);
   const [query, setQuery] = useState('');
   const [filterTag, setFilterTag] = useState('');
   const [span, setSpan] = useState<NoteSpan>('all');
@@ -66,6 +92,31 @@ export default function NotesPage({ store }: { store: LifeStore }) {
   const [picBusy, setPicBusy] = useState(false);
   const [bigPic, setBigPic] = useState<string | null>(null);
   const picRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    try {
+      if (text || tag) {
+        window.localStorage.setItem(DRAFT_KEY, JSON.stringify({ text, tag }));
+      } else {
+        window.localStorage.removeItem(DRAFT_KEY);
+      }
+    } catch {
+      // 存不下就只在当前页面里保留。
+    }
+  }, [text, tag]);
+
+  useEffect(() => {
+    if (!bigPic) return;
+    const previous = document.activeElement as HTMLElement | null;
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape') setBigPic(null);
+    };
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      previous?.focus?.();
+    };
+  }, [bigPic]);
 
   // 编辑标签时给已有标签留个下拉，手打过的自定义标签也能直接选回来。
   const tagOptions = useMemo(() => {
@@ -87,21 +138,22 @@ export default function NotesPage({ store }: { store: LifeStore }) {
       .map((key) => ({
         key,
         notes: [...state.notes[key]].reverse().filter((note) => {
+          if (favOnly && !os.favNotes.includes(note.id)) return false;
           if (filterTag && note.tag !== filterTag) return false;
           if (!keyword) return true;
           return note.text.toLowerCase().includes(keyword) || note.tag.toLowerCase().includes(keyword);
         }),
       }))
       .filter((group) => group.notes.length);
-  }, [state.notes, query, filterTag, span, today]);
+  }, [state.notes, query, filterTag, span, today, favOnly, os.favNotes]);
 
   const total = groups.reduce((sum, group) => sum + group.notes.length, 0);
   // 换筛选条件就回到第一批，不然筛完之后可能一片空白
   useEffect(() => {
     setShownDays(PAGE_DAYS);
-  }, [query, filterTag, span]);
+  }, [query, filterTag, span, favOnly]);
   const visible = groups.slice(0, shownDays);
-  const filtering = Boolean(query.trim() || filterTag || span !== 'all');
+  const filtering = Boolean(query.trim() || filterTag || span !== 'all' || favOnly);
   // 一条都还没写过的时候，搜索和标签都是摆设，先把它们收起来。
   const saved = useMemo(
     () => Object.values(state.notes).reduce((sum, list) => sum + list.length, 0),
@@ -116,6 +168,7 @@ export default function NotesPage({ store }: { store: LifeStore }) {
     }
     update((prev) => addNote(prev, today, value.slice(0, MAX_NOTE), tag, nowClock(), pic ?? undefined));
     setText('');
+    setTag('');
     setPic(null);
     setNotice('记下了');
   };
@@ -167,6 +220,22 @@ export default function NotesPage({ store }: { store: LifeStore }) {
       </div>
 
       <div className="card form-card">
+        <div className="note-templates" aria-label="记录模板">
+          <span className="hint">模板：</span>
+          {NOTE_TEMPLATES.map((tpl) => (
+            <button
+              key={tpl.id}
+              type="button"
+              className="chip"
+              onClick={() => {
+                setTag(tpl.tag);
+                setText((prev) => (prev.trim() ? `${prev.trimEnd()}\n${tpl.scaffold}` : tpl.scaffold));
+              }}
+            >
+              {tpl.title}
+            </button>
+          ))}
+        </div>
         <div className="day-chips">
           {TAGS.map((item) => (
             <button
@@ -272,6 +341,14 @@ export default function NotesPage({ store }: { store: LifeStore }) {
             >
               所有标签
             </button>
+            <button
+              type="button"
+              className={`chip${favOnly ? ' on' : ''}`}
+              aria-pressed={favOnly}
+              onClick={() => setFavOnly((v) => !v)}
+            >
+              ★ 只看收藏
+            </button>
             {TAGS.map((item) => (
               <button
                 key={item}
@@ -289,7 +366,9 @@ export default function NotesPage({ store }: { store: LifeStore }) {
 
       {groups.length === 0 && (
         <p className="empty">
-          {query.trim()
+          {favOnly
+            ? '还没有收藏的记录，点记录旁边的星星就能收进来。'
+            : query.trim()
             ? '没有符合条件的记录，换个词试试。'
             : span !== 'all'
               ? '这段时间还没有记录，换成「全部」看看。'
@@ -360,6 +439,15 @@ export default function NotesPage({ store }: { store: LifeStore }) {
                       <button
                         type="button"
                         className="btn btn-sm"
+                        aria-label={os.favNotes.includes(note.id) ? `取消收藏 ${note.hm} 的记录` : `收藏 ${note.hm} 的记录`}
+                        aria-pressed={os.favNotes.includes(note.id)}
+                        onClick={() => updateLife((prev) => toggleFavNote(prev, note.id))}
+                      >
+                        {os.favNotes.includes(note.id) ? '★' : '☆'}
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-sm"
                         aria-label={`修改 ${note.hm} 的记录`}
                         onClick={() => startEdit(group.key, note)}
                       >
@@ -399,8 +487,26 @@ export default function NotesPage({ store }: { store: LifeStore }) {
       <Toast items={notices} />
 
       {bigPic && (
-        <div className="photo-mask" onClick={() => setBigPic(null)} role="dialog" aria-label="看大图">
-          <img src={bigPic} alt="" />
+        <div
+          className="photo-mask"
+          onClick={() => setBigPic(null)}
+          role="dialog"
+          aria-modal="true"
+          aria-label="看大图"
+        >
+          <img src={bigPic} alt="记录照片大图" />
+          <button
+            type="button"
+            className="photo-close"
+            aria-label="关闭大图"
+            autoFocus
+            onClick={(e) => {
+              e.stopPropagation();
+              setBigPic(null);
+            }}
+          >
+            关闭
+          </button>
         </div>
       )}
 

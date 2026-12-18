@@ -155,31 +155,50 @@ async function pickFastest(urls: string[]): Promise<{ order: string[]; probe: st
     urls.map(async (url) => {
       const controller = typeof AbortController === 'function' ? new AbortController() : null;
       const timer = setTimeout(() => controller?.abort(), 15000);
+      const started = typeof performance !== 'undefined' ? performance.now() : Date.now();
       try {
         const response = await fetch(url, {
           cache: 'no-store',
           headers: { Range: 'bytes=0-65535' },
           signal: controller?.signal,
         });
-        if (!response.ok && response.status !== 206) return { url, ms: Infinity };
+        // 服务器忽略 Range 返回整包时不能读 body，否则等于下载整个 APK。
+        if (response.status === 200) {
+          try {
+            await response.body?.cancel();
+          } catch {
+            // 取消失败不影响结果。
+          }
+          return { url, ms: Infinity, why: '不支持分片' };
+        }
+        if (response.status !== 206) return { url, ms: Infinity, why: `HTTP ${response.status}` };
         const blob = await response.blob();
-        if (blob.size < 8192) return { url, ms: Infinity };
-        return { url, ms: 1 };
+        if (blob.size < 8192) return { url, ms: Infinity, why: '样本太短' };
+        const ended = typeof performance !== 'undefined' ? performance.now() : Date.now();
+        return { url, ms: Math.max(1, ended - started), why: '' };
       } catch {
-        return { url, ms: Infinity };
+        return { url, ms: Infinity, why: '超时或网络错误' };
       } finally {
         clearTimeout(timer);
       }
     }),
   );
 
-  const usable = probes.filter((item) => Number.isFinite(item.ms)).map((item) => item.url);
-  if (usable.length === 0) {
+  const sorted = probes
+    .filter((item) => Number.isFinite(item.ms))
+    .sort((a, b) => a.ms - b.ms)
+    .map((item) => item.url);
+  if (sorted.length === 0) {
     return { order: urls, probe: '探不到任何可用地址，逐个硬试' };
   }
-  // 探通的走前面，其余兜底。
-  const rest = urls.filter((url) => !usable.includes(url));
-  return { order: [...usable, ...rest], probe: `可用 ${usable.length}/${urls.length} 个源` };
+  // 探通的按实测耗时从快到慢，其余兜底。
+  const rest = urls.filter((url) => !sorted.includes(url));
+  const times = probes
+    .filter((item) => Number.isFinite(item.ms))
+    .sort((a, b) => a.ms - b.ms)
+    .map((item) => `${Math.round(item.ms)}ms`)
+    .join('/');
+  return { order: [...sorted, ...rest], probe: `可用 ${sorted.length}/${urls.length} 个源（${times}）` };
 }
 
 export type DownloadStage = 'downloading' | 'checking' | 'verifying';
@@ -337,19 +356,20 @@ export async function downloadAndInstall(
 
   // 下完先校验，对不上不装。
   onProgress?.(100, 'checking');
-  if (info.sha256) {
-    const actual = (fromPlugin ? await hashWithPlugin(path) : null) ?? (await hashInJs(fileName));
-    if (!actual) {
-      logDiag('warn', '算不出安装包哈希，这次跳过校验');
-    } else if (actual !== info.sha256) {
-      logDiag('error', '哈希不符', `${actual} ≠ ${info.sha256}`);
-      return { status: 'failed', message: '安装包校验不通过（可能被替换过），已停止安装' };
-    } else {
-      logDiag('info', '哈希校验通过');
-    }
-  } else {
-    logDiag('warn', '清单里没有哈希，跳过校验');
+  if (!info.sha256) {
+    logDiag('error', '更新清单缺少 SHA256，拒绝安装');
+    return { status: 'failed', message: '更新清单缺少校验值，已停止安装' };
   }
+  const actual = (fromPlugin ? await hashWithPlugin(path) : null) ?? (await hashInJs(fileName));
+  if (!actual) {
+    logDiag('error', '算不出安装包哈希，拒绝安装');
+    return { status: 'failed', message: '算不出安装包校验值，已停止安装' };
+  }
+  if (actual !== info.sha256) {
+    logDiag('error', '哈希不符', `${actual} ≠ ${info.sha256}`);
+    return { status: 'failed', message: '安装包校验不通过（可能被替换过），已停止安装' };
+  }
+  logDiag('info', '哈希校验通过');
 
   onProgress?.(100, 'verifying');
 

@@ -165,9 +165,11 @@ html[data-theme="dark"] .tf-btn {
 }
 
 .tw-reset {
+  min-height: 44px;
+  min-width: 44px;
   border: 0;
   background: none;
-  padding: 8px 4px;
+  padding: 8px 8px;
   color: var(--ink-soft);
   font-size: 14px;
 }
@@ -175,11 +177,11 @@ html[data-theme="dark"] .tf-btn {
 .tw-ok {
   display: grid;
   place-items: center;
-  width: 34px;
-  height: 34px;
+  width: 44px;
+  height: 44px;
   border: 0;
   border-radius: 50%;
-  background: #2f6df0;
-  color: #fff;
-  box-shadow: 0 6px 14px rgba(47, 109, 240, 0.32);
+  background: var(--grad-accent);
+  color: var(--on-accent);
+  box-shadow: var(--shadow-md, 0 6px 14px rgb(8 127 173 / 0.28));
 }

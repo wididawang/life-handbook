@@ -1,7 +1,8 @@
-// 外观主题：跟随系统 / 浅色 / 深色。启动第一帧由 index.html 里的内联脚本先落一次，
+// 外观主题：跟随系统 / 浅色 / 深色 + 三套配色预设。启动第一帧由 theme-boot.js 先落一次，
 // 这里负责后续切换、监听系统变化，并把状态栏颜色一起改掉。
 
 export type ThemeMode = 'auto' | 'light' | 'dark';
+export type ThemePreset = 'aurora' | 'nebula' | 'daylight';
 
 export const THEME_MODES: { id: ThemeMode; label: string }[] = [
   { id: 'auto', label: '跟随系统' },
@@ -9,10 +10,17 @@ export const THEME_MODES: { id: ThemeMode; label: string }[] = [
   { id: 'dark', label: '深色' },
 ];
 
+export const THEME_PRESETS: { id: ThemePreset; label: string; desc: string }[] = [
+  { id: 'aurora', label: '极光', desc: '青蓝到紫，跟随浅色 / 深色。' },
+  { id: 'nebula', label: '星云', desc: '深紫夜空，适合夜里看。' },
+  { id: 'daylight', label: '晨雾', desc: '暖白底，白天看着更轻。' },
+];
+
 /** 与 base.css 的纸色保持一致，供浏览器状态栏使用。 */
-const PAPER = { light: '#f3f7fc', dark: '#08111f' };
+const PAPER = { light: '#f3f7fc', dark: '#08111f', nebula: '#0d0b1a', daylight: '#f7f4ee' };
 
 const THEME_KEY = 'lc_theme_v1';
+const PRESET_KEY = 'lc_theme_preset_v1';
 
 const darkQuery = (): MediaQueryList => window.matchMedia('(prefers-color-scheme: dark)');
 
@@ -26,15 +34,30 @@ export function readTheme(): ThemeMode {
   return 'auto';
 }
 
+export function readThemePreset(): ThemePreset {
+  try {
+    const value = localStorage.getItem(PRESET_KEY);
+    if (value === 'nebula' || value === 'daylight') return value;
+  } catch {
+    // 读不到就用默认极光。
+  }
+  return 'aurora';
+}
+
 export function resolvedTheme(mode: ThemeMode = readTheme()): 'light' | 'dark' {
+  const preset = readThemePreset();
+  if (preset === 'nebula') return 'dark';
+  if (preset === 'daylight') return 'light';
   if (mode === 'auto') return darkQuery().matches ? 'dark' : 'light';
   return mode;
 }
 
 export function applyTheme(mode: ThemeMode = readTheme()): void {
+  const preset = readThemePreset();
   const dark = resolvedTheme(mode) === 'dark';
   const root = document.documentElement;
   root.dataset.theme = dark ? 'dark' : 'light';
+  root.dataset.skin = preset;
   root.style.colorScheme = dark ? 'dark' : 'light';
 
   let meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
@@ -43,7 +66,14 @@ export function applyTheme(mode: ThemeMode = readTheme()): void {
     meta.name = 'theme-color';
     document.head.appendChild(meta);
   }
-  meta.content = dark ? PAPER.dark : PAPER.light;
+  meta.content =
+    preset === 'nebula'
+      ? PAPER.nebula
+      : preset === 'daylight'
+        ? PAPER.daylight
+        : dark
+          ? PAPER.dark
+          : PAPER.light;
 }
 
 export function setThemeMode(mode: ThemeMode): void {
@@ -53,6 +83,15 @@ export function setThemeMode(mode: ThemeMode): void {
     // 存不下也不影响这次切换，只是下次打开会回到跟随系统。
   }
   applyTheme(mode);
+}
+
+export function setThemePreset(preset: ThemePreset): void {
+  try {
+    localStorage.setItem(PRESET_KEY, preset);
+  } catch {
+    // 同上。
+  }
+  applyTheme();
 }
 
 /** 应用启动时调用一次：落主题、跟着系统深浅色变化走。 */
