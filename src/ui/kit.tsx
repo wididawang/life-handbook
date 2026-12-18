@@ -2,6 +2,7 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { CatFace } from './cats';
+import { AnimatedCat } from './AnimatedCat';
 import './kit.css';
 
 export function ProgressBar({
@@ -67,7 +68,14 @@ export function EmptyState({
 }) {
   return (
     <div className="os-empty">
-      <CatFace tone="cream" mood="sleepy" size={46} className="os-empty-cat" />
+      <AnimatedCat
+        clip="cat2"
+        size={92}
+        zoom={1.12}
+        className="os-empty-cat"
+        label="箱子里探头的小猫"
+        fallback={<CatFace tone="cream" mood="sleepy" size={46} />}
+      />
       <p className="os-empty-title">{title}</p>
       {hint && <p className="hint">{hint}</p>}
       {action}

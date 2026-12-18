@@ -282,3 +282,40 @@
     transition: none;
   }
 }
+/* 猫元素设置卡里的会动猫预览 */
+.cat-anim-block {
+  margin: 12px 0 4px;
+  padding: 12px;
+  border-radius: 14px;
+  background: rgba(99, 215, 245, 0.09);
+}
+
+.cat-anim-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.cat-anim-head b {
+  font-size: 13px;
+}
+
+.cat-anim-block .hint {
+  margin: 4px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.cat-preview-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.cat-credit {
+  margin: 10px 0 0;
+  font-size: 11px;
+  opacity: 0.62;
+}

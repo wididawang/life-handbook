@@ -92,7 +92,7 @@ export function CatFace({
           <path d="M39 21.6 q-1.6 4 -1.2 6.4" stroke={c.stripe} strokeWidth="2" fill="none" strokeLinecap="round" />
         </>
       )}
-      {eyes(mood, c.eye, 35)}
+      <g className="cat-eyes">{eyes(mood, c.eye, 35)}</g>
       <path d="M32 43.5 l-3 -3 h6 z" fill="#e88f8f" />
       <path d="M32 43.8 q-3.4 4.2 -6.6 2.4" stroke={c.eye} strokeWidth="1.5" fill="none" strokeLinecap="round" opacity="0.75" />
       <path d="M32 43.8 q3.4 4.2 6.6 2.4" stroke={c.eye} strokeWidth="1.5" fill="none" strokeLinecap="round" opacity="0.75" />

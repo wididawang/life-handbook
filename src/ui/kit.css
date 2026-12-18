@@ -362,3 +362,8 @@
   background: var(--danger-soft);
   color: var(--danger);
 }
+.os-empty-cat {
+  width: 92px;
+  height: 92px;
+}
+

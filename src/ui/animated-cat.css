@@ -1,0 +1,34 @@
+/* 会动的猫：裁剪容器 + 播放台，边上不出现滚动条或白边。 */
+.ac {
+  position: relative;
+  display: block;
+  flex: 0 0 auto;
+  overflow: hidden;
+}
+
+.ac-stage,
+.ac-fallback {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform-origin: center center;
+}
+
+.ac-stage svg {
+  width: 100% !important;
+  height: 100% !important;
+}
+
+/* 动画没到之前先把占位撑住，避免卡片跳动。 */
+.ac-fallback > * {
+  max-width: 100%;
+  max-height: 100%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ac-stage {
+    transform: scale(1.18);
+  }
+}
