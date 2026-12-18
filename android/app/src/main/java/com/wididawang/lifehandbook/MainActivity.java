@@ -12,6 +12,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(ApkInstallerPlugin.class);
         registerPlugin(FastDownloadPlugin.class);
         registerPlugin(ReminderPlugin.class);
+        registerPlugin(ChromePlugin.class);
         super.onCreate(savedInstanceState);
         handleProbe(getIntent());
     }
