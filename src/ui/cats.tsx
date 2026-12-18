@@ -23,6 +23,60 @@ export const CAT_ROSTER: { tone: CatTone; name: string; role: string; line: stri
   { tone: 'gray', name: '灰灰', role: '陪坐猫', line: '状态不好的时候，我不催你。', mood: 'open' },
 ];
 
+/** 每只猫的一件小装扮：像治愈系小镇里上班的猫，各有各的行头。 */
+function outfit(tone: CatTone, line: string): ReactNode {
+  if (tone === 'orange') {
+    // 项圈 + 小铃铛
+    return (
+      <>
+        <path d="M17.4 48.4 Q32 56.4 46.6 48.4" fill="none" stroke="#d9605c" strokeWidth="3" strokeLinecap="round" />
+        <circle cx="32" cy="53.4" r="3" fill="#f6c453" stroke={line} strokeWidth="1.3" />
+        <path d="M30.5 53.8 h3" stroke={line} strokeWidth="0.9" strokeLinecap="round" />
+      </>
+    );
+  }
+  if (tone === 'ink') {
+    // 睡帽 + 小绒球
+    return (
+      <>
+        <path d="M27.6 19 Q29.6 9.6 37.4 5.2 Q39.4 10.4 36.4 19 Z" fill="#6a78ad" stroke={line} strokeWidth="1.5" strokeLinejoin="round" />
+        <rect x="26" y="16.4" width="12" height="4.4" rx="2.2" fill="#8f9dd0" stroke={line} strokeWidth="1.4" />
+        <circle cx="38.6" cy="4.6" r="2.3" fill="#fdf3dd" stroke={line} strokeWidth="1.3" />
+      </>
+    );
+  }
+  if (tone === 'cream') {
+    // 小围巾
+    return (
+      <>
+        <path d="M16.6 47.4 Q32 59 47.4 47.4" fill="none" stroke={line} strokeWidth="5.8" strokeLinecap="round" />
+        <path d="M16.6 47.4 Q32 59 47.4 47.4" fill="none" stroke="#f5c97f" strokeWidth="3.6" strokeLinecap="round" />
+        <path d="M41.6 53.4 l5 3.2 -1.6 3.8 -4.8 -2.6 Z" fill="#f5c97f" stroke={line} strokeWidth="1.2" strokeLinejoin="round" />
+      </>
+    );
+  }
+  if (tone === 'calico') {
+    // 耳朵上的蝴蝶结
+    return (
+      <>
+        <path d="M43 14 C38.6 9.6 35.4 11.6 36.2 14.6 C36.9 17 40.4 16.4 43 14 Z" fill="#f28c8c" stroke={line} strokeWidth="1.3" strokeLinejoin="round" />
+        <path d="M43 14 C47.4 9.6 50.6 11.6 49.8 14.6 C49.1 17 45.6 16.4 43 14 Z" fill="#f28c8c" stroke={line} strokeWidth="1.3" strokeLinejoin="round" />
+        <circle cx="43" cy="14.1" r="1.8" fill="#e26a6a" stroke={line} strokeWidth="1.1" />
+      </>
+    );
+  }
+  // 灰灰：圆框眼镜
+  return (
+    <g fill="none" stroke="#6d6250" strokeWidth="1.5">
+      <circle cx="23.4" cy="35.4" r="6.4" />
+      <circle cx="40.6" cy="35.4" r="6.4" />
+      <path d="M29.8 34.4 q2.2 -1.6 4.4 0" strokeLinecap="round" />
+      <path d="M17 34.8 l-4 -1.2" strokeLinecap="round" />
+      <path d="M47 34.8 l4 -1.2" strokeLinecap="round" />
+    </g>
+  );
+}
+
 function eyes(mood: CatMood, color: string, y: number): ReactNode {
   const left = 23.4;
   const right = 40.6;
@@ -68,12 +122,15 @@ export function CatFace({
   size = 40,
   className = '',
   title,
+  outfit: dressed = false,
 }: {
   tone?: CatTone;
   mood?: CatMood;
   size?: number;
   className?: string;
   title?: string;
+  /** 戴上这只猫的小装扮（领结、睡帽、围巾之类），小图标里默认不戴。 */
+  outfit?: boolean;
 }) {
   const c = FUR[tone];
   return (
@@ -129,6 +186,8 @@ export function CatFace({
         <path d="M51.8 39 l6.2 1.6" />
         <path d="M51 43.4 l5.6 3" />
       </g>
+
+      {dressed && outfit(tone, c.line)}
     </svg>
   );
 }
