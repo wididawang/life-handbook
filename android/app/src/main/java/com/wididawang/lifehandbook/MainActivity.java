@@ -13,6 +13,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(FastDownloadPlugin.class);
         registerPlugin(ReminderPlugin.class);
         registerPlugin(ChromePlugin.class);
+        registerPlugin(FileExportPlugin.class);
         super.onCreate(savedInstanceState);
         handleProbe(getIntent());
     }
