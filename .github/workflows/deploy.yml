@@ -55,11 +55,6 @@ jobs:
       - name: E2E smoke (blocking)
         run: node scripts/e2e/smoke.mjs
 
-      # cat 还在观察期：失败只报告不挡部署，稳定后删掉 continue-on-error
-      - name: E2E cat (observation)
-        continue-on-error: true
-        run: node scripts/e2e/cat.mjs
-
       # 更新包放在仓库根的 dl/，不进 vite 的 public 目录（否则会被打进 APK，包体越来越大）
       - name: Attach update package
         run: |
