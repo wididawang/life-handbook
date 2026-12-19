@@ -1,4 +1,5 @@
 // 猫元素的密度与音效偏好：存在本机，改完发一条 lc-cat-change，界面跟着换。
+import { readCatSettings, writeCatSettings } from '../features/cat/catSettings';
 export type CatDensity = 'light' | 'standard' | 'max';
 
 export const CAT_EVENT = 'lc-cat-change';
@@ -10,7 +11,6 @@ export const CAT_DENSITIES: { id: CatDensity; label: string; desc: string }[] = 
 ];
 
 const DENSITY_KEY = 'lc_cat_density_v1';
-const SOUND_KEY = 'lc_cat_sound_v1';
 const ANIM_KEY = 'lc_cat_anim_v1';
 
 export const parseDensity = (raw: unknown): CatDensity | undefined =>
@@ -45,17 +45,13 @@ export function writeCatDensity(value: CatDensity): void {
   announce();
 }
 
-/** 音效默认开着，静音随时能关。 */
+/** 音效开关和「猫咪陪伴」共用一份设置（lc_cat_settings_v1）；新装默认静音，旧版明确开过的不受影响。 */
 export function readCatSound(): boolean {
-  return read(SOUND_KEY) !== '0';
+  return readCatSettings().soundEnabled;
 }
 
 export function writeCatSound(on: boolean): void {
-  try {
-    storeOrNull()?.setItem(SOUND_KEY, on ? '1' : '0');
-  } catch {
-    // 同上。
-  }
+  writeCatSettings({ soundEnabled: on });
   announce();
 }
 

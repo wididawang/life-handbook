@@ -19,9 +19,15 @@ afterEach(() => {
 });
 
 describe('cat style preferences', () => {
-  it('defaults to the fullest density and sound on', () => {
+  it('defaults to the fullest density and silent sound', () => {
     stubStorage();
     expect(readCatDensity()).toBe('max');
+    // 0.12.0 起音效默认静音（与猫咪陪伴共用 lc_cat_settings_v1）。
+    expect(readCatSound()).toBe(false);
+  });
+
+  it('keeps an explicit old-style sound opt-in', () => {
+    stubStorage({ lc_cat_sound_v1: '1' });
     expect(readCatSound()).toBe(true);
   });
 

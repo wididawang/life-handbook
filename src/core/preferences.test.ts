@@ -33,7 +33,8 @@ describe('preferences backup', () => {
       remindOn: true,
       quiet: { sat: false, sun: true, night: false, from: '23:00', to: '07:00' },
       catDensity: 'max',
-      catSound: true,
+      // 0.12.0 起新装默认静音（与「猫咪陪伴」共用 lc_cat_settings_v1）。
+      catSound: false,
       catAnim: true,
     });
   });
