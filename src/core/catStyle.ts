@@ -1,6 +1,8 @@
-// 猫元素的密度与音效偏好：存在本机，改完发一条 lc-cat-change，界面跟着换。
-import { readCatSettings, writeCatSettings } from '../features/cat/catSettings';
-export type CatDensity = 'light' | 'standard' | 'max';
+// 猫元素的密度 / 音效 / 动画偏好：统一存进 lc_cat_settings_v1（catSettings），改完发一条 lc-cat-change，界面跟着换。
+// 旧键 lc_cat_density_v1 / lc_cat_anim_v1 只由 catSettings 在缺字段时兜底读一次，这里不再单独读写。
+import { readCatSettings, writeCatSettings, type CatDensity } from '../features/cat/catSettings';
+
+export type { CatDensity };
 
 export const CAT_EVENT = 'lc-cat-change';
 
@@ -10,38 +12,16 @@ export const CAT_DENSITIES: { id: CatDensity; label: string; desc: string }[] = 
   { id: 'max', label: '满', desc: '猫爪、猫耳、猫脸铺满界面，随处可见。' },
 ];
 
-const DENSITY_KEY = 'lc_cat_density_v1';
-const ANIM_KEY = 'lc_cat_anim_v1';
-
 export const parseDensity = (raw: unknown): CatDensity | undefined =>
   raw === 'light' || raw === 'standard' || raw === 'max' ? raw : undefined;
 
-function storeOrNull(): Storage | null {
-  try {
-    return typeof window !== 'undefined' ? window.localStorage : null;
-  } catch {
-    return null;
-  }
-}
-
-function read(key: string): string | null {
-  try {
-    return storeOrNull()?.getItem(key) ?? null;
-  } catch {
-    return null;
-  }
-}
-
 export function readCatDensity(): CatDensity {
-  return parseDensity(read(DENSITY_KEY)) ?? 'max';
+  return readCatSettings().density;
 }
 
 export function writeCatDensity(value: CatDensity): void {
-  try {
-    storeOrNull()?.setItem(DENSITY_KEY, value);
-  } catch {
-    // 存不下就只影响刷新后的样子。
-  }
+  if (!parseDensity(value)) return;
+  writeCatSettings({ density: value });
   announce();
 }
 
@@ -57,15 +37,11 @@ export function writeCatSound(on: boolean): void {
 
 /** 会动的猫默认开着；关掉就只剩静态图标，省电也省流量。 */
 export function readCatAnim(): boolean {
-  return read(ANIM_KEY) !== '0';
+  return readCatSettings().animEnabled;
 }
 
 export function writeCatAnim(on: boolean): void {
-  try {
-    storeOrNull()?.setItem(ANIM_KEY, on ? '1' : '0');
-  } catch {
-    // 同上。
-  }
+  writeCatSettings({ animEnabled: on });
   announce();
 }
 

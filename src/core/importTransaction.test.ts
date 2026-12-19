@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { commitImport, type ImportTransactionDeps } from './importTransaction';
+import { applyPreferences } from './preferences';
 import { addOsTask, emptyLifeOs, setModuleEnabled, type LifeOs } from './lifeos';
 import { emptyState } from './schema';
 import { exportBackup, importBackup, type ImportResult } from './storage';
@@ -134,8 +135,34 @@ describe('commitImport transaction', () => {
     );
     expect(result.ok).toBe(false);
     expect(mem.photos.get('p_abcdef1')).toBe('old');
-    expect(JSON.parse(mem.stateRaw ?? 'null')).toEqual(emptyState());
+expect(JSON.parse(mem.stateRaw ?? 'null')).toEqual(emptyState());
     expect(JSON.parse(mem.osRaw)).toEqual(previousOs);
     expect(STORAGE_KEYS.life).toBe('lc_life_v1');
+  });
+
+  it('restores cat companion settings and last greet day when importing a backup', async () => {
+    const cat = {
+      version: 1 as const,
+      enabled: false,
+      soundEnabled: true,
+      volume: 80,
+      size: 'small' as const,
+      interactionLevel: 'low' as const,
+      dailyGreeting: false,
+      celebrationEnabled: false,
+      density: 'light' as const,
+      animEnabled: false,
+      updatedAt: 1700000000000,
+    };
+    const raw = JSON.parse(exportBackup(emptyState(), emptyLifeOs())) as Record<string, unknown>;
+    raw.preferences = { theme: 'dark', catCompanion: cat, catLastGreetDay: '2026-12-19' };
+    const parsed = importBackup(JSON.stringify(raw));
+    if (!parsed.ok) throw new Error(parsed.error);
+    const mem: Memory = { stateRaw: null, photos: new Map(), osRaw: JSON.stringify(emptyLifeOs()) };
+    const result = await commitImport(parsed, makeDeps(mem, { applyPreferences }));
+    expect(result.ok).toBe(true);
+    const stored = JSON.parse(backing.get('lc_cat_settings_v1') ?? '{}');
+    expect(stored).toMatchObject({ ...cat, updatedAt: expect.any(Number) });
+    expect(backing.get('lc_cat_greeted_v1')).toBe('2026-12-19');
   });
 });

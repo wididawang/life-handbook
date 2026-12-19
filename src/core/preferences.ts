@@ -3,6 +3,8 @@
 import { quietRule, QUIET_DEFAULT, type QuietRule } from './remind';
 import { parseDensity, readCatAnim, readCatDensity, readCatSound, writeCatAnim, writeCatDensity, writeCatSound, type CatDensity } from './catStyle';
 import { readTheme, readThemePreset, type ThemeMode, type ThemePreset } from './theme';
+import { LAST_GREET_KEY } from '../features/cat/catEvents';
+import { readCatSettings, sanitizeCatSettings, writeCatSettings, type CatSettings } from '../features/cat/catSettings';
 
 export interface Preferences {
   theme: ThemeMode;
@@ -12,6 +14,10 @@ export interface Preferences {
   catDensity: CatDensity;
   catSound: boolean;
   catAnim: boolean;
+  /** 猫咪陪伴设置（lc_cat_settings_v1）整份；旧备份没有这个字段时保持本机现状。 */
+  catCompanion?: CatSettings;
+  /** 上次每日问候的日期（YYYY-MM-DD），带着它导入后当天不会重复问候。 */
+  catLastGreetDay?: string;
 }
 
 const THEME_KEY = 'lc_theme_v1';
@@ -31,6 +37,7 @@ function storeOrNull(): Storage | null {
 }
 
 export function collectPreferences(): Preferences {
+  const lastGreet = readLastGreetDay();
   return {
     theme: readTheme(),
     themePreset: readThemePreset(),
@@ -39,7 +46,18 @@ export function collectPreferences(): Preferences {
     catDensity: readCatDensity(),
     catSound: readCatSound(),
     catAnim: readCatAnim(),
+    catCompanion: readCatSettings(),
+    ...(lastGreet ? { catLastGreetDay: lastGreet } : {}),
   };
+}
+
+function readLastGreetDay(): string | undefined {
+  try {
+    const raw = storeOrNull()?.getItem(LAST_GREET_KEY);
+    return typeof raw === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 function readReminderOn(): boolean {
@@ -92,6 +110,10 @@ export function parsePreferences(raw: unknown): Partial<Preferences> | undefined
   if (density) out.catDensity = density;
   if (typeof raw.catSound === 'boolean') out.catSound = raw.catSound;
   if (typeof raw.catAnim === 'boolean') out.catAnim = raw.catAnim;
+  if (isObj(raw.catCompanion)) out.catCompanion = sanitizeCatSettings(raw.catCompanion);
+  if (typeof raw.catLastGreetDay === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.catLastGreetDay)) {
+    out.catLastGreetDay = raw.catLastGreetDay;
+  }
   return Object.keys(out).length > 0 ? out : undefined;
 }
 
@@ -120,5 +142,8 @@ export function applyPreferences(prefs: Partial<Preferences> | undefined): strin
   if (prefs.catDensity) writeCatDensity(prefs.catDensity);
   if (typeof prefs.catSound === 'boolean') writeCatSound(prefs.catSound);
   if (typeof prefs.catAnim === 'boolean') writeCatAnim(prefs.catAnim);
+  // 整份猫咪陪伴设置排在单个旧开关之后：新备份以它为准，只有旧备份（没有 catCompanion）才走上面的 catSound / catAnim。
+  if (prefs.catCompanion) writeCatSettings(prefs.catCompanion);
+  if (prefs.catLastGreetDay) write(LAST_GREET_KEY, prefs.catLastGreetDay, '每日问候记录');
   return warnings;
 }

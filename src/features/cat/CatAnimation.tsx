@@ -9,23 +9,25 @@ type LottieModule = typeof import('lottie-web/build/player/lottie_light');
 type Player = ReturnType<LottieModule['default']['loadAnimation']>;
 
 let lottiePromise: Promise<LottieModule> | null = null;
-const dataCache = new Map<string, Promise<object>>();
+const textCache = new Map<string, Promise<string>>();
 
 function loadLottie(): Promise<LottieModule> {
   lottiePromise = lottiePromise ?? import('lottie-web/build/player/lottie_light');
   return lottiePromise;
 }
 
-function loadClip(file: string): Promise<object> {
-  const hit = dataCache.get(file);
+// 缓存原始 JSON 文本：lottie 播放时会改动画对象，每次从文本重新 parse 一份新对象给它，
+// 比每次 JSON.parse(JSON.stringify(data)) 深拷贝整份对象便宜，也不用把解析好的对象常驻内存。
+function loadClipText(file: string): Promise<string> {
+  const hit = textCache.get(file);
   if (hit) return hit;
   const task = fetch(`${BASE}${file}`).then((res) => {
     if (!res.ok) throw new Error(`猫动画 ${res.status}`);
-    return res.json() as Promise<object>;
+    return res.text();
   });
-  dataCache.set(file, task);
+  textCache.set(file, task);
   // 失败了别把坏结果留在缓存里，下次事件还能再试。
-  task.catch(() => dataCache.delete(file));
+  task.catch(() => textCache.delete(file));
   return task;
 }
 
@@ -65,15 +67,15 @@ export function CatAnimation({ state, size, paused = false, fallback = null, cla
 
     (async () => {
       try {
-        const [{ default: lottie }, data] = await Promise.all([loadLottie(), loadClip(clip.file)]);
+        const [{ default: lottie }, text] = await Promise.all([loadLottie(), loadClipText(clip.file)]);
         if (!alive || !host) return;
         const anim = lottie.loadAnimation({
           container: host,
           renderer: 'svg',
           loop: clip.loop,
           autoplay: false,
-          // lottie 播放时会改动画数据，每次给一份拷贝，状态来回切不会互相污染。
-          animationData: JSON.parse(JSON.stringify(data)) as object,
+          // 每次从缓存文本 parse 一份新对象：状态来回切不会互相污染。
+          animationData: JSON.parse(text) as object,
           initialSegment: clip.segment,
           rendererSettings: { preserveAspectRatio: 'xMidYMid meet', progressiveLoad: true },
         });

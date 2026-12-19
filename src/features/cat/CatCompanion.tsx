@@ -25,9 +25,23 @@ import {
 } from './catSettings';
 import './cat.css';
 
-/** 弹层、抽屉、引导页这些场景打开时，猫咪先收起，不跟用户抢点击。 */
-const COVER_SELECTOR =
-  '[aria-modal="true"], .meal-mask, .photo-mask, .build, .cal-mask, .tips-mask, .install-mask, .np-mask, .upd-overlay';
+/**
+ * 弹层、抽屉、引导页这些场景打开时，猫咪先收起，不跟用户抢点击。
+ * 带 aria-modal="true" 的对话框自动算；其余遮挡层（点击遮罩、下载进度、看大图）统一加 data-cat-cover 标记。
+ */
+const COVER_SELECTOR = '[data-cat-cover], [aria-modal="true"]';
+
+/**
+ * 仅供测试：URL 带 ?catStatic=1 时固定渲染静态猫脸，不加载 Lottie、不发声。
+ * 视觉回归截图靠它拿到可复现的画面（Lottie 是 JS 逐帧更新，截到哪一帧不确定）。生产不带这个参数，不生效。
+ */
+function isCatStatic(): boolean {
+  try {
+    return new URLSearchParams(window.location.search).get('catStatic') === '1';
+  } catch {
+    return false;
+  }
+}
 
 const BUBBLES: Partial<Record<CatState, string>> = {
   greet: '早呀，今天也在。',
@@ -74,19 +88,29 @@ function useCovered(): boolean {
       }
       setCovered(hide);
     };
+    // 页面里任何 DOM 变动都会触发 observer，同一帧里来再多条也只查一次。
+    let frame = 0;
+    const schedule = (): void => {
+      if (frame) return;
+      frame = typeof requestAnimationFrame === 'function' ? requestAnimationFrame(() => {
+        frame = 0;
+        check();
+      }) : (check(), 0);
+    };
     check();
-    const observer = new MutationObserver(check);
-    observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-modal'] });
-    window.addEventListener('resize', check);
-    window.addEventListener('orientationchange', check);
-    document.addEventListener('focusin', check);
-    document.addEventListener('focusout', check);
+    const observer = new MutationObserver(schedule);
+    observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-modal', 'data-cat-cover'] });
+    window.addEventListener('resize', schedule);
+    window.addEventListener('orientationchange', schedule);
+    document.addEventListener('focusin', schedule);
+    document.addEventListener('focusout', schedule);
     return () => {
+      if (frame && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(frame);
       observer.disconnect();
-      window.removeEventListener('resize', check);
-      window.removeEventListener('orientationchange', check);
-      document.removeEventListener('focusin', check);
-      document.removeEventListener('focusout', check);
+      window.removeEventListener('resize', schedule);
+      window.removeEventListener('orientationchange', schedule);
+      document.removeEventListener('focusin', schedule);
+      document.removeEventListener('focusout', schedule);
     };
   }, []);
   return covered;
@@ -111,6 +135,7 @@ export default function CatCompanion() {
   const [bubble, setBubble] = useState<string | null>(null);
   const covered = useCovered();
   const reduced = useReducedMotion();
+  const staticOnly = isCatStatic();
 
   const stateRef = useRef(state);
   stateRef.current = state;
@@ -151,7 +176,7 @@ export default function CatCompanion() {
         if (!reaction) return;
         if (!current.celebrationEnabled && CELEBRATION_EVENTS.has(raw as CatEventName)) return;
         applyState(reaction.state, reaction.holdMs);
-        if (reaction.sound) playCatSound(reaction.sound, { settings: current, now });
+        if (reaction.sound && !staticOnly) playCatSound(reaction.sound, { settings: current, now });
       }),
     [],
   );
@@ -246,7 +271,7 @@ export default function CatCompanion() {
         tabIndex={covered ? -1 : 0}
         onClick={() => dispatchCatEvent('pet')}
       >
-        {reduced ? (
+        {reduced || staticOnly ? (
           face
         ) : (
           <CatAnimation state={state} size={sizePx} paused={covered} fallback={face} />

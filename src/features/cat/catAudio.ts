@@ -34,6 +34,9 @@ const elements = new Map<CatSoundId, HTMLAudioElement>();
 let lastAnyAt = -Infinity;
 const lastAt: Partial<Record<CatSoundId, number>> = {};
 let lastError = '';
+/** 是否已经借一次用户手势把 3 个音效都「摸」过一遍（移动端定时器触发的播放要靠这个解锁）。 */
+let unlocked = false;
+const ALL_SOUNDS: CatSoundId[] = ['meow', 'purr', 'chime'];
 
 export interface PlayCatSoundOptions {
   now?: number;
@@ -60,6 +63,38 @@ function audioElement(id: CatSoundId, volumePct: number): HTMLAudioElement | nul
     return el;
   } catch {
     return null;
+  }
+}
+
+/**
+ * 移动端浏览器只放行「用户手势里」发起的播放，定时器里直接 play() 会被拦（专注到点的短铃就是这样）。
+ * 第一次真正出声一定是用户点出来的（开音效的试听、试听按钮、摸猫），趁这次手势把其余音效静音播一下再停，
+ * 它们就算被这个手势「解锁」过了，之后定时器里再播就不会被拦。只做一次，不占冷却、不出声。
+ */
+function primeOthers(skip: CatSoundId): void {
+  for (const key of ALL_SOUNDS) {
+    if (key === skip) continue;
+    const el = audioElement(key, 0);
+    if (!el) continue;
+    try {
+      el.muted = true;
+      el.pause();
+      el.currentTime = 0;
+      const played = el.play() as Promise<void> | undefined;
+      const settle = (): void => {
+        try {
+          el.pause();
+          el.currentTime = 0;
+        } catch {
+          // 停不下就算了，静音播完也无害。
+        }
+        el.muted = false;
+      };
+      if (played && typeof played.then === 'function') played.then(settle, () => { el.muted = false; });
+      else settle();
+    } catch {
+      el.muted = false;
+    }
   }
 }
 
@@ -94,6 +129,10 @@ export function playCatSound(id: CatSoundId, opts: PlayCatSoundOptions = {}): Ca
         lastError = `blocked:${id}:${String(error)}`;
       });
     }
+    if (!unlocked) {
+      unlocked = true;
+      primeOthers(id);
+    }
     return { played: true };
   } catch (error) {
     lastError = `error:${id}:${String(error)}`;
@@ -117,4 +156,5 @@ export function resetCatAudio(): void {
   lastAnyAt = -Infinity;
   for (const key of Object.keys(lastAt) as CatSoundId[]) delete lastAt[key];
   lastError = '';
+  unlocked = false;
 }

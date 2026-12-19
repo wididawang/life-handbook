@@ -278,7 +278,7 @@ function MealSheet({
 }) {
   const [value, setValue] = useState(text);
   return (
-    <div className="meal-mask" onClick={onClose}>
+    <div className="meal-mask" data-cat-cover onClick={onClose}>
       <div className="meal-sheet" onClick={(e) => e.stopPropagation()} role="dialog" aria-label={`改${MEAL_LABELS[index]}`}>
         <p className="meal-sheet-title">改{MEAL_LABELS[index]}</p>
         <textarea

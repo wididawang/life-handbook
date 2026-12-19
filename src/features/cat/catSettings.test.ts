@@ -3,6 +3,8 @@ import {
   CAT_DEFAULT_SETTINGS,
   CAT_SETTINGS_EVENT,
   CAT_SETTINGS_KEY,
+  LEGACY_CAT_ANIM_KEY,
+  LEGACY_CAT_DENSITY_KEY,
   LEGACY_CAT_SOUND_KEY,
   clampCatVolume,
   onCatSettingsChange,
@@ -59,9 +61,25 @@ describe('catSettings', () => {
       interactionLevel: 'normal',
       dailyGreeting: true,
       celebrationEnabled: true,
+      density: 'max',
+      animEnabled: true,
       updatedAt: 0,
     });
     expect(s.soundEnabled).toBe(CAT_DEFAULT_SETTINGS.soundEnabled);
+  });
+
+  it('migrates legacy density and anim keys, and the new fields win once written', () => {
+    const legacy = stubStorage({ [LEGACY_CAT_DENSITY_KEY]: 'light', [LEGACY_CAT_ANIM_KEY]: '0' });
+    expect(readCatSettings(legacy.storage)).toMatchObject({ density: 'light', animEnabled: false });
+    // 新键里已写明 density / animEnabled 后，旧键不再影响。
+    legacy.data.set(CAT_SETTINGS_KEY, JSON.stringify({ version: 1, density: 'standard', animEnabled: true }));
+    expect(readCatSettings(legacy.storage)).toMatchObject({ density: 'standard', animEnabled: true });
+    // 非法旧密度值不生效，动画旧键默认仍为开。
+    const junk = stubStorage({ [LEGACY_CAT_DENSITY_KEY]: 'gigantic', [LEGACY_CAT_ANIM_KEY]: '1' });
+    expect(readCatSettings(junk.storage)).toMatchObject({ density: 'max', animEnabled: true });
+    // 写一次就把旧值固化进新键。
+    writeCatSettings({ volume: 50 }, legacy.storage);
+    expect(JSON.parse(legacy.data.get(CAT_SETTINGS_KEY) ?? '{}')).toMatchObject({ density: 'standard', animEnabled: true });
   });
 
   it('falls back to defaults on broken JSON', () => {
@@ -90,6 +108,8 @@ describe('catSettings', () => {
       interactionLevel: 'normal',
       dailyGreeting: true,
       celebrationEnabled: true,
+      density: 'max',
+      animEnabled: true,
       updatedAt: 0,
     });
   });

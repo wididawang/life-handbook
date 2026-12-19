@@ -18,6 +18,7 @@ class FakeAudio {
   volume = 1;
   currentTime = 9;
   playbackRate = 1;
+  muted = false;
   playCalls = 0;
   constructor(src: string) {
     this.src = src;
@@ -106,6 +107,28 @@ describe('catAudio', () => {
     await Promise.resolve();
     await Promise.resolve();
     expect(catAudioDiagnostic()).toContain('blocked:meow');
+  });
+
+  it('primes the other sounds muted on the first real play, and only once', () => {
+    playCatSound('meow', { now: 1000, settings: loud });
+    const names = FakeAudio.all.map((a) => a.src.split('/').pop());
+    expect(names).toEqual(['cat-meow-soft.mp3', 'cat-purr-soft.mp3', 'cat-happy-chime.mp3']);
+    expect(FakeAudio.all[0].muted).toBe(false);
+    expect(FakeAudio.all.slice(1).map((a) => a.muted)).toEqual([true, true]);
+    expect(FakeAudio.all.slice(1).map((a) => a.playCalls)).toEqual([1, 1]);
+    // 第二次真正播放不重复预热。
+    const before = FakeAudio.all.reduce((n, a) => n + a.playCalls, 0);
+    playCatSound('purr', { now: 5000, settings: loud });
+    const after = FakeAudio.all.reduce((n, a) => n + a.playCalls, 0);
+    expect(after).toBe(before + 1);
+  });
+
+  it('does not prime when nothing can play yet', () => {
+    expect(playCatSound('meow', { now: 0 }).played).toBe(false);
+    expect(FakeAudio.all).toHaveLength(0);
+    const quiet: CatSettings = { ...loud, volume: 0 };
+    expect(previewCatSound('meow', quiet).played).toBe(false);
+    expect(FakeAudio.all).toHaveLength(0);
   });
 
   it('reports no-audio when the environment has no Audio', () => {

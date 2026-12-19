@@ -313,7 +313,8 @@ async function shoot(browser, base, item) {
 
   await page.clock.setFixedTime(new Date(FIXED_TIME));
 
-  await page.goto(`${base}/?tab=${item.tab}`, { waitUntil: 'load' });
+  // catStatic=1：把全局猫咪固定成静态猫脸，Lottie 逐帧动画不会让截图落在随机帧上。
+  await page.goto(`${base}/?tab=${item.tab}&catStatic=1`, { waitUntil: 'load' });
   await page.waitForFunction(() => !document.getElementById('boot'), null, { timeout: 15000 });
   await page.waitForLoadState('networkidle').catch(() => {});
   await page.evaluate(() => document.fonts.ready).catch(() => {});

@@ -63,7 +63,7 @@ function PhotoWall({ items }: { items: WallItem[] }) {
         })}
       </div>
       {big && (
-        <div className="photo-mask" onClick={() => setBig(null)} role="dialog" aria-label="看大图">
+        <div className="photo-mask" data-cat-cover onClick={() => setBig(null)} role="dialog" aria-label="看大图">
           <img src={big} alt="" />
         </div>
       )}

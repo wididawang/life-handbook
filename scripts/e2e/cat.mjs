@@ -114,7 +114,7 @@ function trackAudio() {
     log.created.push(String(src));
     const orig = el.play.bind(el);
     el.play = function () {
-      log.plays.push({ src: String(src), at: Date.now() });
+      log.plays.push({ src: String(src), at: Date.now(), muted: el.muted === true });
       return orig();
     };
     return el;
@@ -160,7 +160,8 @@ const waitCatState = (page, want, timeout = 9000) =>
     { timeout },
   );
 const audioLog = (page) => page.evaluate(() => ({ created: [...window.__catAudio.created], plays: [...window.__catAudio.plays] }));
-const playsOf = (log, part) => log.plays.filter((item) => item.src.includes(part)).length;
+// 只数「真出声」的播放：静音预热（muted）不算，它们是给移动端定时器播放解锁用的。
+const playsOf = (log, part) => log.plays.filter((item) => !item.muted && item.src.includes(part)).length;
 
 function overlap(a, b) {
   if (!a || !b) return false;
@@ -289,6 +290,20 @@ async function main() {
     await page.keyboard.press('Escape');
     await page.waitForTimeout(200);
 
+    // 没有 aria-modal 的遮挡层（饮食备注、看大图、下载进度）统一挂 data-cat-cover
+    await page.evaluate(() => {
+      const box = document.createElement('div');
+      box.id = 'e2e-cover';
+      box.dataset.catCover = '';
+      document.body.appendChild(box);
+    });
+    await page.waitForTimeout(120);
+    const coverAway = (await page.locator('.cat-companion').getAttribute('class')).includes('is-away');
+    await page.evaluate(() => document.getElementById('e2e-cover')?.remove());
+    await page.waitForTimeout(120);
+    const coverBack = !(await page.locator('.cat-companion').getAttribute('class')).includes('is-away');
+    check('带 data-cat-cover 的遮罩也收起猫咪、移除后回来', coverAway && coverBack, `${coverAway}/${coverBack}`);
+
     // ═══ D. 业务事件：完成任务 → happy ═══
     await waitCatState(page, 'idle', 8000).catch(() => {});
     const deckBtn = page.getByRole('button', { name: '逐项处理', exact: true });
@@ -335,10 +350,17 @@ async function main() {
     await soundSwitch.click();
     await page.waitForTimeout(300);
     const afterOn = await audioLog(page);
+    const loudAfterOn = afterOn.plays.filter((p) => !p.muted);
     check(
       '开启音效时试听一声轻喵',
-      playsOf(afterOn, 'cat-meow-soft.mp3') === 1 && afterOn.plays[afterOn.plays.length - 1].src.includes('cat-meow-soft.mp3'),
+      playsOf(afterOn, 'cat-meow-soft.mp3') === 1 && loudAfterOn.length === 1 && loudAfterOn[0].src.includes('cat-meow-soft.mp3'),
       afterOn.plays.map((p) => p.src).join(','),
+    );
+    check(
+      '首次出声时顺带静音预热其余音效（移动端定时器播放靠这一步解锁）',
+      afterOn.plays.filter((p) => p.muted && p.src.includes('cat-purr-soft.mp3')).length === 1 &&
+        afterOn.plays.filter((p) => p.muted && p.src.includes('cat-happy-chime.mp3')).length === 1,
+      afterOn.plays.map((p) => `${p.src.split('/').pop()}${p.muted ? '(muted)' : ''}`).join(','),
     );
     const storedAfterOn = await page.evaluate(() => JSON.parse(localStorage.getItem('lc_cat_settings_v1') || '{}'));
     check(

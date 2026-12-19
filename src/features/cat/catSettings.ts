@@ -3,6 +3,12 @@ export const CAT_SETTINGS_KEY = 'lc_cat_settings_v1';
 export const CAT_SETTINGS_EVENT = 'lc-cat-settings-change';
 /** 旧版「猫叫音效」开关，只用于首次迁移和同步，新逻辑以 lc_cat_settings_v1 为准。 */
 export const LEGACY_CAT_SOUND_KEY = 'lc_cat_sound_v1';
+/** 旧版「猫元素密度」「会动的猫」两个键：只在 lc_cat_settings_v1 里没有对应字段时兜底读取（一次性迁移）。 */
+export const LEGACY_CAT_DENSITY_KEY = 'lc_cat_density_v1';
+export const LEGACY_CAT_ANIM_KEY = 'lc_cat_anim_v1';
+
+/** 与 core/catStyle 的 CatDensity 同值；这里只引类型，运行时互不依赖。 */
+export type CatDensity = 'light' | 'standard' | 'max';
 
 export type CatSize = 'small' | 'standard';
 export type CatInteractionLevel = 'low' | 'normal';
@@ -17,6 +23,10 @@ export interface CatSettings {
   interactionLevel: CatInteractionLevel;
   dailyGreeting: boolean;
   celebrationEnabled: boolean;
+  /** 猫元素密度，原 lc_cat_density_v1，默认「满」。 */
+  density: CatDensity;
+  /** 猫还会不会动（装饰猫动画与会动的猫），原 lc_cat_anim_v1，默认开。 */
+  animEnabled: boolean;
   updatedAt: number;
 }
 
@@ -29,6 +39,8 @@ export const CAT_DEFAULT_SETTINGS: Readonly<CatSettings> = Object.freeze({
   interactionLevel: 'normal',
   dailyGreeting: true,
   celebrationEnabled: true,
+  density: 'max',
+  animEnabled: true,
   updatedAt: 0,
 });
 
@@ -57,14 +69,25 @@ export function clampCatVolume(raw: unknown): number {
   return Math.min(100, Math.max(0, Math.round(raw)));
 }
 
+function isDensity(value: unknown): value is CatDensity {
+  return value === 'light' || value === 'standard' || value === 'max';
+}
+
 /**
  * 逐字段校验：哪个字段不合法就只回退那一个字段的默认值。
  * legacySoundOn 只在「从来没存过新设置」的首次迁移里为 true，让旧版明确开过音效的用户不突然变哑。
+ * legacy 是旧键 lc_cat_density_v1 / lc_cat_anim_v1 的值：新设置里缺这个字段时拿它兜底，写回一次后就以新键为准。
  */
-export function sanitizeCatSettings(raw: unknown, legacySoundOn = false): CatSettings {
+export function sanitizeCatSettings(
+  raw: unknown,
+  legacySoundOn = false,
+  legacy: { density?: CatDensity; animEnabled?: boolean } = {},
+): CatSettings {
   const fallback: CatSettings = {
     ...CAT_DEFAULT_SETTINGS,
     soundEnabled: legacySoundOn ? true : CAT_DEFAULT_SETTINGS.soundEnabled,
+    density: legacy.density ?? CAT_DEFAULT_SETTINGS.density,
+    animEnabled: legacy.animEnabled ?? CAT_DEFAULT_SETTINGS.animEnabled,
   };
   if (!isObj(raw)) return fallback;
   // 未来版本的结构不猜，整份回退默认。
@@ -85,6 +108,8 @@ export function sanitizeCatSettings(raw: unknown, legacySoundOn = false): CatSet
       typeof raw.celebrationEnabled === 'boolean'
         ? raw.celebrationEnabled
         : fallback.celebrationEnabled,
+    density: isDensity(raw.density) ? raw.density : fallback.density,
+    animEnabled: typeof raw.animEnabled === 'boolean' ? raw.animEnabled : fallback.animEnabled,
     updatedAt:
       typeof raw.updatedAt === 'number' && Number.isFinite(raw.updatedAt) && raw.updatedAt >= 0
         ? raw.updatedAt
@@ -92,17 +117,27 @@ export function sanitizeCatSettings(raw: unknown, legacySoundOn = false): CatSet
   };
 }
 
+function readLegacyExtras(store: Storage | null): { density?: CatDensity; animEnabled?: boolean } {
+  const density = readRaw(LEGACY_CAT_DENSITY_KEY, store);
+  const anim = readRaw(LEGACY_CAT_ANIM_KEY, store);
+  return {
+    ...(isDensity(density) ? { density } : {}),
+    ...(anim !== null ? { animEnabled: anim !== '0' } : {}),
+  };
+}
+
 /** 读设置；没存过时看旧开关：存过 '1' 的迁移为开启，其余（新装用户）按方案默认静音。 */
 export function readCatSettings(store: Storage | null = storeOrNull()): CatSettings {
+  const legacy = readLegacyExtras(store);
   const text = readRaw(CAT_SETTINGS_KEY, store);
   if (text !== null) {
     try {
-      return sanitizeCatSettings(JSON.parse(text));
+      return sanitizeCatSettings(JSON.parse(text), false, legacy);
     } catch {
-      return { ...CAT_DEFAULT_SETTINGS };
+      return sanitizeCatSettings(null, false, legacy);
     }
   }
-  return sanitizeCatSettings(null, readRaw(LEGACY_CAT_SOUND_KEY, store) === '1');
+  return sanitizeCatSettings(null, readRaw(LEGACY_CAT_SOUND_KEY, store) === '1', legacy);
 }
 
 function emit(): void {
