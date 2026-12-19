@@ -20,8 +20,9 @@
 
 .cat-bowl {
   display: block;
-  width: 132px;
-  height: 120px;
+  /* 跟着 .ring-wrap 在窄屏一起缩（104/92），不再撑破猫碗框被 hero 裁掉右边。 */
+  width: 100%;
+  height: 100%;
   color: var(--accent);
   filter: drop-shadow(0 10px 20px rgba(99, 215, 245, 0.22));
 }

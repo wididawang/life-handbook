@@ -209,6 +209,9 @@ function auditPage() {
     // SVG 里的 path/g 边界是几何边界，描边和变换会伸到 viewBox 外面，量它没有意义；
     // 圆环进度条就属于这种，跟着动画状态还会飘。
     if (box.ownerSVGElement) continue;
+    // .ac 是会动的猫：外框故意 overflow:hidden，里面的播放台按 zoom 放大裁掉动画四周的留白，
+    // 这是组件设计（AnimatedCat.tsx），不算布局裁切。
+    if (box.closest('.ac')) continue;
     const style = getComputedStyle(box);
     const clipsX = /hidden|clip/.test(style.overflowX);
     const clipsY = /hidden|clip/.test(style.overflowY);
@@ -233,7 +236,7 @@ function auditPage() {
 
     // 先看元素。纯元素越界多半是「整个块被推出去了」。
     for (const el of box.querySelectorAll('*')) {
-      if (el.ownerSVGElement) continue;
+      if (el.ownerSVGElement || el.closest('.ac')) continue;
       const rect = el.getBoundingClientRect();
       if (rect.width <= 0 || rect.height <= 0) continue;
       const dir = eaten(rect, el);
