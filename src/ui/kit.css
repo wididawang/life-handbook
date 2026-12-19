@@ -29,9 +29,6 @@
   border-radius: var(--r-md);
   background: var(--surface-glass);
 }
-.os-empty-cat {
-  margin: 0 auto 8px;
-}
 .os-empty-title {
   margin: 0 0 4px;
   font-weight: 600;
@@ -361,9 +358,5 @@
 .os-pill.danger {
   background: var(--danger-soft);
   color: var(--danger);
-}
-.os-empty-cat {
-  width: 92px;
-  height: 92px;
 }
 

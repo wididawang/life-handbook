@@ -1,8 +1,6 @@
 // 通用小部件：弹层、进度条、分段切换、空状态。样式在 kit.css。
 import { useEffect, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { CatFace } from './cats';
-import { AnimatedCat } from './AnimatedCat';
 import './kit.css';
 
 export function ProgressBar({
@@ -68,15 +66,6 @@ export function EmptyState({
 }) {
   return (
     <div className="os-empty">
-      <AnimatedCat
-        tone="cream"
-        mood="sleepy"
-        size={92}
-        className="os-empty-cat"
-        label="趴着打盹的年糕"
-        pettable
-        fallback={<CatFace tone="cream" mood="sleepy" size={84} />}
-      />
       <p className="os-empty-title">{title}</p>
       {hint && <p className="hint">{hint}</p>}
       {action}

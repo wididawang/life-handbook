@@ -7,7 +7,6 @@ import { addDays, keyOf, parseKey, pct } from '../../core/time';
 import { useLifeOs } from '../../core/useLifeOs';
 import { useTodayKey } from '../../core/useToday';
 import { EmptyState, Segmented } from '../../ui/kit';
-import { dispatchCatEvent } from '../cat/catEvents';
 import './insight.css';
 
 const MOOD_WORDS = ['', '很低', '偏低', '一般', '不错', '很好'];
@@ -46,7 +45,6 @@ function DayReviewPanel({ store }: { store: LifeStore }) {
     const answers: [string, string, string] = [a.trim(), b.trim(), c.trim()];
     update((prev) => saveReview(prev, 'day', date, answers));
     setSaved(true);
-    if (answers.some(Boolean)) dispatchCatEvent('review-saved');
   };
 
   return (
@@ -424,7 +422,6 @@ function TrendPanel() {
               const answers: [string, string, string] = [a.trim(), b.trim(), c.trim()];
               update((prev) => saveReview(prev, reviewTab, periodKey, answers));
               setSaved(true);
-              if (answers.some(Boolean)) dispatchCatEvent('review-saved');
             }}
           >
             保存{reviewTab === 'month' ? '月回顾' : '年回顾'}

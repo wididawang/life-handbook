@@ -32,7 +32,7 @@ export function showUpdateProgress(version: string): void {
   root.className = 'upd-overlay';
   root.setAttribute('role', 'progressbar');
   root.setAttribute('aria-label', '下载新版本');
-  // 全局猫咪靠这个属性知道「有弹层盖着」，会先收起来不跟弹层抢点击。
+  // 标记「有弹层盖着」，方便遮罩层判断当前是否处于弹层状态。
   root.setAttribute('data-cat-cover', '');
 
   const card = document.createElement('div');

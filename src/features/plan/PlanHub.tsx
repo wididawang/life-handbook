@@ -32,8 +32,6 @@ import { keyOf, parseKey, todayKey } from '../../core/time';
 import { useLifeOs } from '../../core/useLifeOs';
 import { useTodayKey } from '../../core/useToday';
 import { EmptyState, ProgressBar } from '../../ui/kit';
-import { CatFace } from '../../ui/cats';
-import { dispatchCatEvent } from '../cat/catEvents';
 import PlanPage from './PlanPage';
 import './planhub.css';
 
@@ -65,7 +63,6 @@ function TaskRow({ task, onEditGoal }: { task: OsTask; onEditGoal?: boolean }) {
         aria-pressed={task.status === 'done'}
         onClick={() => {
           update((prev) => toggleOsTask(prev, task.id));
-          if (task.status !== 'done') dispatchCatEvent('task-done');
         }}
       >
         ✓
@@ -949,7 +946,6 @@ function HabitsPanel() {
                     className={`btn btn-sm${done ? '' : ' btn-primary'}`}
                     onClick={() => {
                       update((prev) => toggleHabitDay(prev, h.id, today));
-                      if (!done) dispatchCatEvent('task-done');
                     }}
                   >
                     {done ? '今天已做到' : '今天做到了'}
@@ -1001,7 +997,6 @@ export default function PlanHub({ store }: { store: LifeStore }) {
           <h2>计划</h2>
           <p className="hint">时间表、收件箱、日历、目标、项目和习惯，按你的方式组合。</p>
         </div>
-        <CatFace tone="orange" mood="open" size={34} className="cat-deco" />
       </div>
       <nav className="os-tabs" aria-label="计划分区">
         {VIEWS.map((v) => (

@@ -28,10 +28,8 @@ import { isSettled } from '../today/deck';
 import { planFor, statusOf } from '../../core/plan';
 import type { PlanItem, TaskStatus } from '../../core/types';
 import { BottomSheet, EmptyState, ProgressBar } from '../../ui/kit';
-import { CatFace } from '../../ui/cats';
 import { Toast } from '../../ui/Toast';
 import { useFlash } from '../../ui/useFlash';
-import { dispatchCatEvent } from '../cat/catEvents';
 import './cockpit.css';
 
 interface Props {
@@ -51,24 +49,16 @@ function FocusTimer() {
   const [now, setNow] = useState(Date.now());
   const focus = os.focus;
 
-  const startAt = focus?.startAt ?? 0;
-
   useEffect(() => {
     if (!focus) return;
     const timer = window.setInterval(() => setNow(Date.now()), 30_000);
     return () => window.clearInterval(timer);
   }, [focus]);
 
-  // 进入专注（不管是刚点的还是刷新后还在计时）：左下角猫咪切成安静坐班。
-  useEffect(() => {
-    if (startAt) dispatchCatEvent('focus-start');
-  }, [startAt]);
-
   useEffect(() => {
     if (!focus) return;
     if (Date.now() - focus.startAt >= focus.plannedMin * 60_000) {
       update((prev) => stopFocus(prev, true));
-      dispatchCatEvent('focus-end');
     }
   }, [focus, now, update]);
 
@@ -90,7 +80,6 @@ function FocusTimer() {
           className="btn btn-sm btn-primary"
           onClick={() => {
             update((prev) => stopFocus(prev, true));
-            dispatchCatEvent('focus-end');
           }}
         >
           完成
@@ -100,7 +89,6 @@ function FocusTimer() {
           className="btn btn-sm"
           onClick={() => {
             update((prev) => stopFocus(prev, false));
-            dispatchCatEvent('focus-cancel');
           }}
         >
           提前结束
@@ -195,7 +183,6 @@ function FocusWidget({ store }: { store: LifeStore }) {
                   onClick={() => {
                     update((prev) => toggleOsTask(prev, t.id));
                     if (t.status !== 'done') {
-                      dispatchCatEvent('task-done');
                       setJustDone(t.id);
                       setNotice(`完成了：${t.title.slice(0, 18)}`, {
                         label: '撤销',
@@ -367,7 +354,6 @@ function HabitsWidget({ onGoPlan }: { onGoPlan?: () => void }) {
                   aria-pressed={done}
                   onClick={() => {
                     update((prev) => toggleHabitDay(prev, h.id, today));
-                    if (!done) dispatchCatEvent('task-done');
                     setNotice(done ? '已取消今天的打卡' : '记下了');
                   }}
                 >
@@ -582,7 +568,6 @@ export default function Cockpit({ store, onGoTab }: Props) {
     <section className="cockpit" aria-label="今日驾驶舱">
       <div className="cockpit-bar">
         <span className="cockpit-bar-title">
-          <CatFace tone="calico" mood="open" size={22} className="cockpit-cat" />
           今日驾驶舱
         </span>
         <button type="button" className="btn btn-sm" onClick={() => setLayoutOpen(true)}>
