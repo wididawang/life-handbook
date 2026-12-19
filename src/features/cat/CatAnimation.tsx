@@ -1,35 +1,10 @@
-// 猫咪动画台：按状态切本地 Lottie，播放器动态加载；失败退回静态猫，切走/不可见/被遮住就暂停或销毁。
+// 猫咪伙伴的舞台：静止状态循环播实拍视频，动作状态显示实拍半身图 + CSS 微动效。
+// 失败或加载中退回静态猫脸；弹层打开、切到后台、滚出屏幕时暂停。
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { CAT_CLIPS } from './catClips';
 import type { CatState } from './catEvents';
 
 const BASE = import.meta.env.BASE_URL;
-
-type LottieModule = typeof import('lottie-web/build/player/lottie_light');
-type Player = ReturnType<LottieModule['default']['loadAnimation']>;
-
-let lottiePromise: Promise<LottieModule> | null = null;
-const textCache = new Map<string, Promise<string>>();
-
-function loadLottie(): Promise<LottieModule> {
-  lottiePromise = lottiePromise ?? import('lottie-web/build/player/lottie_light');
-  return lottiePromise;
-}
-
-// 缓存原始 JSON 文本：lottie 播放时会改动画对象，每次从文本重新 parse 一份新对象给它，
-// 比每次 JSON.parse(JSON.stringify(data)) 深拷贝整份对象便宜，也不用把解析好的对象常驻内存。
-function loadClipText(file: string): Promise<string> {
-  const hit = textCache.get(file);
-  if (hit) return hit;
-  const task = fetch(`${BASE}${file}`).then((res) => {
-    if (!res.ok) throw new Error(`猫动画 ${res.status}`);
-    return res.text();
-  });
-  textCache.set(file, task);
-  // 失败了别把坏结果留在缓存里，下次事件还能再试。
-  task.catch(() => textCache.delete(file));
-  return task;
-}
 
 interface Props {
   state: CatState;
@@ -41,65 +16,38 @@ interface Props {
   className?: string;
 }
 
+type Status = 'loading' | 'ready' | 'failed';
+
 export function CatAnimation({ state, size, paused = false, fallback = null, className = '' }: Props) {
   const rootRef = useRef<HTMLDivElement | null>(null);
-  const hostRef = useRef<HTMLDivElement | null>(null);
-  const playerRef = useRef<Player | null>(null);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
   const pausedRef = useRef(paused);
   pausedRef.current = paused;
   const visibleRef = useRef(true);
-  const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading');
+  const look = CAT_CLIPS[state];
+  const [status, setStatus] = useState<Status>(() => (look.video ? 'loading' : 'ready'));
 
-  const sync = (): void => {
-    const anim = playerRef.current;
-    if (!anim) return;
-    if (pausedRef.current || document.hidden || !visibleRef.current) anim.pause();
-    else anim.play();
-  };
-
+  // 换片：有视频就重新等首帧，换成静态图就直接算就绪。
   useEffect(() => {
-    const clip = CAT_CLIPS[state];
-    const host = hostRef.current;
-    let alive = true;
-    let item: Player | null = null;
-    setStatus('loading');
-    if (host) host.replaceChildren();
+    setStatus(look.video ? 'loading' : 'ready');
+  }, [look.video]);
 
-    (async () => {
-      try {
-        const [{ default: lottie }, text] = await Promise.all([loadLottie(), loadClipText(clip.file)]);
-        if (!alive || !host) return;
-        const anim = lottie.loadAnimation({
-          container: host,
-          renderer: 'svg',
-          loop: clip.loop,
-          autoplay: false,
-          // 每次从缓存文本 parse 一份新对象：状态来回切不会互相污染。
-          animationData: JSON.parse(text) as object,
-          initialSegment: clip.segment,
-          rendererSettings: { preserveAspectRatio: 'xMidYMid meet', progressiveLoad: true },
-        });
-        item = anim;
-        playerRef.current = anim;
-        anim.play();
-        if (pausedRef.current || document.hidden || !visibleRef.current) anim.pause();
-        if (alive) setStatus('ready');
-      } catch {
-        if (alive) setStatus('failed');
-      }
-    })();
-
-    return () => {
-      alive = false;
-      if (playerRef.current === item) playerRef.current = null;
-      item?.destroy();
-    };
-  }, [state]);
+  // 弹层打开、切后台、滚出屏幕时暂停视频；回来后接着播。
+  const sync = (): void => {
+    const el = videoRef.current;
+    if (!el) return;
+    if (pausedRef.current || document.hidden || !visibleRef.current) {
+      el.pause();
+      return;
+    }
+    const p = el.play();
+    if (p && typeof p.catch === 'function') p.catch(() => {});
+  };
 
   useEffect(() => {
     sync();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [paused, status]);
+  }, [paused, state, status]);
 
   useEffect(() => {
     const host = rootRef.current;
@@ -122,14 +70,48 @@ export function CatAnimation({ state, size, paused = false, fallback = null, cla
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const showFallback = status !== 'ready' && Boolean(fallback);
+
   return (
     <div
       ref={rootRef}
       className={`cat-anim${className ? ` ${className}` : ''}`}
       style={{ width: size, height: size }}
+      data-paused={paused ? '1' : undefined}
     >
-      <div ref={hostRef} className="cat-anim-stage" data-status={status} aria-hidden="true" />
-      {status !== 'ready' && fallback ? <div className="cat-anim-fallback">{fallback}</div> : null}
+      <div className="cat-anim-stage" data-kind={look.video ? 'video' : 'photo'} data-status={status} aria-hidden="true">
+        {look.video ? (
+          <video
+            key={look.video}
+            ref={videoRef}
+            className="cat-anim-video"
+            src={`${BASE}${look.video}`}
+            poster={look.poster ? `${BASE}${look.poster}` : undefined}
+            muted
+            loop
+            playsInline
+            preload="auto"
+            disablePictureInPicture
+            tabIndex={-1}
+            onLoadedData={() => setStatus('ready')}
+            onCanPlay={() => setStatus('ready')}
+            onError={() => setStatus('failed')}
+          />
+        ) : (
+          <img
+            key={look.photo}
+            className="cat-anim-photo"
+            data-motion={look.motion}
+            src={`${BASE}${look.photo}`}
+            alt=""
+            draggable={false}
+            decoding="async"
+            onLoad={() => setStatus('ready')}
+            onError={() => setStatus('failed')}
+          />
+        )}
+      </div>
+      {showFallback ? <div className="cat-anim-fallback">{fallback}</div> : null}
     </div>
   );
 }

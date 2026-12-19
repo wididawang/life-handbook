@@ -32,8 +32,8 @@ import './cat.css';
 const COVER_SELECTOR = '[data-cat-cover], [aria-modal="true"]';
 
 /**
- * 仅供测试：URL 带 ?catStatic=1 时固定渲染静态猫脸，不加载 Lottie、不发声。
- * 视觉回归截图靠它拿到可复现的画面（Lottie 是 JS 逐帧更新，截到哪一帧不确定）。生产不带这个参数，不生效。
+ * 仅供测试：URL 带 ?catStatic=1 时固定渲染静态猫脸，不播视频、不发声。
+ * 视觉回归截图靠它拿到可复现的画面（视频截到哪一帧不确定）。生产不带这个参数，不生效。
  */
 function isCatStatic(): boolean {
   try {
@@ -162,7 +162,7 @@ export default function CatCompanion() {
     }
   };
 
-  // 设置变了立刻跟上（关掉就整个不渲染，也不加载播放器）。
+  // 设置变了立刻跟上（关掉就整个不渲染，也不加载视频和图片）。
   useEffect(() => onCatSettingsChange(() => setSettings(readCatSettings())), []);
 
   // 页面事件。
@@ -248,7 +248,7 @@ export default function CatCompanion() {
 
   const sizePx = settings.size === 'small' ? 48 : 64;
   const face = (
-    <CatFace tone="orange" mood={CAT_MOODS[state]} size={Math.round(sizePx * 0.8)} outfit className="cat-companion-face" />
+    <CatFace tone="orange" mood={CAT_MOODS[state]} size={Math.round(sizePx * 0.8)} className="cat-companion-face" />
   );
 
   return (

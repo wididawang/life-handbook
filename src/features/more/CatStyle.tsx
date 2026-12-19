@@ -102,10 +102,10 @@ export default function CatStyle({ store }: { store: LifeStore }) {
             <span aria-hidden="true" />
           </button>
         </div>
-        <p className="hint">开场和空状态里的猫是逐帧动画；关掉就只留静态图标，省电也省流量。</p>
+        <p className="hint">开场里那只是实拍小猫的循环视频；关掉就只留静态实拍图，省电也省流量。</p>
         <div className="cat-preview-row">
-          <AnimatedCat clip="cat3" size={72} label="白猫在饭盆边上" pettable fallback={<CatFace tone="cream" mood="happy" size={44} />} />
-          <AnimatedCat clip="cat2" size={72} label="箱子里探头的小猫" pettable fallback={<CatFace tone="gray" mood="open" size={44} />} />
+          <AnimatedCat tone="calico" mood="happy" size={72} label="小花歪头看你" pettable fallback={<CatFace tone="calico" mood="happy" size={66} />} />
+          <AnimatedCat tone="gray" mood="open" size={72} label="灰灰坐着陪你" pettable fallback={<CatFace tone="gray" mood="open" size={66} />} />
         </div>
       </div>
 
@@ -140,7 +140,7 @@ export default function CatStyle({ store }: { store: LifeStore }) {
             aria-pressed={picked === cat.tone}
             onClick={() => petCat(cat.tone)}
           >
-            <CatFace tone={cat.tone} mood={cat.mood} size={36} outfit />
+            <CatFace tone={cat.tone} mood={cat.mood} size={36} />
             <b>{cat.name}</b>
             <span>{cat.role}</span>
           </button>
@@ -152,7 +152,7 @@ export default function CatStyle({ store }: { store: LifeStore }) {
       <p className="hint cat-roster-sub">{pickedCat.line}</p>
 
       <p className="hint cat-credit">
-        猫动画来自 LottieFiles 免费素材，猫叫录音来自 Wikimedia Commons（CC BY-SA 3.0）。
+        猫照片和视频来自 Pexels 免费素材（可商用，无需署名）；猫叫录音来自 Wikimedia Commons（CC BY-SA 3.0）。
       </p>
     </section>
   );

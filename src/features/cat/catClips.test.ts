@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CAT_ANIMATION_FILES, CAT_CLIPS, CAT_CLIP_FPS, CAT_MOODS } from './catClips';
+import { CAT_CLIPS, CAT_MEDIA_FILES, CAT_MOODS } from './catClips';
 import { CAT_REACTIONS, type CatState } from './catEvents';
 
 const STATES: CatState[] = ['idle', 'greet', 'pet', 'happy', 'celebrate', 'focus', 'sleep', 'empty'];
@@ -11,41 +11,31 @@ describe('catClips', () => {
   });
 
   it('uses local same-origin files only, inside the precached cat folder', () => {
-    for (const file of CAT_ANIMATION_FILES) {
-      expect(file.startsWith('cat/animations/')).toBe(true);
-      expect(file.endsWith('.json')).toBe(true);
+    for (const file of CAT_MEDIA_FILES) {
+      expect(file.startsWith('cat/')).toBe(true);
+      expect(file).toMatch(/\.(mp4|webp)$/);
       expect(file).not.toMatch(/^https?:|^\/\//);
     }
-    expect(CAT_ANIMATION_FILES).toHaveLength(4);
-    expect(new Set(CAT_ANIMATION_FILES).size).toBe(CAT_ANIMATION_FILES.length);
+    // 2 条循环视频 + 2 张视频首帧 + 1 张半身图。
+    expect(CAT_MEDIA_FILES).toHaveLength(5);
+    expect(new Set(CAT_MEDIA_FILES).size).toBe(CAT_MEDIA_FILES.length);
+    expect(CAT_MEDIA_FILES.filter((file) => file.endsWith('.mp4'))).toHaveLength(2);
   });
 
-  it('segments are ordered and cover exactly the expected markers in companion-main', () => {
-    // 与 docs/assets/cat-assets.md 里的 markers 对应，改一处就得两边一起改。
-    expect(CAT_CLIPS.idle.segment).toEqual([0, 99]);
-    expect(CAT_CLIPS.focus.segment).toEqual([100, 235]);
-    expect(CAT_CLIPS.sleep.segment).toEqual([631, 956]);
-    expect(CAT_CLIPS.empty.segment).toEqual([994, 1054]);
-    for (const state of STATES) {
-      const [start, end] = CAT_CLIPS[state].segment;
-      expect(Number.isInteger(start)).toBe(true);
-      expect(Number.isInteger(end)).toBe(true);
-      expect(start).toBeGreaterThanOrEqual(0);
-      expect(end).toBeGreaterThan(start);
-      if (CAT_CLIPS[state].loop) {
-        // 循环段不能长过 60 秒，免得一个片段把整段动画都吞进去。
-        expect((end - start) / CAT_CLIP_FPS).toBeLessThan(60);
-      }
+  it('resting states loop a real video, actions show a still photo with a one-shot motion', () => {
+    for (const resting of ['idle', 'focus', 'sleep', 'empty'] as CatState[]) {
+      const clip = CAT_CLIPS[resting];
+      expect(clip.loop).toBe(true);
+      expect(clip.video).toMatch(/^cat\/video\/.+\.mp4$/);
+      expect(clip.poster).toMatch(/^cat\/video\/.+\.webp$/);
     }
-  });
-
-  it('loops only the resting states; actions and celebrations play once', () => {
-    expect(CAT_CLIPS.idle.loop).toBe(true);
-    expect(CAT_CLIPS.focus.loop).toBe(true);
-    expect(CAT_CLIPS.sleep.loop).toBe(true);
-    expect(CAT_CLIPS.empty.loop).toBe(true);
+    expect(CAT_CLIPS.idle.video).toBe(CAT_CLIPS.focus.video);
+    expect(CAT_CLIPS.sleep.video).not.toBe(CAT_CLIPS.idle.video);
     for (const once of ['greet', 'pet', 'happy', 'celebrate'] as CatState[]) {
-      expect(CAT_CLIPS[once].loop).toBe(false);
+      const clip = CAT_CLIPS[once];
+      expect(clip.loop).toBe(false);
+      expect(clip.video).toBeUndefined();
+      expect(clip.photo).toMatch(/^cat\/real\/.+\.webp$/);
     }
   });
 

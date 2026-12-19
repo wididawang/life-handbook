@@ -115,7 +115,7 @@ export default function CatSettingsCard() {
   };
 
   const previewSize = settings.size === 'small' ? 64 : 86;
-  const face = <CatFace tone="orange" mood={CAT_MOODS[preview]} size={Math.round(previewSize * 0.8)} outfit />;
+  const face = <CatFace tone="orange" mood={CAT_MOODS[preview]} size={Math.round(previewSize * 0.8)} />;
   const levelDesc = LEVEL_OPTIONS.find((item) => item.id === settings.interactionLevel)?.desc ?? '';
   const soundLine = settings.soundEnabled
     ? settings.volume > 0
@@ -129,9 +129,9 @@ export default function CatSettingsCard() {
       <div className="section-head">
         <div>
           <h3>猫咪陪伴</h3>
-          <p className="hint">左下角那只橘猫：会动，也会回应你，默认不出声。不想看见它，关掉开关就行。</p>
+          <p className="hint">左下角那只橘猫：实拍的小猫，待着会动，也会回应你，默认不出声。不想看见它，关掉开关就行。</p>
         </div>
-        <CatFace tone="orange" mood="happy" size={34} className="cat-deco" outfit />
+        <CatFace tone="orange" mood="happy" size={34} className="cat-deco" />
       </div>
 
       <div className="cat-settings-preview">
@@ -165,7 +165,7 @@ export default function CatSettingsCard() {
       <div className="cat-set-row">
         <div>
           <b>显示猫咪伙伴</b>
-          <p className="hint">关掉后左下角不再出现，也不会去加载动画播放器。</p>
+          <p className="hint">关掉后左下角不再出现，也不会去加载视频和图片。</p>
         </div>
         <button
           type="button"
