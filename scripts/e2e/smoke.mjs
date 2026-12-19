@@ -306,6 +306,137 @@ async function main() {
 
 
     await fresh.close();
+
+    // 6. PWA 安装条件 + 离线烟测：注册 SW → 激活接管 → 断网 → 重开
+    // 前面几段把 sw.js 掐掉了（测 dist 本身），这一段反过来，专门测「装了 SW 之后断网还能不能用」。
+    const installCtx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'zh-CN' });
+    const installPage = await installCtx.newPage();
+    await installPage.addInitScript(() => {
+      try {
+        localStorage.setItem('lc_intro_seen_v1', 'v1');
+        localStorage.setItem('lc_install_asked_v1', '9999999999999');
+        localStorage.setItem('lc_build_v1', '1');
+        localStorage.setItem('lc_tips_v1', '1');
+        const d = new Date();
+        const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        localStorage.setItem('lc_plan_day_v1', JSON.stringify({ day, blocks: 0 }));
+      } catch {
+        // 存不下就按默认跑
+      }
+    });
+    await openTab(installPage, `${base}/`);
+
+    // 6a. 安装条件：manifest 拿得到、关键字段齐、图标全在
+    const installInfo = await installPage.evaluate(async () => {
+      const link = document.querySelector('link[rel="manifest"]');
+      const href = link ? link.getAttribute('href') : null;
+      if (!href) return { ok: false, reason: '没有 manifest link' };
+      const res = await fetch(href, { cache: 'no-store' });
+      if (!res.ok) return { ok: false, reason: `manifest ${res.status}` };
+      const data = await res.json();
+      const iconResults = [];
+      for (const icon of data.icons ?? []) {
+        const r = await fetch(new URL(icon.src, new URL(href, location.href)), { cache: 'no-store' });
+        iconResults.push({ src: icon.src, status: r.status });
+      }
+      return { ok: true, data, iconResults };
+    });
+    check('manifest 可读取', installInfo.ok, installInfo.ok ? '' : installInfo.reason);
+    if (installInfo.ok) {
+      const d = installInfo.data;
+      check(
+        'manifest 有 name / start_url / display',
+        Boolean(d.name && d.start_url && ['standalone', 'fullscreen', 'minimal-ui'].includes(d.display)),
+        `${d.name} · ${d.display}`,
+      );
+      const icons = installInfo.iconResults;
+      check(
+        'manifest 图标（含 192 / 512 / maskable）全部可达',
+        icons.length >= 3 &&
+          icons.every((item) => item.status === 200) &&
+          icons.some((item) => /192/.test(item.src)) &&
+          icons.some((item) => /512/.test(item.src)) &&
+          icons.some((item) => /maskable/.test(item.src)),
+        icons.map((item) => `${item.src}:${item.status}`).join(' '),
+      );
+    }
+
+    // 6b. 注册 SW → 激活并接管页面
+    const swState = await installPage
+      .evaluate(async () => {
+        if (!('serviceWorker' in navigator)) return { ok: false, active: false, keys: [], cached: 0, reason: '没有 serviceWorker' };
+        const reg = await Promise.race([
+          navigator.serviceWorker.ready,
+          new Promise((resolve) => setTimeout(() => resolve(null), 20000)),
+        ]);
+        if (!reg) return { ok: false, active: false, keys: [], cached: 0, reason: 'SW ready 超时' };
+        if (!navigator.serviceWorker.controller && reg.waiting) reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+        for (let i = 0; i < 60 && !navigator.serviceWorker.controller; i += 1) {
+          await new Promise((r) => setTimeout(r, 250));
+        }
+        const keys = (await caches.keys()).filter((key) => key.startsWith('life-handbook-'));
+        let cached = 0;
+        if (keys.length) {
+          const cache = await caches.open(keys[keys.length - 1]);
+          cached = (await cache.keys()).length;
+        }
+        return { ok: Boolean(navigator.serviceWorker.controller), active: Boolean(reg.active), keys, cached };
+      })
+      .catch((error) => ({ ok: false, active: false, keys: [], cached: 0, reason: String(error) }));
+    check(
+      '注册 SW → 激活并接管页面',
+      swState.ok && swState.active,
+      `${swState.keys.join(',') || swState.reason} · 缓存 ${swState.cached} 项`,
+    );
+
+    // 6c. 清单里的分包必须全部进了缓存（有幽灵 chunk / 404，这一步或上一步会红）
+    const cachedInfo = await installPage
+      .evaluate(async () => {
+        const manifest = await fetch('./precache-manifest.json', { cache: 'no-store' }).then((r) => r.json());
+        const keys = (await caches.keys()).filter((key) => key.startsWith('life-handbook-'));
+        if (!keys.length) return { total: 0, missing: ['没有缓存'] };
+        const cache = await caches.open(keys[keys.length - 1]);
+        const missing = [];
+        for (const asset of manifest.assets) {
+          const hit = await cache.match(new URL(asset, location.href).toString());
+          if (!hit) missing.push(asset);
+        }
+        return { total: manifest.assets.length, missing };
+      })
+      .catch((error) => ({ total: 0, missing: [String(error)] }));
+    check(
+      '清单里的资源全部进了离线缓存',
+      cachedInfo.total > 0 && cachedInfo.missing.length === 0,
+      `共 ${cachedInfo.total} 项${cachedInfo.missing.length ? '，缺 ' + cachedInfo.missing.join('、') : ''}`,
+    );
+
+    // 6d. 断网 → 重开：能进今天页，入口脚本也能从缓存读出来
+    await installCtx.setOffline(true);
+    let offlineOpened = false;
+    let offlineTabs = 0;
+    let offlineAsset = 0;
+    try {
+      await installPage.reload({ waitUntil: 'load', timeout: 15000 });
+      await installPage.waitForFunction(() => document.getElementById('boot') === null, null, { timeout: 15000 });
+      offlineTabs = await installPage.locator('.tab').count();
+      offlineOpened = (await installPage.locator('.today-brief').count()) === 1;
+      const scriptSrc = await installPage.evaluate(() => {
+        const el = document.querySelector('script[type="module"][src]');
+        return el ? el.getAttribute('src') : '';
+      });
+      offlineAsset = await installPage.evaluate(async (src) => {
+        if (!src) return 0;
+        const res = await fetch(src).catch(() => null);
+        if (!res || !res.ok) return 0;
+        return (await res.arrayBuffer()).byteLength;
+      }, scriptSrc);
+    } catch (error) {
+      console.warn('offline smoke failed', String(error));
+    }
+    check('断网后重开仍能进入今天页', offlineOpened && offlineTabs === 5, `页签 ${offlineTabs}`);
+    check('断网时入口脚本可从缓存读取', offlineAsset > 1000, `${offlineAsset} 字节`);
+    await installCtx.setOffline(false);
+    await installCtx.close();
   } finally {
     await browser.close();
     await new Promise((resolve) => server.close(resolve));
