@@ -36,6 +36,30 @@ jobs:
       - name: Build
         run: npm run build
 
+      # 清单里任何一个 URL 不是 200（幽灵 chunk、漏拷的图）都直接失败，挡住部署
+      - name: Check precache manifest (HEAD 200)
+        run: node scripts/check-precache.mjs
+
+      - name: Cache Playwright browsers
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: pw-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            pw-${{ runner.os }}-
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      # 发布门：smoke（含 PWA 安装条件 + 注册 SW → 激活 → 断网 → 重开）失败直接挡住部署
+      - name: E2E smoke (blocking)
+        run: node scripts/e2e/smoke.mjs
+
+      # cat 还在观察期：失败只报告不挡部署，稳定后删掉 continue-on-error
+      - name: E2E cat (observation)
+        continue-on-error: true
+        run: node scripts/e2e/cat.mjs
+
       # 更新包放在仓库根的 dl/，不进 vite 的 public 目录（否则会被打进 APK，包体越来越大）
       - name: Attach update package
         run: |
