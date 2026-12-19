@@ -198,17 +198,19 @@ export default function CatCompanion() {
     return () => window.clearInterval(timer);
   }, []);
 
-  // 气泡按 Escape 收起，焦点还给猫咪按钮。
+  // 气泡按 Escape 收起，焦点还给猫咪按钮。监听只挂一次（跟着组件走），
+  // 免得气泡刚出现、effect 还没跑时按下 Escape 没人应。
+  const bubbleRef = useRef<string | null>(null);
+  bubbleRef.current = bubble;
   useEffect(() => {
-    if (!bubble) return;
     const onKey = (event: KeyboardEvent): void => {
-      if (event.key !== 'Escape') return;
+      if (event.key !== 'Escape' || !bubbleRef.current) return;
       setBubble(null);
       buttonRef.current?.focus();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [bubble]);
+  }, []);
 
   useEffect(
     () => () => {
