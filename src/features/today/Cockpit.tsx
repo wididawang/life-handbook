@@ -195,6 +195,7 @@ function FocusWidget({ store }: { store: LifeStore }) {
                   onClick={() => {
                     update((prev) => toggleOsTask(prev, t.id));
                     if (t.status !== 'done') {
+                      dispatchCatEvent('task-done');
                       setJustDone(t.id);
                       setNotice(`完成了：${t.title.slice(0, 18)}`, {
                         label: '撤销',
@@ -366,6 +367,7 @@ function HabitsWidget({ onGoPlan }: { onGoPlan?: () => void }) {
                   aria-pressed={done}
                   onClick={() => {
                     update((prev) => toggleHabitDay(prev, h.id, today));
+                    if (!done) dispatchCatEvent('task-done');
                     setNotice(done ? '已取消今天的打卡' : '记下了');
                   }}
                 >

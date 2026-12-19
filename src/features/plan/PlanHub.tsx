@@ -33,6 +33,7 @@ import { useLifeOs } from '../../core/useLifeOs';
 import { useTodayKey } from '../../core/useToday';
 import { EmptyState, ProgressBar } from '../../ui/kit';
 import { CatFace } from '../../ui/cats';
+import { dispatchCatEvent } from '../cat/catEvents';
 import PlanPage from './PlanPage';
 import './planhub.css';
 
@@ -62,7 +63,10 @@ function TaskRow({ task, onEditGoal }: { task: OsTask; onEditGoal?: boolean }) {
         className="os-check"
         aria-label={`${task.status === 'done' ? '撤销完成' : '完成'}：${task.title}`}
         aria-pressed={task.status === 'done'}
-        onClick={() => update((prev) => toggleOsTask(prev, task.id))}
+        onClick={() => {
+          update((prev) => toggleOsTask(prev, task.id));
+          if (task.status !== 'done') dispatchCatEvent('task-done');
+        }}
       >
         ✓
       </button>
@@ -943,7 +947,10 @@ function HabitsPanel() {
                   <button
                     type="button"
                     className={`btn btn-sm${done ? '' : ' btn-primary'}`}
-                    onClick={() => update((prev) => toggleHabitDay(prev, h.id, today))}
+                    onClick={() => {
+                      update((prev) => toggleHabitDay(prev, h.id, today));
+                      if (!done) dispatchCatEvent('task-done');
+                    }}
                   >
                     {done ? '今天已做到' : '今天做到了'}
                   </button>
