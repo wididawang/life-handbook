@@ -19,11 +19,20 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '../..');
 const DIST = path.join(ROOT, 'dist');
 
+// 0.13.0 起：实拍头像 5 张 + 陪伴猫半身图 1 张 + 循环视频 3 条（含首帧占位图 3 张）+ 音效 3 支。
 const CAT_ASSESTS = [
-  'cat/animations/companion-main.json',
-  'cat/animations/companion-greet.json',
-  'cat/animations/companion-pet.json',
-  'cat/animations/companion-happy.json',
+  'cat/real/face-orange.webp',
+  'cat/real/face-ink.webp',
+  'cat/real/face-cream.webp',
+  'cat/real/face-calico.webp',
+  'cat/real/face-gray.webp',
+  'cat/real/bust-orange.webp',
+  'cat/video/companion-idle.mp4',
+  'cat/video/companion-idle.webp',
+  'cat/video/companion-sleep.mp4',
+  'cat/video/companion-sleep.webp',
+  'cat/video/intro-kitten.mp4',
+  'cat/video/intro-kitten.webp',
   'cat/sounds/cat-meow-soft.mp3',
   'cat/sounds/cat-purr-soft.mp3',
   'cat/sounds/cat-happy-chime.mp3',
@@ -176,7 +185,7 @@ async function main() {
   // —— 构建产物：预缓存清单 ——
   const manifest = JSON.parse(await fs.readFile(path.join(DIST, 'precache-manifest.json'), 'utf8'));
   const missingListed = CAT_ASSESTS.filter((file) => !manifest.assets.includes(`./${file}`));
-  check('预缓存清单包含全部 7 个猫咪素材', missingListed.length === 0, missingListed.join('、'));
+  check('预缓存清单包含全部 15 个猫咪素材', missingListed.length === 0, missingListed.join('、'));
   const missingFiles = [];
   for (const file of CAT_ASSESTS) {
     const info = await fs.stat(path.join(DIST, file)).catch(() => null);
@@ -206,13 +215,13 @@ async function main() {
     const catBtn = page.getByRole('button', { name: '猫咪伙伴，点一下摸摸' });
     check('猫咪入口是有名字的 button', (await catBtn.count()) === 1);
 
-    await page.waitForSelector('.cat-companion .cat-anim-stage svg', { timeout: 10000 }).catch(() => {});
-    const svgParts = await page
-      .locator('.cat-companion .cat-anim-stage svg')
+    await page.waitForSelector('.cat-companion .cat-anim-stage video', { timeout: 10000 }).catch(() => {});
+    const videoInfo = await page
+      .locator('.cat-companion .cat-anim-stage video')
       .first()
-      .evaluate((el) => el.childElementCount)
-      .catch(() => 0);
-    check('猫咪动画从本地加载并渲染出画面', svgParts > 0, `svg 子节点 ${svgParts}`);
+      .evaluate((el) => ({ ready: el.readyState, w: el.videoWidth, paused: el.paused, muted: el.muted }))
+      .catch(() => ({ ready: 0, w: 0, paused: true, muted: false }));
+    check('猫咪视频从本地加载并渲染出画面', videoInfo.ready >= 2 && videoInfo.w > 0 && videoInfo.muted, `readyState ${videoInfo.ready} / ${videoInfo.w}px`);
 
     await waitCatState(page, 'greet', 4000).catch(() => {});
     check('当天第一次打开会招手问候', (await catState(page)) === 'greet', `状态 ${await catState(page)}`);
@@ -536,10 +545,10 @@ async function main() {
     check('减少动效时同样默认不出声', (await audioLog(rpage)).plays.length === 0);
     await rctx.close();
 
-    // ═══ K. 容错：动画 / 音效全挂也只降级，不影响主应用 ═══
+    // ═══ K. 容错：视频 / 音效全挂也只降级，不影响主应用 ═══
     const fctx = await newCtx(browser);
     const fpage = await preparePage(fctx, {
-      abort: ['**/cat/animations/**', '**/cat/sounds/**'],
+      abort: ['**/cat/video/**', '**/cat/sounds/**'],
       seed: {
         catSettings: {
           version: 1,
@@ -557,8 +566,8 @@ async function main() {
     await openTab(fpage, `${base}/?tab=today`);
     await fpage.waitForSelector('.cat-companion', { timeout: 5000 });
     await fpage.waitForSelector('.cat-companion .cat-anim-fallback .cat-face', { timeout: 6000 }).catch(() => {});
-    check('动画挂了退回静态猫', (await fpage.locator('.cat-companion .cat-anim-fallback .cat-face').count()) >= 1);
-    check('动画挂了主应用照常（5 个页签 + 今日摘要）', (await fpage.locator('.tab').count()) === 5 && (await fpage.locator('.today-brief').count()) === 1);
+    check('视频挂了退回静态猫', (await fpage.locator('.cat-companion .cat-anim-fallback .cat-face').count()) >= 1);
+    check('视频挂了主应用照常（5 个页签 + 今日摘要）', (await fpage.locator('.tab').count()) === 5 && (await fpage.locator('.today-brief').count()) === 1);
     await fpage.getByRole('button', { name: '猫咪伙伴，点一下摸摸' }).click();
     await waitCatState(fpage, 'pet', 2000).catch(() => {});
     await fpage.waitForTimeout(400);
@@ -603,18 +612,18 @@ async function main() {
       await opage.reload({ waitUntil: 'load', timeout: 15000 });
       await opage.waitForFunction(() => document.getElementById('boot') === null, null, { timeout: 15000 });
       await opage.waitForSelector('.cat-companion', { timeout: 5000 });
-      await opage.waitForSelector('.cat-companion .cat-anim-stage svg', { timeout: 8000 }).catch(() => {});
+      await opage.waitForSelector('.cat-companion .cat-anim-stage video', { timeout: 8000 }).catch(() => {});
       offlineAnim = await opage
-        .locator('.cat-companion .cat-anim-stage svg')
+        .locator('.cat-companion .cat-anim-stage video')
         .first()
-        .evaluate((el) => el.childElementCount)
+        .evaluate((el) => (el.readyState >= 2 ? el.videoWidth : 0))
         .catch(() => 0);
       offlineOk = (await opage.locator('.tab').count()) === 5;
     } catch (error) {
       console.warn('offline reload failed', String(error));
     }
     check('断网刷新仍能打开应用', offlineOk);
-    check('断网时猫咪动画从缓存渲染', offlineAnim > 0, `svg 子节点 ${offlineAnim}`);
+    check('断网时猫咪视频从缓存渲染', offlineAnim > 0, `videoWidth ${offlineAnim}`);
     const offlineAudio = await opage.evaluate(async () => {
       const res = await fetch('./cat/sounds/cat-purr-soft.mp3').then((r) => r.arrayBuffer());
       return res.byteLength;
