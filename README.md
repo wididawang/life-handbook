@@ -6,11 +6,22 @@
 
 ## 当前进度
 
-当前版本：**0.12.1**。版本号唯一来源是 `src/core/version.ts` 的 `APP_VERSION`；`package.json` 的 `version` 与 `android/app/build.gradle` 的 `versionName` 必须与它一致（`src/core/version.test.ts` 在 `npm test` 里校验，不一致直接红）。版本号约定：升版本必须升 `versionCode`；同版本热修复（`versionName` 不变、只升 `versionCode` 重发）也必须升 `versionCode`；`docs/last-version.json` 记录最近一次发布的版本与 `versionCode`，每次发版后更新为实际发布值。测试规则是「版本号不能低于已发布记录；同版本号时 `versionCode` ≥ 已发布值（相等 = 刚发完版，更高 = 热修）；升了版本号则必须大于已发布值」。升版本时改三处版本号 + `versionCode` 递增 + 更新 `APP_BUILD`。`android.yml` 发版时还会校验 tag 必须等于 `v${APP_VERSION}`。
+当前版本：**0.13.0**。版本号唯一来源是 `src/core/version.ts` 的 `APP_VERSION`；`package.json` 的 `version` 与 `android/app/build.gradle` 的 `versionName` 必须与它一致（`src/core/version.test.ts` 在 `npm test` 里校验，不一致直接红）。版本号约定：升版本必须升 `versionCode`；同版本热修复（`versionName` 不变、只升 `versionCode` 重发）也必须升 `versionCode`；`docs/last-version.json` 记录最近一次发布的版本与 `versionCode`，每次发版后更新为实际发布值。测试规则是「版本号不能低于已发布记录；同版本号时 `versionCode` ≥ 已发布值（相等 = 刚发完版，更高 = 热修）；升了版本号则必须大于已发布值」。升版本时改三处版本号 + `versionCode` 递增 + 更新 `APP_BUILD`。`android.yml` 发版时还会校验 tag 必须等于 `v${APP_VERSION}`。
 
-验证基线（2026-12-19，v0.12.1）：`tsc` 0 error / 单测 37 文件 283 用例 / e2e 94 项（smoke 27 + cat 67）；各段历史轮次里出现的测试数字都是当时的历史快照。当前版本的变化见下方版本记录，更早的「稳定性加固」「界面回归」等章节按主题归档。
+验证基线（2026-12-19，v0.13.0）：`tsc` 0 error / 单测 37 文件 282 用例 / e2e 94 项（smoke 27 + cat 67）；各段历史轮次里出现的测试数字都是当时的历史快照。当前版本的变化见下方版本记录，更早的「稳定性加固」「界面回归」等章节按主题归档。
 
-CI 门禁状态（2026-12-19）：e2e 为**观察模式**（`.github/workflows/e2e.yml` 里 `continue-on-error: true`，失败只报告不拦，稳定后再改阻断）；Visual check 不挡发布，但 `visual/baseline/` 还是 2026-12-07 的旧图，优化轮引入静态猫后判红，待在 CI 勾 `rebuild_baseline` 重建。
+CI 门禁状态（2026-12-19）：e2e 为**观察模式**（`.github/workflows/e2e.yml` 里 `continue-on-error: true`，失败只报告不拦，稳定后再改阻断）；Visual check 不挡发布，`visual/baseline/` 目前对应 0.12.1 的静态猫形态，0.13.0 换成写实猫后待在 CI 勾 `rebuild_baseline` 重建。
+
+### 0.13.0 写实猫：全部卡通猫换成实拍
+
+用户反馈 0.12.0 的 Lottie 卡通猫「不灵动、不好看」，这版把界面里所有卡通猫（内联 SVG 猫脸 + Lottie 动画）全换成 Pexels 实拍素材：
+
+- **五只猫头像**：橘子、墨墨、年糕、小花、灰灰各用一张实拍照片，媒体工具抠透明底后裁成 256px 方形 WebP，用在值班室、猫元素小档案、设置卡和页签小图标旁；原来 `outfit` 小装扮（项圈、睡帽、围巾等）随矢量画法一起下线。
+- **左下角陪伴猫**：待着 / 专注 / 空着 循环播放实拍橘猫视频（6 秒静音无声视频，360×360，150 KB），犯困换成闭眼趴睡的实拍视频；摸猫、招手、开心、庆祝用橘猫半身实拍图配轻跳/歪头微动效。
+- **开场页**：换成一只玩线团的小猫实拍循环视频（298 KB，首帧 WebP 占位）。空状态打盹猫用年糕的实拍头像。
+- **省电与降级**：滚出屏幕或切到后台时视频自动暂停；系统开「减少动效」时只显示静态实拍图、不加载视频；视频加载失败退回静态实拍猫；断网时视频与图片走离线缓存照常播放。
+- **音效不变**：三支 Mixkit 音效（轻喵 / 呼噜 / 短铃）与默认静音、防叠音、每日问候、完成反馈开关都沿用 0.12.0。
+- **删掉的东西**：`lottie-web` 依赖、四支 Lottie 动画、旧的白猫/纸箱猫图、`src/types/lottie-light.d.ts`；e2e、预缓存清单与许可登记表同步改成 15 项新素材（`docs/assets/cat-assets.md`）。
 
 重写已完成：五个核心页面、旧数据兼容、离线可用的 PWA，以及 GitHub Pages 自动部署。
 

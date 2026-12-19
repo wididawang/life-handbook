@@ -19,16 +19,18 @@ export function IntroScreen({ onDone }: Props) {
       <div className="intro-paper">
         <p className="intro-kicker">LIFE LOG</p>
         <AnimatedCat
-          clip="cat3"
+          tone="calico"
+          mood="happy"
           size={184}
-          zoom={1.06}
-          className="intro-cat ac-intro"
-          label="白猫在饭盆边上"
+          video="cat/video/intro-kitten.mp4"
+          poster="cat/video/intro-kitten.webp"
+          className="intro-cat"
+          label="扑线团的小猫"
           pettable
           fallback={
             <img
               className="intro-cat-fallback"
-              src={`${import.meta.env.BASE_URL}intro-cat.webp`}
+              src={`${import.meta.env.BASE_URL}cat/video/intro-kitten.webp`}
               alt=""
               width={184}
               height={184}

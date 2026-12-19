@@ -13,8 +13,6 @@ const CORE_OPTIONAL = [
   './icon-512.png',
   './icon-maskable-512.png',
   './favicon-32.png',
-  './cats/cat2.json',
-  './cats/cat3.json',
   './sounds/meow.ogg',
 ];
 
@@ -46,7 +44,7 @@ async function precache() {
   if (!manifestRes.ok) throw new Error(`构建清单拉取失败 ${manifestRes.status}`);
   const manifest = await manifestRes.json();
   if (!Array.isArray(manifest.assets)) throw new Error('构建清单格式不对');
-  // 猫咪素材可降级：动画或音效缺一份只少一只猫，绝不能让整个 SW 安装失败或拖垮主外壳。
+  // 猫咪素材可降级：视频、图片或音效缺一份只少一只猫，绝不能让整个 SW 安装失败或拖垮主外壳。
   const isCatAsset = (url) => /^\.\/cat\//.test(url);
   await putAll(cache, manifest.assets.filter((url) => !isCatAsset(url)), '分包', true);
   await putAll(cache, manifest.assets.filter(isCatAsset), '猫咪', false);

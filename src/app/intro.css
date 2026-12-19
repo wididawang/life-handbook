@@ -186,20 +186,11 @@ html[data-theme="dark"] .intro-quote {
 html[data-theme="dark"] .intro-hint {
     color: rgba(183, 169, 146, 0.7);
   }
-/* 会动的猫：外层留同尺寸的软底，动画在里面播，回落图也沿用同一块底。 */
-.ac-intro {
-  width: 184px;
-  height: 184px;
-  margin: 0 auto 4px;
-  border-radius: 24px;
-  background: #feefd8;
-  box-shadow: 0 14px 30px rgba(176, 106, 34, 0.14);
-  animation: cat-float 4s ease-in-out infinite;
-}
-
+/* 开场小猫的静态占位图（视频加载前/关掉动效/加载失败时显示）。 */
 .intro-cat-fallback {
   width: 184px;
   height: 184px;
   display: block;
   border-radius: 24px;
+  object-fit: cover;
 }
