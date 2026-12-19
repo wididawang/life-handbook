@@ -6,9 +6,9 @@
 
 ## 当前进度
 
-当前版本：**0.12.0**。版本号唯一来源是 `src/core/version.ts` 的 `APP_VERSION`；`package.json` 的 `version` 与 `android/app/build.gradle` 的 `versionName` 必须与它一致（`src/core/version.test.ts` 在 `npm test` 里校验，不一致直接红）。`versionCode` 是整数、必须单调递增。`docs/last-version.json` 记最近一次已发布的版本与 versionCode，`src/core/version.test.ts` 校验「同版本时 versionCode 必须相等，升了版本号则 versionCode 必须大于上次」；升版本时改三处版本号 + versionCode 递增，发版后把 `docs/last-version.json` 更新为新版本。`android.yml` 发版时还会校验 tag 必须等于 `v${APP_VERSION}`。
+当前版本：**0.12.1**。版本号唯一来源是 `src/core/version.ts` 的 `APP_VERSION`；`package.json` 的 `version` 与 `android/app/build.gradle` 的 `versionName` 必须与它一致（`src/core/version.test.ts` 在 `npm test` 里校验，不一致直接红）。版本号约定：升版本必须升 `versionCode`；同版本热修复（`versionName` 不变、只升 `versionCode` 重发）也必须升 `versionCode`；`docs/last-version.json` 记录最近一次发布的版本与 `versionCode`，每次发版后更新为实际发布值。测试规则是「版本号不能低于已发布记录；同版本号时 `versionCode` ≥ 已发布值（相等 = 刚发完版，更高 = 热修）；升了版本号则必须大于已发布值」。升版本时改三处版本号 + `versionCode` 递增 + 更新 `APP_BUILD`。`android.yml` 发版时还会校验 tag 必须等于 `v${APP_VERSION}`。
 
-验证基线（2026-12-19，v0.12.0 + 优化轮 T1–T9）：`tsc` 0 error / 单测 37 文件 280 用例 / e2e 94 项（smoke 27 + cat 67）；各段历史轮次里出现的测试数字都是当时的历史快照。当前版本的变化见下方版本记录，更早的「稳定性加固」「界面回归」等章节按主题归档。
+验证基线（2026-12-19，v0.12.1）：`tsc` 0 error / 单测 37 文件 283 用例 / e2e 94 项（smoke 27 + cat 67）；各段历史轮次里出现的测试数字都是当时的历史快照。当前版本的变化见下方版本记录，更早的「稳定性加固」「界面回归」等章节按主题归档。
 
 CI 门禁状态（2026-12-19）：e2e 为**观察模式**（`.github/workflows/e2e.yml` 里 `continue-on-error: true`，失败只报告不拦，稳定后再改阻断）；Visual check 不挡发布，但 `visual/baseline/` 还是 2026-12-07 的旧图，优化轮引入静态猫后判红，待在 CI 勾 `rebuild_baseline` 重建。
 
@@ -272,7 +272,7 @@ CI 门禁状态（2026-12-19）：e2e 为**观察模式**（`.github/workflows/e
 - **它真的会拦，而且知道轻重**：自测时把复盘周标题的字号从 14.5px 抬到 15px，八张 review 用例报 `0.18%~0.24%`——落在「轻微」档，只说一句，`success` 照过；抬到 17px，页面高度从 1804 变成 1833，走「尺寸变了」直接判红，`failure`；只动颜色不动尺寸——把复盘页进度条的渐变压深——四张 `review-*-full` 报 `0.91%~1.12%`，同样判红，说明「红」不只靠高度变化，纯像素超线也拦得住，而空态那四张因为进度条是空的，一点没变。
 - **只改一页不会毁基线**：`node scripts/visual/run.mjs --only=review --update` 只补 review 那几张，删旧基线只在 `--rebuild` 时做，而且永远按完整用例清单比对，不会把没参与这次运行的基线当成过期删掉。CI 上手动触发 `Visual check` 也能填「只跑名字里带这段的用例」。
 - **猫咪固定为静态形态**：视觉回归截图会带 `?catStatic=1`，左下角的全局猫咪固定渲染静态猫脸（`CatCompanion` 里的 `isCatStatic`，仅测试用，生产不生效），不加载 Lottie、不发声，避免 JS 逐帧动画让同一页面两次截图落在不同帧。真实动画与音效由 `scripts/e2e/cat.mjs` 覆盖。
-- **基线漂移告警**：`visual.yml` 每次跑都会比较「`visual/baseline/` 最后一次提交」和「`src/features/cat/` 最后一次提交」，猫相关代码更新得晚就打一条 warning 提醒重建基线（只提醒、不拦）。改了猫咪后如果页面形态有变，手动触发 `Visual check` 勾 `rebuild_baseline` 重建，别在本地用雅黑覆盖基线。
+- **基线漂移告警**：`visual.yml` 每次跑都会比较「`visual/baseline/` 最后一次提交」和「`src/`、`public/`、`index.html`、`vite.config.ts` 最后一次提交」，前端源码或资源更新得晚就打一条 warning 提醒重建基线（只提醒、不拦）；仓库里一次基线都没有时也会提醒首次触发 `rebuild_baseline`。改过页面后如果形态有变，手动触发 `Visual check` 勾 `rebuild_baseline` 重建，别在本地用雅黑覆盖基线。
 - **红了给的是三联图**：`visual/diff/` 里那张是「基线 | 现在 | 差异」左右并排，右侧红条就是变了的像素；结论里还会写「改在 y 278~442」，不用自己拿尺子量。尺寸变了的那几张没法逐点比，就并排摆两张，多出来的那一截一眼看得见。
 
 本地看效果（不比对，只出图）：
