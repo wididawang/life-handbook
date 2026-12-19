@@ -290,14 +290,20 @@ async function main() {
 
     await freshPage.getByRole('button', { name: '更多' }).click();
     await freshPage.waitForTimeout(300);
-    await freshPage.getByRole('button', { name: '猫元素' }).click();
-    await freshPage.waitForTimeout(300);
-    check('有猫元素设置卡', (await freshPage.locator('.cat-density-seg').count()) === 1);
-    check('五只猫都露脸', (await freshPage.locator('.cat-row .cat-face').count()) >= 5);
+    check('更多页没有猫元素设置卡', (await freshPage.locator('.cat-density-seg').count()) === 0);
+    check(
+      '更多页没有猫咪陪伴/猫元素入口',
+      (await freshPage.getByRole('button', { name: '猫咪陪伴', exact: true }).count()) === 0 &&
+        (await freshPage.getByRole('button', { name: '猫元素', exact: true }).count()) === 0,
+    );
     await freshPage.getByRole('button', { name: '今天' }).click();
     await freshPage.waitForTimeout(400);
-    check('猫碗在今天的完成度上', (await freshPage.locator('.cat-bowl').count()) === 1);
-    check('页签图标都是猫', (await freshPage.locator('.tab svg').count()) === 5);
+    check(
+      '今天页没有猫元素',
+      (await freshPage.locator('.cat-bowl, .cat-face, .cat-companion, .cat-crew, .brand-cat, .cat-deco').count()) === 0,
+    );
+    check('今天页有必做进度环', (await freshPage.locator('.hero-ring').count()) === 1);
+    check('五个页签都是普通线性图标', (await freshPage.locator('.tab svg.tab-ico').count()) === 5);
     await freshPage.getByRole('button', { name: '更多' }).click();
     await freshPage.waitForTimeout(300);
     await freshPage.getByRole('button', { name: '再看一次上手' }).click();

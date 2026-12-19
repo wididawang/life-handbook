@@ -13,7 +13,7 @@ const CSP = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "font-src 'self'",
-  // 猫咪音效只允许放同源的短音频。
+  // 同源媒体资源。
   "media-src 'self'",
   // App 里知识包、版本清单、意见表单都要从线上拉，放行这几个源。
   "connect-src 'self' https://wididawang.github.io https://api.github.com https://formspree.io https://cdn.jsdelivr.net https://github.com https://objects.githubusercontent.com",
@@ -39,41 +39,6 @@ const cspMeta: Plugin = {
   },
 };
 
-// `base: './'` keeps asset paths relative, which works on GitHub Pages,
-// a custom domain, and local preview without rebuilding.
-/** 动态猫咪陪伴要用的本地素材（相对 public/），少一个就告警。 */
-const CAT_REQUIRED_ASSETS = [
-  'cat/real/face-orange.webp',
-  'cat/real/face-ink.webp',
-  'cat/real/face-cream.webp',
-  'cat/real/face-calico.webp',
-  'cat/real/face-gray.webp',
-  'cat/real/bust-orange.webp',
-  'cat/video/companion-idle.mp4',
-  'cat/video/companion-idle.webp',
-  'cat/video/companion-sleep.mp4',
-  'cat/video/companion-sleep.webp',
-  'cat/video/intro-kitten.mp4',
-  'cat/video/intro-kitten.webp',
-  'cat/sounds/cat-meow-soft.mp3',
-  'cat/sounds/cat-purr-soft.mp3',
-  'cat/sounds/cat-happy-chime.mp3',
-];
-
-/** 列出某个根目录下的 cat 素材（`<root>/cat/...`），用于预缓存清单。 */
-function catAssets(root: string): string[] {
-  const out: string[] = [];
-  for (const dir of ['real', 'video', 'sounds']) {
-    const abs = resolve(root, 'cat', dir);
-    if (!existsSync(abs)) continue;
-    for (const name of readdirSync(abs).sort()) {
-      if (name.startsWith('.') || /\.(md|txt|map)$/i.test(name)) continue;
-      out.push(`./cat/${dir}/${name}`);
-    }
-  }
-  return out;
-}
-
 /**
  * 构建后按实际落盘文件生成预缓存清单，并做完构建检查。
  * 不能直接拿 Rollup bundle 的键当清单：偶尔会留下没写盘的占位 chunk（1 字符），
@@ -85,11 +50,6 @@ function precacheManifest(): Plugin {
     apply: 'build',
     closeBundle() {
       const dist = resolve('dist');
-      const missing = CAT_REQUIRED_ASSETS.filter((file) => !existsSync(resolve('public', file)));
-      if (missing.length) {
-        this.warn(`猫咪素材缺失（不影响主应用，会退回静态猫）：${missing.join('、')}`);
-      }
-
       const assetsDir = resolve(dist, 'assets');
       const assets = existsSync(assetsDir)
         ? readdirSync(assetsDir)
@@ -97,7 +57,7 @@ function precacheManifest(): Plugin {
             .filter((name) => statSync(resolve(assetsDir, name)).size > 1)
             .map((name) => `./assets/${name}`)
         : [];
-      const listed = [...assets, ...catAssets(dist)].sort();
+      const listed = [...assets].sort();
 
       // 构建检查：index.html 里所有本地资源引用（%BASE_URL% 展开后是 ./）必须真有这个文件。
       const htmlPath = resolve(dist, 'index.html');
