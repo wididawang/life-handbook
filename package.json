@@ -1,7 +1,7 @@
 {
   "name": "life-handbook",
   "private": true,
-  "version": "0.13.0",
+  "version": "0.13.1",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -13,7 +13,8 @@
     "visual:shots": "npm run build && node scripts/visual/run.mjs --shots",
     "visual:update": "npm run build && node scripts/visual/run.mjs --update",
     "visual:rebuild": "npm run build && node scripts/visual/run.mjs --rebuild",
-    "e2e": "npm run build && node scripts/e2e/smoke.mjs && node scripts/e2e/cat.mjs"
+    "e2e": "npm run build && node scripts/e2e/smoke.mjs && node scripts/e2e/cat.mjs",
+    "check:precache": "node scripts/check-precache.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^8.6.3",

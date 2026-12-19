@@ -6,11 +6,11 @@
 
 ## 当前进度
 
-当前版本：**0.13.0**。版本号唯一来源是 `src/core/version.ts` 的 `APP_VERSION`；`package.json` 的 `version` 与 `android/app/build.gradle` 的 `versionName` 必须与它一致（`src/core/version.test.ts` 在 `npm test` 里校验，不一致直接红）。版本号约定：升版本必须升 `versionCode`；同版本热修复（`versionName` 不变、只升 `versionCode` 重发）也必须升 `versionCode`；`docs/last-version.json` 记录最近一次发布的版本与 `versionCode`，每次发版后更新为实际发布值。测试规则是「版本号不能低于已发布记录；同版本号时 `versionCode` ≥ 已发布值（相等 = 刚发完版，更高 = 热修）；升了版本号则必须大于已发布值」。升版本时改三处版本号 + `versionCode` 递增 + 更新 `APP_BUILD`。`android.yml` 发版时还会校验 tag 必须等于 `v${APP_VERSION}`。
+当前版本：**0.13.1**。版本号唯一来源是 `src/core/version.ts` 的 `APP_VERSION`；`package.json` 的 `version` 与 `android/app/build.gradle` 的 `versionName` 必须与它一致（`src/core/version.test.ts` 在 `npm test` 里校验，不一致直接红）。版本号约定：升版本必须升 `versionCode`；同版本热修复（`versionName` 不变、只升 `versionCode` 重发）也必须升 `versionCode`；`docs/last-version.json` 记录最近一次发布的版本与 `versionCode`，每次发版后更新为实际发布值。测试规则是「版本号不能低于已发布记录；同版本号时 `versionCode` ≥ 已发布值（相等 = 刚发完版，更高 = 热修）；升了版本号则必须大于已发布值」。升版本时改三处版本号 + `versionCode` 递增 + 更新 `APP_BUILD`。`android.yml` 发版时还会校验 tag 必须等于 `v${APP_VERSION}`。
 
-验证基线（2026-12-19，v0.13.0）：`tsc` 0 error / 单测 37 文件 282 用例 / e2e 94 项（smoke 27 + cat 67）；各段历史轮次里出现的测试数字都是当时的历史快照。当前版本的变化见下方版本记录，更早的「稳定性加固」「界面回归」等章节按主题归档。
+验证基线（2026-12-19，v0.13.1）：`tsc` 0 error / 单测 37 文件 282 用例 / `check:precache` 通过（清单 36 项 + 入口 7 项全 HEAD 200）/ e2e 101 项（smoke 34 + cat 67）；各段历史轮次里出现的测试数字都是当时的历史快照。当前版本的变化见下方版本记录，更早的「稳定性加固」「界面回归」等章节按主题归档。
 
-CI 门禁状态（2026-12-19）：e2e 为**观察模式**（`.github/workflows/e2e.yml` 里 `continue-on-error: true`，失败只报告不拦，稳定后再改阻断）；Visual check 不挡发布，`visual/baseline/` 目前对应 0.12.1 的静态猫形态，0.13.0 换成写实猫后待在 CI 勾 `rebuild_baseline` 重建。
+CI 门禁状态（2026-12-19）：发布门在 `.github/workflows/deploy.yml`，顺序为 `npm test` → `npm run build` → `node scripts/check-precache.mjs`（阻断：清单和 index.html 引用的每个本地资源必须 HEAD 200）→ `smoke.mjs`（阻断，含 PWA 安装条件 + 注册 SW → 激活 → 断网 → 重开 烟测）→ `cat.mjs`（观察期 `continue-on-error: true`，失败只报告不挡部署，稳定后改阻断）→ 才上传部署。`.github/workflows/e2e.yml` 另外保留一份观察模式的全量 e2e。Visual check 不挡发布，`visual/baseline/` 已对应 0.13.0 的写实猫形态。注意：workflow 文件需要 token 带 `workflow` scope 才能推送上远端。
 
 ### 0.13.0 写实猫：全部卡通猫换成实拍
 
@@ -22,6 +22,13 @@ CI 门禁状态（2026-12-19）：e2e 为**观察模式**（`.github/workflows/e
 - **省电与降级**：滚出屏幕或切到后台时视频自动暂停；系统开「减少动效」时只显示静态实拍图、不加载视频；视频加载失败退回静态实拍猫；断网时视频与图片走离线缓存照常播放。
 - **音效不变**：三支 Mixkit 音效（轻喵 / 呼噜 / 短铃）与默认静音、防叠音、每日问候、完成反馈开关都沿用 0.12.0。
 - **删掉的东西**：`lottie-web` 依赖、四支 Lottie 动画、旧的白猫/纸箱猫图、`src/types/lottie-light.d.ts`；e2e、预缓存清单与许可登记表同步改成 15 项新素材（`docs/assets/cat-assets.md`）。
+
+### 0.13.1 修复：预缓存幽灵 chunk、启动图 404、发布门加 e2e
+
+- **预缓存清单改为按 dist 实际落盘文件生成**：不再拿 Rollup bundle 的键当清单。之前 0.13.0 清单里混进一个没写盘的 `assets/plan-*.js` 占位 chunk，SW 安装时 fetch 到 404 整个失败，离线能力静默失效。现在只收 `dist/assets` 里真实存在且大于 1 字节的 js/css，加上 `dist/cat/` 实际素材。
+- **构建检查 + 部署前 HEAD 检查**：`vite build` 的 closeBundle 校验 `index.html` 里所有本地资源引用都存在，缺一个直接构建失败；新增 `scripts/check-precache.mjs`（`npm run check:precache`），起本地静态服务对清单内每个 URL 和 `index.html` 引用做 HEAD 200 检查，任何 404、空文件、磁盘资源漏出清单、`sw.js` 缓存版本未注入都退出码 1。
+- **启动图 404 修复**：`index.html` 的 `#boot` 启动图原来指向已删除的 `intro-cat.webp`，改为 `%BASE_URL%cat/video/intro-kitten.webp`（360×360 实拍小猫首帧 WebP，12.8 KB）。
+- **发布门加 e2e**：`deploy.yml` 部署前依次跑 `check:precache`（阻断）→ `smoke.mjs`（阻断）→ `cat.mjs`（观察，`continue-on-error`）。`smoke.mjs` 新增 7 项：manifest 可读取、name/start_url/display 齐全、图标（192/512/maskable）全部可达（PWA 安装条件），注册 SW → 激活接管页面、清单资源全部进离线缓存、断网重开仍能进今天页、断网时入口脚本可从缓存读取。
 
 重写已完成：五个核心页面、旧数据兼容、离线可用的 PWA，以及 GitHub Pages 自动部署。
 
@@ -376,8 +383,12 @@ npm run typecheck
 npm test
 
 # 端到端测试（先构建，再跑 smoke + cat 两段；需要 Chromium：npx playwright install chromium）
-# 每次 push / PR 由 .github/workflows/e2e.yml 自动跑；当前是观察模式（continue-on-error），稳定后改阻断
+# 发布门（deploy.yml）里 smoke 是阻断项（含 PWA 安装条件与 SW 离线重开烟测），cat 还在观察期
+# .github/workflows/e2e.yml 保留一份观察模式的全量 e2e
 npm run e2e
+
+# 预缓存检查（需要先 build）：清单和 index.html 引用的每个资源必须 HEAD 200，任何 404 阻断部署
+npm run check:precache
 
 # 类型检查 + 生产构建
 npm run build
