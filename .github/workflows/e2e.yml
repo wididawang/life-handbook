@@ -1,0 +1,56 @@
+name: E2E check
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    # 首周先观察 flaky 率（cat.mjs 的 Escape 时序、音效相关断言），稳定后删掉下面这行改为阻断。
+    continue-on-error: true
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      # 浏览器包两百多兆，按 lockfile 缓存，省掉每次重下。
+      - name: Cache Playwright browsers
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: pw-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            pw-${{ runner.os }}-
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Run e2e
+        run: npm run e2e 2>&1 | tee e2e.log
+
+      - name: Upload e2e log
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-log
+          path: e2e.log
+          if-no-files-found: ignore
+          retention-days: 14
