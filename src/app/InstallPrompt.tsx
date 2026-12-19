@@ -157,8 +157,8 @@ export function InstallPrompt() {
   return (
     <div className="install-mask" role="dialog" aria-modal="true" aria-labelledby="install-title">
       <div className="install-card" ref={cardRef}>
-        <div className="install-cat" aria-hidden="true">
-          🐱
+        <div className="install-icon" aria-hidden="true">
+          📲
         </div>
         <h2 id="install-title">{kind === 'desktop' ? '装到桌面？' : '装到手机主屏？'}</h2>
         <p className="install-sub">

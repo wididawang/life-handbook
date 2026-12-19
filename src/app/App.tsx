@@ -19,10 +19,7 @@ import { startReminderLoop } from '../core/remind';
 import { applyUpdate, subscribeUpdate } from '../core/update';
 import { blocksSwipe, stepTab, swipeDir, type SwipeDir } from '../ui/swipe';
 import { pickTab } from './tablink';
-import { onCatChange, readCatDensity, type CatDensity } from '../core/catStyle';
-import { CatFace, TAB_CAT_ICONS } from '../ui/cats';
 import QuickCapture from '../features/quick/QuickCapture';
-import CatCompanion from '../features/cat/CatCompanion';
 import './lifeos.css';
 
 const TodayPage = lazy(() => import('../features/today/TodayPage'));
@@ -34,12 +31,75 @@ const MorePage = lazy(() => import('../features/more/MorePage'));
 
 type Tab = 'today' | 'plan' | 'note' | 'diet' | 'review' | 'more';
 
+const ico = {
+  className: 'tab-ico',
+  viewBox: '0 0 24 24',
+  'aria-hidden': true,
+  fill: 'none',
+  stroke: 'currentColor',
+  strokeWidth: 1.7,
+  strokeLinecap: 'round' as const,
+  strokeLinejoin: 'round' as const,
+};
+
 const TABS: { id: Tab; label: string; icon: ReactNode }[] = [
-  { id: 'today', label: '今天', icon: TAB_CAT_ICONS.today },
-  { id: 'plan', label: '计划', icon: TAB_CAT_ICONS.plan },
-  { id: 'note', label: '记录', icon: TAB_CAT_ICONS.note },
-  { id: 'review', label: '复盘', icon: TAB_CAT_ICONS.review },
-  { id: 'more', label: '更多', icon: TAB_CAT_ICONS.more },
+  {
+    id: 'today',
+    label: '今天',
+    icon: (
+      <svg {...ico}>
+        <rect x="4.5" y="5.5" width="15" height="14" rx="3" />
+        <path d="M8 3.5v4M16 3.5v4M4.5 10h15M9 14.5l2 2 4-4" />
+      </svg>
+    ),
+  },
+  {
+    id: 'plan',
+    label: '计划',
+    icon: (
+      <svg {...ico}>
+        <path d="M8.5 7h11M8.5 12h11M8.5 17h7" />
+        <path d="M4.5 7h.01M4.5 12h.01M4.5 17h.01" />
+      </svg>
+    ),
+  },
+  {
+    id: 'note',
+    label: '记录',
+    icon: (
+      <svg {...ico}>
+        <path d="M6 4.5h12v15H6z" />
+        <path d="M9 9h6M9 13h4" />
+      </svg>
+    ),
+  },
+  {
+    id: 'review',
+    label: '复盘',
+    icon: (
+      <svg {...ico}>
+        <path d="M4.5 19h15" />
+        <path d="M7.5 15.5v-4M12 15.5v-8M16.5 15.5v-6" />
+      </svg>
+    ),
+  },
+  {
+    id: 'more',
+    label: '更多',
+    icon: (
+      <svg {...ico}>
+        <circle cx="6.5" cy="6.5" r="1.3" fill="currentColor" stroke="none" />
+        <circle cx="12" cy="6.5" r="1.3" fill="currentColor" stroke="none" />
+        <circle cx="17.5" cy="6.5" r="1.3" fill="currentColor" stroke="none" />
+        <circle cx="6.5" cy="12" r="1.3" fill="currentColor" stroke="none" />
+        <circle cx="12" cy="12" r="1.3" fill="currentColor" stroke="none" />
+        <circle cx="17.5" cy="12" r="1.3" fill="currentColor" stroke="none" />
+        <circle cx="6.5" cy="17.5" r="1.3" fill="currentColor" stroke="none" />
+        <circle cx="12" cy="17.5" r="1.3" fill="currentColor" stroke="none" />
+        <circle cx="17.5" cy="17.5" r="1.3" fill="currentColor" stroke="none" />
+      </svg>
+    ),
+  },
 ];
 
 const TAB_IDS = TABS.map((item) => item.id);
@@ -61,8 +121,6 @@ export default function App() {
   // 自动补勾挂在应用层，停在哪页都照样记。
   useAutoDone(store);
   const [tab, setTab] = useState<Tab>(initialTab);
-  const [cats, setCats] = useState<CatDensity>(() => readCatDensity());
-  useEffect(() => onCatChange(() => setCats(readCatDensity())), []);
   const [introOpen, setIntroOpen] = useState(() => shouldShowIntro(readIntroSeen()));
   const [buildOpen, setBuildOpen] = useState(() => !shouldShowIntro(readIntroSeen()) && shouldBuild());
   /** 今天没确认过表，就弹一次。 */
@@ -221,7 +279,7 @@ export default function App() {
   const dayLabel = `${now.getMonth() + 1}月${now.getDate()}日 · ${WEEKDAY_LABELS[now.getDay()]}`;
 
   return (
-    <main className="app" data-tab={tab} data-cats={cats}>
+    <main className="app" data-tab={tab}>
       {introOpen && <IntroScreen onDone={closeIntro} />}
       {buildOpen && !introOpen && (
         <BuildPlan
@@ -262,7 +320,6 @@ export default function App() {
       )}
       <header className="topbar">
         <div className="brand">
-          <CatFace className="brand-cat" tone="orange" mood="open" size={30} />
           <div className="brand-text">
             <span className="brand-en">AURORA · LIFE OS</span>
             <span className="brand-cn">生活手帐</span>
@@ -386,8 +443,6 @@ export default function App() {
           );
         })}
       </nav>
-      {/* 全局只挂这一只：只读事件和设置，不碰业务数据。 */}
-      <CatCompanion />
       <QuickCapture store={store} />
       <InstallPrompt />
     </main>

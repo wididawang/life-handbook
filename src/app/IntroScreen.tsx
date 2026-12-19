@@ -1,7 +1,6 @@
 import { useMemo } from 'react';
 import { quoteOf } from '../data/quotes';
 import { WEEKDAY_LABELS, parseKey, todayKey } from '../core/time';
-import { AnimatedCat } from '../ui/AnimatedCat';
 import './intro.css';
 
 interface Props {
@@ -18,27 +17,6 @@ export function IntroScreen({ onDone }: Props) {
     <div className="intro" role="dialog" aria-modal="true" aria-label="开场">
       <div className="intro-paper">
         <p className="intro-kicker">LIFE LOG</p>
-        <AnimatedCat
-          tone="calico"
-          mood="happy"
-          size={184}
-          video="cat/video/intro-kitten.mp4"
-          poster="cat/video/intro-kitten.webp"
-          className="intro-cat"
-          label="扑线团的小猫"
-          pettable
-          fallback={
-            <img
-              className="intro-cat-fallback"
-              src={`${import.meta.env.BASE_URL}cat/video/intro-kitten.webp`}
-              alt=""
-              width={184}
-              height={184}
-              decoding="sync"
-              draggable={false}
-            />
-          }
-        />
         <h1 className="intro-title">生活手帐</h1>
         <p className="intro-sub">把一天，过成自己喜欢的样子</p>
 

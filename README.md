@@ -6,11 +6,20 @@
 
 ## 当前进度
 
-当前版本：**0.13.1**。版本号唯一来源是 `src/core/version.ts` 的 `APP_VERSION`；`package.json` 的 `version` 与 `android/app/build.gradle` 的 `versionName` 必须与它一致（`src/core/version.test.ts` 在 `npm test` 里校验，不一致直接红）。版本号约定：升版本必须升 `versionCode`；同版本热修复（`versionName` 不变、只升 `versionCode` 重发）也必须升 `versionCode`；`docs/last-version.json` 记录最近一次发布的版本与 `versionCode`，每次发版后更新为实际发布值。测试规则是「版本号不能低于已发布记录；同版本号时 `versionCode` ≥ 已发布值（相等 = 刚发完版，更高 = 热修）；升了版本号则必须大于已发布值」。升版本时改三处版本号 + `versionCode` 递增 + 更新 `APP_BUILD`。`android.yml` 发版时还会校验 tag 必须等于 `v${APP_VERSION}`。
+当前版本：**0.14.0**。版本号唯一来源是 `src/core/version.ts` 的 `APP_VERSION`；`package.json` 的 `version` 与 `android/app/build.gradle` 的 `versionName` 必须与它一致（`src/core/version.test.ts` 在 `npm test` 里校验，不一致直接红）。版本号约定：升版本必须升 `versionCode`；同版本热修复（`versionName` 不变、只升 `versionCode` 重发）也必须升 `versionCode`；`docs/last-version.json` 记录最近一次发布的版本与 `versionCode`，每次发版后更新为实际发布值。测试规则是「版本号不能低于已发布记录；同版本号时 `versionCode` ≥ 已发布值（相等 = 刚发完版，更高 = 热修）；升了版本号则必须大于已发布值」。升版本时改三处版本号 + `versionCode` 递增 + 更新 `APP_BUILD`。`android.yml` 发版时还会校验 tag 必须等于 `v${APP_VERSION}`。
 
-验证基线（2026-12-19，v0.13.1）：`tsc` 0 error / 单测 37 文件 282 用例 / `check:precache` 通过（清单 36 项 + 入口 7 项全 HEAD 200）/ e2e 101 项（smoke 34 + cat 67）；各段历史轮次里出现的测试数字都是当时的历史快照。当前版本的变化见下方版本记录，更早的「稳定性加固」「界面回归」等章节按主题归档。
+验证基线（2026-12-19，v0.14.0）：`tsc` 0 error / 单测 31 文件 229 用例 / `check:precache` 通过（清单 21 项 + 入口 6 项全 HEAD 200）/ e2e 35 项（smoke 35，cat.mjs 已删除）；各段历史轮次里出现的测试数字都是当时的历史快照。当前版本的变化见下方版本记录，更早的「稳定性加固」「界面回归」等章节按主题归档。
 
-CI 门禁状态（2026-12-19）：发布门在 `.github/workflows/deploy.yml`，顺序为 `npm test` → `npm run build` → `node scripts/check-precache.mjs`（阻断：清单和 index.html 引用的每个本地资源必须 HEAD 200）→ `smoke.mjs`（阻断，含 PWA 安装条件 + 注册 SW → 激活 → 断网 → 重开 烟测）→ `cat.mjs`（观察期 `continue-on-error: true`，失败只报告不挡部署，稳定后改阻断）→ 才上传部署。`.github/workflows/e2e.yml` 另外保留一份观察模式的全量 e2e。Visual check 不挡发布，`visual/baseline/` 已对应 0.13.0 的写实猫形态。注意：workflow 文件需要 token 带 `workflow` scope 才能推送上远端。
+CI 门禁状态（2026-12-19）：发布门在 `.github/workflows/deploy.yml`，顺序为 `npm test` → `npm run build` → `node scripts/check-precache.mjs`（阻断：清单和 index.html 引用的每个本地资源必须 HEAD 200）→ `smoke.mjs`（阻断，含 PWA 安装条件 + 注册 SW → 激活 → 断网 → 重开 烟测）→ 才上传部署。`.github/workflows/e2e.yml` 另外保留一份观察模式的全量 e2e（现在只有 smoke）。Visual check 不挡发布，`visual/baseline/` 已对应 0.14.0 的无猫界面。注意：workflow 文件需要 token 带 `workflow` scope 才能推送上远端。
+
+### 0.14.0 下线全部猫元素
+
+按用户确认的方案 A，把界面上与猫有关的功能整套下线，恢复无猫界面；业务数据与旧备份不受影响：
+
+- **删除的模块与素材**：`src/features/cat/` 整个目录、`CatStyle.tsx`、`catDuty.ts`、`CatCrew.tsx`、`ui/cats.tsx`、`ui/AnimatedCat.tsx`、`core/catStyle.ts`、`core/meow.ts`、`public/cat/`、`public/sounds/meow.ogg`、`scripts/e2e/cat.mjs`、`docs/assets/cat-assets.md`。
+- **界面恢复无猫**：顶栏去掉品牌猫，页签换回五个普通线性 SVG 图标；今天页去掉猫咪值班室、猫碗、摘要/低电量/牌堆/空态/页脚里的猫脸与爪印，完成度改用必做进度环；今日驾驶舱、计划、记录、饮食、复盘、空状态去掉猫脸；更多页去掉「猫咪陪伴」「猫元素」两张设置卡与目录项；开场页去掉小猫视频，启动页去掉小猫图；安装引导的猫表情换成安装图标。
+- **偏好与旧数据兼容**：偏好备份只收主题、配色、提醒开关和静音规则；旧备份里的 `catDensity / catSound / catAnim / catCompanion / catLastGreetDay` 字段会被忽略且不报错；本机旧键 `lc_cat_settings_v1` 等不再读写、原样保留。
+- **预缓存与测试**：`vite.config.ts` 去掉猫素材清单，仅按 `dist/assets` 实际落盘文件生成预缓存；`sw.js` 去掉猫咪素材降级分支与 `meow.ogg`；`deploy.yml` 去掉 cat 观察步骤；`smoke.mjs` 的猫断言改成无猫断言并校验必做进度环与五个线性页签图标；视觉脚本去掉 `catStatic` 与 `.ac` 特判。
 
 ### 0.13.0 写实猫：全部卡通猫换成实拍
 
@@ -115,7 +124,7 @@ CI 门禁状态（2026-12-19）：发布门在 `.github/workflows/deploy.yml`，
 - **首页玻璃水环**：水位 = 必做完成度，渐变水流 + 水面起伏；每日一句按日期稳定轮换。
 - **按平台安装引导**：只有浏览器触发 `beforeinstallprompt` 才显示「现在安装」；iOS 只在 Safari 里给「分享 → 添加到主屏幕」步骤，桌面和普通安卓浏览器不再打扰。
 - **可缩放**：viewport 不再锁 `maximum-scale` / `user-scalable`，也不拦手势，系统字号与双指放大都可用。
-- **开场封面**：橘猫封面 + 日期 + 当日一句 + 「翻开今天」，只在首次安装或版本升级后出现一次（`lc_intro_seen_v1`）；`index.html` 的纯 CSS 开机骨架只撑第一帧，React 挂载后立即移除，与开场弹层解耦；猫图 9 KB，尺寸统一 168。
+- **开场封面**：LIFE LOG + 日期 + 当日一句 + 「翻开今天」，只在首次安装或版本升级后出现一次（`lc_intro_seen_v1`）；`index.html` 的纯 CSS 开机骨架只撑第一帧，React 挂载后立即移除，与开场弹层解耦。
 - **首屏性能**：六个页面全部 `React.lazy` 按需加载；运行时用 Preact 兼容层，入口 JS 53.7 KB（gzip 21.7 KB），首屏 Today 依赖合计约 25 KB（gzip）。
 - **到点自动留痕**：今天某个时间块过了结束时间还没勾，自动记为「到点自动」（第六轮起只留痕、不算完成），牌堆会把它当待办等你确认；只补今天，昨天及更早的空白保持原样，事后手动改成「完成 / 只做最低 / 跳过」不会被改回去。
 - **卡片式时间表**：今天的时间块改成一叠纸卡，只亮当前一张；定了完成 / 最低 / 跳过才翻开下一张，转场是 3D 纸张翻页（下一张从右往左翻，上一张从左往右翻），可回看已定的卡。
@@ -280,18 +289,16 @@ CI 门禁状态（2026-12-19）：发布门在 `.github/workflows/deploy.yml`，
 - **两种数据状态**：`empty` 是全新安装的样子（模板本身就有内容）；`full` 会塞一份 `scripts/visual/seed.json`——十几天打卡、10 条记录（含长段文字）、七天饮食、4 个自定义任务、一个戒烟习惯。空态能测出「东西没了」，但「内容变长把东西挤出去」只有有数据时才看得到。
 - **三个专项状态**：`-update` 是停在旧版本、看到「有新版本」横条时的样子（拦截 `index.html` 请求，塞一个本地没有的资源名进去，更新检测就判成有新版）；`-privacy` 是 Safari 无痕那种 localStorage 直接抛错的环境，引导页每次都会出现，所以只截视口——引导是全屏 `fixed` 层，整页截图会把它只画在上半屏，下面透出内容，看着像布局塌了；`-calm` 是系统开了「减少动效」，动画关掉之后元素该在的位置不能变。
 - **SVG 不参与裁切判断**：圆环进度条的 `path`/`g` 边界是几何边界，描边和变换本来就会伸到 viewBox 外面，跟着动画状态还会飘；拿它当「被裁掉」是纯误报，所以带 `ownerSVGElement` 的元素整体跳过。
-- **会动的猫不参与裁切判断**：`.ac` 外框故意 `overflow: hidden`，里面的播放台按 `zoom` 放大、裁掉 Lottie 动画四周的留白，这是 `AnimatedCat.tsx` 本身的设计，不算布局裁切，体检时整体跳过。
 - **和基线比像素**：`visual/baseline/` 里的图是基准，`pixelmatch` 逐点比。超过 `0.5%` 判红；`0.1%~0.5%` 只记「轻微差异」，列出在哪几个用例、差多少，不拦发布——换 Chromium 版本或字体包升版时整屏挪一两像素是常事，一次误报就会让人不再信这个护栏。两种情况都会生成 `visual/diff/` 标出变了的地方。
 - **顺手做数字体检**：每次截图同时量「整页横向溢出多少像素」「有没有元素跑出视口」「哪个容器把内容裁掉了一截」。裁切横向纵向都查，而且**文字被切半行也算**——被切掉的那半行不是元素，量不到它的 rect，只能用 Range 一段段量文字，而文字被切断恰恰是最常见的坏法。
 - **时间锁死**：页面里 `Date` 固定在 `2026-12-06 15:00`（`page.clock.setFixedTime`），否则日期、周次、进度每天一换，基线第二天就红。
 - **不进 CI 主链路**：单独一个 `visual.yml`，和部署并行跑，不挡发布。红的时候 `visual/diff` 会作为 artifact 传上来。
 - **基线只在 Linux 生成**：中文在 Windows 走雅黑、在 Linux 走 Noto，同一页两边渲染必然不同，所以基线以 CI 为准。要补新用例的基线，手动触发 `Visual check` 勾「只补缺的基线」，它只写仓库里还没有的那几张，然后自己提交回来（`[skip ci]`）。
-- **基线重建日期**：2026-12-19（CI Linux，51 张，对应 v0.12.1 的静态猫形态）。
+- **基线重建日期**：2026-12-19（CI Linux，51 张，对应 v0.14.0 的无猫界面）。
 - **改基线必须说出口**：`--update` 只补缺，已有基线即使像素对不上也不会被覆盖，只会报红并提示「确认这是有意改的再跑 `--rebuild`」；`--rebuild` 才连已有的基线一起重写。这样换 Chromium 版本导致整屏微移时，不会有人顺手 update 把基准悄悄改掉。
 - **第一次接进来会自动长基线**：仓库里一张基线都没有时，CI 把自己的第一轮结果写成基线提交回来，不会一上来就把 main 打红。
 - **它真的会拦，而且知道轻重**：自测时把复盘周标题的字号从 14.5px 抬到 15px，八张 review 用例报 `0.18%~0.24%`——落在「轻微」档，只说一句，`success` 照过；抬到 17px，页面高度从 1804 变成 1833，走「尺寸变了」直接判红，`failure`；只动颜色不动尺寸——把复盘页进度条的渐变压深——四张 `review-*-full` 报 `0.91%~1.12%`，同样判红，说明「红」不只靠高度变化，纯像素超线也拦得住，而空态那四张因为进度条是空的，一点没变。
 - **只改一页不会毁基线**：`node scripts/visual/run.mjs --only=review --update` 只补 review 那几张，删旧基线只在 `--rebuild` 时做，而且永远按完整用例清单比对，不会把没参与这次运行的基线当成过期删掉。CI 上手动触发 `Visual check` 也能填「只跑名字里带这段的用例」。
-- **猫咪固定为静态形态**：视觉回归截图会带 `?catStatic=1`，左下角的全局猫咪固定渲染静态猫脸（`CatCompanion` 里的 `isCatStatic`，仅测试用，生产不生效），不加载 Lottie、不发声，避免 JS 逐帧动画让同一页面两次截图落在不同帧。真实动画与音效由 `scripts/e2e/cat.mjs` 覆盖。
 - **基线漂移告警**：`visual.yml` 每次跑都会比较「`visual/baseline/` 最后一次提交」和「`src/`、`public/`、`index.html`、`vite.config.ts` 最后一次提交」，前端源码或资源更新得晚就打一条 warning 提醒重建基线（只提醒、不拦）；仓库里一次基线都没有时也会提醒首次触发 `rebuild_baseline`。改过页面后如果形态有变，手动触发 `Visual check` 勾 `rebuild_baseline` 重建，别在本地用雅黑覆盖基线。
 - **红了给的是三联图**：`visual/diff/` 里那张是「基线 | 现在 | 差异」左右并排，右侧红条就是变了的像素；结论里还会写「改在 y 278~442」，不用自己拿尺子量。尺寸变了的那几张没法逐点比，就并排摆两张，多出来的那一截一眼看得见。
 
@@ -382,9 +389,9 @@ npm run typecheck
 # 运行测试
 npm test
 
-# 端到端测试（先构建，再跑 smoke + cat 两段；需要 Chromium：npx playwright install chromium）
-# 发布门（deploy.yml）里 smoke 是阻断项（含 PWA 安装条件与 SW 离线重开烟测），cat 还在观察期
-# .github/workflows/e2e.yml 保留一份观察模式的全量 e2e
+# 端到端测试（先构建，再跑 smoke；需要 Chromium：npx playwright install chromium）
+# 发布门（deploy.yml）里 smoke 是阻断项（含 PWA 安装条件与 SW 离线重开烟测）
+# .github/workflows/e2e.yml 保留一份观察模式的 e2e
 npm run e2e
 
 # 预缓存检查（需要先 build）：清单和 index.html 引用的每个资源必须 HEAD 200，任何 404 阻断部署

@@ -61,31 +61,10 @@
 }
 
 .intro-kicker {
-  margin: 0 0 8px;
+  margin: 0 0 10px;
   font-size: 10px;
   letter-spacing: 4px;
   color: rgba(138, 87, 20, 0.6);
-}
-
-.intro-cat {
-  width: 184px;
-  height: 184px;
-  margin: 0 auto 4px;
-  display: block;
-  border-radius: 24px;
-  background: #feefd8;
-  box-shadow: 0 14px 30px rgba(176, 106, 34, 0.14);
-  animation: cat-float 4s ease-in-out infinite;
-}
-
-@keyframes cat-float {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-7px);
-  }
 }
 
 .intro-title {
@@ -151,9 +130,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .intro,
-  .intro-paper,
-  .intro-cat,
-  .ring-wave {
+  .intro-paper {
     animation: none;
   }
 }
@@ -171,10 +148,6 @@ html[data-theme="dark"] .intro-paper {
     box-shadow: 0 26px 60px rgba(0, 0, 0, 0.55);
   }
 
-html[data-theme="dark"] .intro-cat {
-    background: #2a2218;
-  }
-
 html[data-theme="dark"] .intro-title {
     color: var(--ink);
   }
@@ -186,11 +159,3 @@ html[data-theme="dark"] .intro-quote {
 html[data-theme="dark"] .intro-hint {
     color: rgba(183, 169, 146, 0.7);
   }
-/* 开场小猫的静态占位图（视频加载前/关掉动效/加载失败时显示）。 */
-.intro-cat-fallback {
-  width: 184px;
-  height: 184px;
-  display: block;
-  border-radius: 24px;
-  object-fit: cover;
-}
