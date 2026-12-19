@@ -10,10 +10,8 @@ import { WEEKDAY_LABELS, nowClock, parseKey } from '../../core/time';
 import type { LifeStore } from '../../core/store';
 import { useTodayKey } from '../../core/useToday';
 import { Toast } from '../../ui/Toast';
-import { CatFace } from '../../ui/cats';
 import { useFlash } from '../../ui/useFlash';
 import { NOTE_SPANS, spanStart, type NoteSpan } from './range';
-import { dispatchCatEvent } from '../cat/catEvents';
 import './notes.css';
 
 /** 一条记录的字数上限：够写清楚一天，又不至于把 localStorage 撑爆。 */
@@ -173,7 +171,6 @@ export default function NotesPage({ store }: { store: LifeStore }) {
     setTag('');
     setPic(null);
     setNotice('记下了');
-    dispatchCatEvent('note-saved');
   };
 
   const attach = async (file: File | undefined): Promise<void> => {
@@ -202,7 +199,6 @@ export default function NotesPage({ store }: { store: LifeStore }) {
     update((prev) => updateNote(prev, key, id, draft, draftTag.slice(0, 12), draftHm));
     setEditing(null);
     setNotice('改好了');
-    dispatchCatEvent('note-saved');
   };
 
   const remove = (key: DateKey, note: Note) => {
@@ -221,7 +217,6 @@ export default function NotesPage({ store }: { store: LifeStore }) {
           <h2>留下今天的证据</h2>
           <p className="hint">不必写成文章，一句话也值得被收好。</p>
         </div>
-        <CatFace tone="cream" mood="open" size={34} className="cat-deco" />
       </div>
 
       <div className="card form-card">

@@ -9,16 +9,12 @@ import type { PlanItem, TaskStatus } from '../../core/types';
 import { useLifeOs } from '../../core/useLifeOs';
 import { useTodayKey } from '../../core/useToday';
 import DatePicker from '../../ui/DatePicker';
-import { CatBowl, CatFace, PawPrint } from '../../ui/cats';
-import { meow } from '../../core/meow';
-import { dispatchCatEvent } from '../cat/catEvents';
 import { Toast } from '../../ui/Toast';
 import { useFlash } from '../../ui/useFlash';
 import { anniInfo } from '../more/anni';
 import { buildStreak } from '../review/review';
 import { buildDayCsv } from './dayCsv';
 import Cockpit from './Cockpit';
-import CatCrew from './CatCrew';
 import { isPending, isSettled, resolveIndex } from './deck';
 import TaskCard from './TaskCard';
 import './today.css';
@@ -109,12 +105,9 @@ export default function TodayPage({
     [items, statuses],
   );
   const allDone = items.length > 0 && statuses.every((status) => isSettled(status));
-  const mustPct = pct(progress.mustDone, progress.mustTotal);
   const flexPct = pct(progress.flexDone, progress.flexTotal);
 
   useEffect(() => () => window.clearTimeout(timer.current), []);
-  /** 进入页面那一刻是不是已经全做完：用来区分「刚做完」和「本来就做完了」。 */
-  const wasAllDone = useRef(allDone);
 
   const flipTo = (next: number) => {
     if (!item || next < 0 || next >= items.length || next === index) return;
@@ -133,9 +126,6 @@ export default function TodayPage({
   const handleStatus = (status: TaskStatus) => {
     if (!item) return;
     setStatus(dateKey, item.id, status);
-    // 完成交给左下角猫咪反馈；只做最低轻声应一下。
-    if (status === 'done') dispatchCatEvent('task-done');
-    else if (status === 'min') meow('soft');
     if (statuses[index] === status) return;
 
     const next = [...statuses];
@@ -152,7 +142,6 @@ export default function TodayPage({
     if (!ids.length) return;
     update((prev) => markMany(prev, dateKey, ids, status));
     setPeek(null);
-    if (status === 'done') dispatchCatEvent('task-done');
     setNotice(
       status === 'done'
         ? `${ids.length} 块已确认完成`
@@ -175,16 +164,6 @@ export default function TodayPage({
 
   const isToday = dateKey === today;
 
-  // 刚把所有块定完：让猫咪收个工（进入页面时已经完成的不算）。
-  useEffect(() => {
-    if (isToday && allDone && !wasAllDone.current) dispatchCatEvent('all-done');
-    wasAllDone.current = isToday && allDone;
-  }, [isToday, allDone]);
-
-  // 今天确实什么都没排：歪头待着，不催。
-  useEffect(() => {
-    if (isToday && items.length === 0) dispatchCatEvent('empty');
-  }, [isToday, items.length]);
   const dayLabel = `${date.getMonth() + 1}月${date.getDate()}日 ${WEEKDAY_LABELS[date.getDay()]}`;
   const mustCount = items.filter((it) => isMust(it)).length;
   const dayWord = isToday ? '今天' : '这天';
@@ -227,7 +206,6 @@ export default function TodayPage({
       // 存不下就只影响刷新后的状态。
     }
     if (next) setDeckOpen(false);
-    meow(next ? 'soft' : 'happy');
   };
 
   return (
@@ -262,7 +240,6 @@ export default function TodayPage({
       <DatePicker open={calOpen} value={dateKey} onPick={goTo} onClose={() => setCalOpen(false)} />
 
       <section className="today-brief card" aria-label="今日摘要">
-        <CatFace tone="orange" mood={isToday ? 'open' : 'calm'} size={26} className="cat-deco" />
         <p className="today-brief-text">{briefParts.join(' · ')}</p>
         {isToday && (
           <button
@@ -275,8 +252,6 @@ export default function TodayPage({
           </button>
         )}
       </section>
-
-      {isToday && <CatCrew store={store} lowPower={lowPower} allDone={allDone} />}
 
       <section className="hero">
         <div className="hero-main">
@@ -311,7 +286,27 @@ export default function TodayPage({
               </div>
             </div>
           </div>
-          <CatBowl pct={mustPct} done={progress.mustDone} total={progress.mustTotal} mood={lowPower ? 'sleepy' : undefined} />
+          <div
+            className="hero-ring"
+            role="img"
+            aria-label={`必做完成 ${pct(progress.mustDone, progress.mustTotal)}%，${progress.mustDone} / ${progress.mustTotal} 件`}
+          >
+            <svg viewBox="0 0 120 120" aria-hidden="true">
+              <circle className="hero-ring-track" cx="60" cy="60" r="50" />
+              <circle
+                className="hero-ring-fill"
+                cx="60"
+                cy="60"
+                r="50"
+                pathLength={100}
+                strokeDasharray={`${pct(progress.mustDone, progress.mustTotal)} 100`}
+              />
+            </svg>
+            <span className="hero-ring-num">
+              {progress.mustDone}
+              <i>/ {progress.mustTotal}</i>
+            </span>
+          </div>
         </div>
       </section>
 
@@ -345,7 +340,6 @@ export default function TodayPage({
               恢复正常
             </button>
           </div>
-          <CatFace tone="gray" mood="sleepy" size={34} className="lowpower-cat" />
           {items.filter((it) => isMust(it)).length === 0 ? (
             <p className="hint">今天没有排必做，轻松一点。</p>
           ) : (
@@ -382,9 +376,8 @@ export default function TodayPage({
       ) : item ? (
         <>
           <div className="card deck-toggle">
-            <CatFace tone={allDone ? 'orange' : 'calico'} mood={allDone ? 'happy' : 'open'} size={30} className="cat-deco" />
             <div>
-              <b>{allDone ? '今天的牌都定了，橘子翻了个肚皮' : `还有 ${pendingCount} 块待处理`}</b>
+              <b>{allDone ? '今天的牌都定了' : `还有 ${pendingCount} 块待处理`}</b>
               <p className="hint">
                 {allDone ? '想看可以展开回看，不用再逐张翻。' : '首页先看上面的重点，需要时再展开逐项处理。'}
               </p>
@@ -450,7 +443,6 @@ export default function TodayPage({
         </>
       ) : (
         <section className="card empty-deck">
-          <CatFace tone="cream" mood="sleepy" size={52} className="empty-cat" />
           <p className="empty-deck-title">{isToday ? '今天还没有时间块' : '这天没有排时间块'}</p>
           <p className="hint">
             {isToday
@@ -470,7 +462,6 @@ export default function TodayPage({
           {mustCount} 条必做 · 共 {items.length} 个时间块
         </span>
         <span className="foot-safety">
-          <PawPrint size={13} className="foot-paw" />
           数据只存在这个浏览器里
           <button
             type="button"
