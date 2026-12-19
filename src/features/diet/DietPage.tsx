@@ -22,6 +22,7 @@ import { healthCheckedMs, loadHealthKb, onHealthKbChange, refreshHealthKb } from
 import type { HealthKbState } from './healthKb';
 import PhotoStrip from './PhotoStrip';
 import LifePanel from './LifePanel';
+import { dispatchCatEvent } from '../cat/catEvents';
 import './diet.css';
 
 const proteinLabel = (p: number, low: number, high: number): string =>
@@ -400,6 +401,7 @@ export default function DietPage({ store }: { store: LifeStore }) {
     update((prev) => setDiet(prev, weekday, next));
     setMealAt(null);
     setNotice('保存了');
+    dispatchCatEvent('diet-saved');
   };
 
   const latestWeight = useMemo(() => {

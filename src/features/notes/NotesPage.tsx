@@ -13,6 +13,7 @@ import { Toast } from '../../ui/Toast';
 import { CatFace } from '../../ui/cats';
 import { useFlash } from '../../ui/useFlash';
 import { NOTE_SPANS, spanStart, type NoteSpan } from './range';
+import { dispatchCatEvent } from '../cat/catEvents';
 import './notes.css';
 
 /** 一条记录的字数上限：够写清楚一天，又不至于把 localStorage 撑爆。 */
@@ -172,6 +173,7 @@ export default function NotesPage({ store }: { store: LifeStore }) {
     setTag('');
     setPic(null);
     setNotice('记下了');
+    dispatchCatEvent('note-saved');
   };
 
   const attach = async (file: File | undefined): Promise<void> => {
@@ -200,6 +202,7 @@ export default function NotesPage({ store }: { store: LifeStore }) {
     update((prev) => updateNote(prev, key, id, draft, draftTag.slice(0, 12), draftHm));
     setEditing(null);
     setNotice('改好了');
+    dispatchCatEvent('note-saved');
   };
 
   const remove = (key: DateKey, note: Note) => {
