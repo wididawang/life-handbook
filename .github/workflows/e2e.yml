@@ -15,7 +15,7 @@ concurrency:
 jobs:
   e2e:
     runs-on: ubuntu-latest
-    # 首周先观察 flaky 率（cat.mjs 的 Escape 时序、音效相关断言），稳定后删掉下面这行改为阻断。
+    # 首周先观察 flaky 率，稳定后删掉下面这行改为阻断。
     continue-on-error: true
     timeout-minutes: 20
     steps:
