@@ -50,7 +50,7 @@ export default function CatCrew({
             aria-label={`${item.name}，${item.role}`}
             onClick={() => pick(item.tone)}
           >
-            <CatFace tone={item.tone} mood={item.mood} size={item.tone === active ? 38 : 28} outfit />
+            <CatFace tone={item.tone} mood={item.mood} size={item.tone === active ? 38 : 28} />
             <span>{item.name}</span>
           </button>
         ))}

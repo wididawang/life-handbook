@@ -1,18 +1,20 @@
-// 会动的猫：从 public/cats 里取 Lottie 动画，播放器按需加载，取不到就退回静态图标。
-import { useEffect, useRef, useState, type AnimationEvent, type KeyboardEvent, type ReactNode } from 'react';
-import { readCatAnim } from '../core/catStyle';
+// 会动的猫：有循环视频就播视频（静音、循环、滚出屏幕暂停），没有就显示实拍图 + CSS 微动效；取不到素材就退回静态猫图。
+import { useCallback, useEffect, useRef, useState, type AnimationEvent, type KeyboardEvent, type ReactNode } from 'react';
+import { onCatChange, readCatAnim } from '../core/catStyle';
 import { meow } from '../core/meow';
+import { CatFace, type CatMood, type CatTone } from './cats';
 import './animated-cat.css';
 
-export type CatClip = 'cat2' | 'cat3';
-
 interface Props {
-  clip: CatClip;
+  tone: CatTone;
+  mood?: CatMood;
   size: number;
-  /** 猫在画面里占得比较小，默认放大一点填满，1 是不裁。 */
-  zoom?: number;
+  /** 循环视频，相对 public 的路径（如 cat/video/intro-kitten.mp4）。不给就只显示实拍图。 */
+  video?: string;
+  /** 视频首帧占位图，相对 public 的路径。 */
+  poster?: string;
   className?: string;
-  /** 动画还没到、或者拿不到动画时显示的静态猫。 */
+  /** 视频/图片还没到或拿不到时显示的静态内容。 */
   fallback?: ReactNode;
   label?: string;
   /** 点一下会弹起来晃一晃，再轻轻叫一声（受音效开关管）。 */
@@ -21,88 +23,74 @@ interface Props {
 
 const BASE = import.meta.env.BASE_URL;
 
-// 同一个动画只取一次、播放器只加载一次；空状态一屏可能挂好几个。
-const dataCache = new Map<CatClip, Promise<object>>();
-type LottieModule = typeof import('lottie-web/build/player/lottie_light');
-let lottiePromise: Promise<LottieModule> | null = null;
-
-function loadData(clip: CatClip): Promise<object> {
-  const hit = dataCache.get(clip);
-  if (hit) return hit;
-  const task = fetch(`${BASE}cats/${clip}.json`).then((res) => {
-    if (!res.ok) throw new Error(`动画 ${res.status}`);
-    return res.json() as Promise<object>;
-  });
-  dataCache.set(clip, task);
-  return task;
-}
-
-function loadLottie(): Promise<LottieModule> {
-  lottiePromise = lottiePromise ?? import('lottie-web/build/player/lottie_light');
-  return lottiePromise;
+function usePrefersReduced(): boolean {
+  const query = '(prefers-reduced-motion: reduce)';
+  const [reduced, setReduced] = useState(() => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia(query).matches);
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const media = window.matchMedia(query);
+    const onChange = (): void => setReduced(media.matches);
+    media.addEventListener?.('change', onChange);
+    return () => media.removeEventListener?.('change', onChange);
+  }, []);
+  return reduced;
 }
 
 /** 循环播放；滚出屏幕自动暂停，回来接着播；pettable 时点一下会弹起来叫一声。 */
-export function AnimatedCat({ clip, size, zoom = 1.18, className = '', fallback = null, label = '猫', pettable = false }: Props) {
-  const box = useRef<HTMLDivElement | null>(null);
+export function AnimatedCat({ tone, mood = 'open', size, video, poster, className = '', fallback, label = '猫', pettable = false }: Props) {
   const root = useRef<HTMLDivElement | null>(null);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const [animOn, setAnimOn] = useState<boolean>(() => readCatAnim());
+  const reduced = usePrefersReduced();
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
 
+  useEffect(() => onCatChange(() => setAnimOn(readCatAnim())), []);
+
+  const wantVideo = Boolean(video) && animOn && !reduced;
+
+  // 滚出屏幕就停，省电；回来再接着播。
   useEffect(() => {
-    if (!readCatAnim()) return;
-    const host = box.current;
-    if (!host) return;
-
-    let alive = true;
-    let anim: { destroy: () => void } | null = null;
-    let observer: IntersectionObserver | null = null;
-
-    (async () => {
-      try {
-        const [{ default: lottie }, data] = await Promise.all([loadLottie(), loadData(clip)]);
-        if (!alive) return;
-
-        const reduce = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-        const item = lottie.loadAnimation({
-          container: host,
-          renderer: 'svg',
-          loop: true,
-          autoplay: !reduce,
-          animationData: data,
-          rendererSettings: { preserveAspectRatio: 'xMidYMid meet', progressiveLoad: true },
-        });
-        anim = item;
-        setReady(true);
-
-        // 滚出屏幕就停，省电；回来再接着播。
-        if (!reduce && typeof IntersectionObserver !== 'undefined') {
-          const io = new IntersectionObserver(
-            (rows) => {
-              for (const row of rows) {
-                if (row.isIntersecting) item.play();
-                else item.pause();
-              }
-            },
-            { threshold: 0.1 },
-          );
-          io.observe(host);
-          observer = io;
-        }
-      } catch {
-        if (alive) setFailed(true);
+    if (!wantVideo || failed) return;
+    const el = videoRef.current;
+    const host = root.current;
+    if (!el || !host) return;
+    let visible = true;
+    const sync = (): void => {
+      if (visible && !document.hidden) {
+        const p = el.play();
+        if (p && typeof p.catch === 'function') p.catch(() => {});
+      } else {
+        el.pause();
       }
-    })();
-
-    return () => {
-      alive = false;
-      observer?.disconnect();
-      anim?.destroy();
     };
-  }, [clip]);
+    let io: IntersectionObserver | null = null;
+    if (typeof IntersectionObserver !== 'undefined') {
+      io = new IntersectionObserver(
+        (rows) => {
+          for (const row of rows) visible = row.isIntersecting;
+          sync();
+        },
+        { threshold: 0.1 },
+      );
+      io.observe(host);
+    }
+    document.addEventListener('visibilitychange', sync);
+    sync();
+    return () => {
+      io?.disconnect();
+      document.removeEventListener('visibilitychange', sync);
+    };
+  }, [wantVideo, failed]);
 
-  // 点一下：弹起来晃一晃，再轻轻叫一声；动画清掉后滑回原来的浮动节奏。
-  const handlePet = () => {
+  // 换片或关掉再打开时，重新等首帧。
+  useEffect(() => {
+    setReady(false);
+    setFailed(false);
+  }, [video, animOn]);
+
+  // 点一下：弹起来晃一晃，再轻轻叫一声；动画清掉后滑回原来的节奏。
+  const handlePet = useCallback(() => {
     if (!pettable) return;
     meow('soft');
     const el = root.current;
@@ -111,7 +99,7 @@ export function AnimatedCat({ clip, size, zoom = 1.18, className = '', fallback 
     // 读一次布局，让动画能重新从头播。
     void el.offsetWidth;
     el.classList.add('is-pet');
-  };
+  }, [pettable]);
   const handleKey = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key !== 'Enter' && event.key !== ' ') return;
     event.preventDefault();
@@ -121,10 +109,13 @@ export function AnimatedCat({ clip, size, zoom = 1.18, className = '', fallback 
     if (event.animationName === 'ac-pet-hop') event.currentTarget.classList.remove('is-pet');
   };
 
+  const still = fallback ?? <CatFace tone={tone} mood={mood} size={Math.round(size * 0.92)} />;
+  const showVideo = wantVideo && !failed;
+
   return (
     <div
       ref={root}
-      className={`ac${pettable ? ' ac-pet' : ''}${className ? ` ${className}` : ''}`}
+      className={`ac ${showVideo ? 'ac-video' : 'ac-still'}${pettable ? ' ac-pet' : ''}${className ? ` ${className}` : ''}`}
       style={{ width: size, height: size }}
       role={pettable ? 'button' : 'img'}
       tabIndex={pettable ? 0 : undefined}
@@ -133,14 +124,30 @@ export function AnimatedCat({ clip, size, zoom = 1.18, className = '', fallback 
       onKeyDown={pettable ? handleKey : undefined}
       onAnimationEnd={pettable ? handleAnimEnd : undefined}
     >
-      {/* 播放台一直在，动画好了就盖住回落图；这样 ref 不会因为等动画而拿不到。 */}
-      <div
-        className="ac-stage"
-        ref={box}
-        style={{ transform: `scale(${zoom})`, opacity: failed ? 0 : ready ? 1 : 0 }}
-        aria-hidden="true"
-      />
-      {(!ready || failed) && fallback ? <div className="ac-fallback">{fallback}</div> : null}
+      {showVideo ? (
+        <>
+          <div className="ac-stage" data-ready={ready ? '1' : '0'} aria-hidden="true">
+            <video
+              ref={videoRef}
+              className="ac-video-el"
+              src={`${BASE}${video}`}
+              poster={poster ? `${BASE}${poster}` : undefined}
+              autoPlay
+              muted
+              loop
+              playsInline
+              preload="auto"
+              disablePictureInPicture
+              onLoadedData={() => setReady(true)}
+              onCanPlay={() => setReady(true)}
+              onError={() => setFailed(true)}
+            />
+          </div>
+          {!ready && fallback ? <div className="ac-fallback">{fallback}</div> : null}
+        </>
+      ) : (
+        <div className="ac-fallback ac-fallback-still">{still}</div>
+      )}
     </div>
   );
 }

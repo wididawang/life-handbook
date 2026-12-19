@@ -69,13 +69,13 @@ export function EmptyState({
   return (
     <div className="os-empty">
       <AnimatedCat
-        clip="cat2"
+        tone="cream"
+        mood="sleepy"
         size={92}
-        zoom={1.12}
         className="os-empty-cat"
-        label="箱子里探头的小猫"
+        label="趴着打盹的年糕"
         pettable
-        fallback={<CatFace tone="cream" mood="sleepy" size={46} />}
+        fallback={<CatFace tone="cream" mood="sleepy" size={84} />}
       />
       <p className="os-empty-title">{title}</p>
       {hint && <p className="hint">{hint}</p>}

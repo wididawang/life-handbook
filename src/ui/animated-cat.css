@@ -1,8 +1,11 @@
-/* 会动的猫：裁剪容器 + 播放台，边上不出现滚动条或白边。 */
+/* 会动的猫：视频版自己裁切圆角，实拍图版允许微动效和弹跳稍微出框。 */
 .ac {
   position: relative;
   display: block;
   flex: 0 0 auto;
+}
+
+.ac-video {
   overflow: hidden;
 }
 
@@ -13,15 +16,25 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  transform-origin: center center;
 }
 
-.ac-stage svg {
-  width: 100% !important;
-  height: 100% !important;
+.ac-video-el {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  border-radius: inherit;
 }
 
-/* 动画没到之前先把占位撑住，避免卡片跳动。 */
+.ac-stage[data-ready='0'] {
+  opacity: 0;
+}
+
+.ac-stage {
+  transition: opacity 180ms ease;
+}
+
+/* 占位图撑住尺寸，避免卡片跳动。 */
 .ac-fallback > * {
   max-width: 100%;
   max-height: 100%;
@@ -62,11 +75,11 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ac-stage {
-    transform: scale(1.18);
-  }
-
   .ac-pet.is-pet {
     animation: none;
+  }
+
+  .ac-stage {
+    transition: none;
   }
 }
