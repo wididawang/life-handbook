@@ -11,6 +11,7 @@ import { useTodayKey } from '../../core/useToday';
 import DatePicker from '../../ui/DatePicker';
 import { CatBowl, CatFace, PawPrint } from '../../ui/cats';
 import { meow } from '../../core/meow';
+import { dispatchCatEvent } from '../cat/catEvents';
 import { Toast } from '../../ui/Toast';
 import { useFlash } from '../../ui/useFlash';
 import { anniInfo } from '../more/anni';
@@ -112,6 +113,8 @@ export default function TodayPage({
   const flexPct = pct(progress.flexDone, progress.flexTotal);
 
   useEffect(() => () => window.clearTimeout(timer.current), []);
+  /** 进入页面那一刻是不是已经全做完：用来区分「刚做完」和「本来就做完了」。 */
+  const wasAllDone = useRef(allDone);
 
   const flipTo = (next: number) => {
     if (!item || next < 0 || next >= items.length || next === index) return;
@@ -130,8 +133,8 @@ export default function TodayPage({
   const handleStatus = (status: TaskStatus) => {
     if (!item) return;
     setStatus(dateKey, item.id, status);
-    // 完成叫一声，只做最低轻声应一下。
-    if (status === 'done') meow('happy');
+    // 完成交给左下角猫咪反馈；只做最低轻声应一下。
+    if (status === 'done') dispatchCatEvent('task-done');
     else if (status === 'min') meow('soft');
     if (statuses[index] === status) return;
 
@@ -149,7 +152,7 @@ export default function TodayPage({
     if (!ids.length) return;
     update((prev) => markMany(prev, dateKey, ids, status));
     setPeek(null);
-    if (status === 'done') meow('done');
+    if (status === 'done') dispatchCatEvent('task-done');
     setNotice(
       status === 'done'
         ? `${ids.length} 块已确认完成`
@@ -171,6 +174,17 @@ export default function TodayPage({
   };
 
   const isToday = dateKey === today;
+
+  // 刚把所有块定完：让猫咪收个工（进入页面时已经完成的不算）。
+  useEffect(() => {
+    if (isToday && allDone && !wasAllDone.current) dispatchCatEvent('all-done');
+    wasAllDone.current = isToday && allDone;
+  }, [isToday, allDone]);
+
+  // 今天确实什么都没排：歪头待着，不催。
+  useEffect(() => {
+    if (isToday && items.length === 0) dispatchCatEvent('empty');
+  }, [isToday, items.length]);
   const dayLabel = `${date.getMonth() + 1}月${date.getDate()}日 ${WEEKDAY_LABELS[date.getDay()]}`;
   const mustCount = items.filter((it) => isMust(it)).length;
   const dayWord = isToday ? '今天' : '这天';

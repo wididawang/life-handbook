@@ -2,7 +2,7 @@ import { defineConfig } from 'vite';
 import type { Plugin } from 'vite';
 import preact from '@preact/preset-vite';
 import { createHash } from 'node:crypto';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 // 线上加一层 CSP：页面只允许加载同源的脚本和样式，注入进来的东西跑不起来。
@@ -13,6 +13,8 @@ const CSP = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "font-src 'self'",
+  // 猫咪音效只允许放同源的短音频。
+  "media-src 'self'",
   // App 里知识包、版本清单、意见表单都要从线上拉，放行这几个源。
   "connect-src 'self' https://wididawang.github.io https://api.github.com https://formspree.io https://cdn.jsdelivr.net https://github.com https://objects.githubusercontent.com",
   "object-src 'none'",
@@ -39,17 +41,48 @@ const cspMeta: Plugin = {
 
 // `base: './'` keeps asset paths relative, which works on GitHub Pages,
 // a custom domain, and local preview without rebuilding.
-/** 构建后列出所有 JS/CSS 分包，Service Worker 安装时按清单预缓存六个页面。 */
+/** 动态猫咪陪伴要用的本地素材（相对 public/），少一个就告警。 */
+const CAT_REQUIRED_ASSETS = [
+  'cat/animations/companion-main.json',
+  'cat/animations/companion-greet.json',
+  'cat/animations/companion-pet.json',
+  'cat/animations/companion-happy.json',
+  'cat/sounds/cat-meow-soft.mp3',
+  'cat/sounds/cat-purr-soft.mp3',
+  'cat/sounds/cat-happy-chime.mp3',
+];
+
+/** 列出 public/cat 下的素材，供 Service Worker 和主外壳一起预缓存（离线也能用）。 */
+function catAssets(): string[] {
+  const out: string[] = [];
+  for (const dir of ['animations', 'sounds']) {
+    const abs = resolve('public/cat', dir);
+    if (!existsSync(abs)) continue;
+    for (const name of readdirSync(abs).sort()) {
+      if (name.startsWith('.') || /\.(md|txt|map)$/i.test(name)) continue;
+      out.push(`./cat/${dir}/${name}`);
+    }
+  }
+  return out;
+}
+
+/** 构建后列出所有 JS/CSS 分包与猫咪素材，Service Worker 安装时按清单预缓存六个页面。 */
 function precacheManifest(): Plugin {
   let buildId = '';
   return {
     name: 'lh-precache-manifest',
     apply: 'build',
     generateBundle(_options, bundle) {
-      const assets = Object.keys(bundle)
-        .filter((file) => /\.(js|css)$/.test(file) && !file.endsWith('.map'))
-        .map((file) => `./${file}`)
-        .sort();
+      const missing = CAT_REQUIRED_ASSETS.filter((file) => !existsSync(resolve('public', file)));
+      if (missing.length) {
+        this.warn(`猫咪素材缺失（不影响主应用，会退回静态猫）：${missing.join('、')}`);
+      }
+      const assets = [
+        ...Object.keys(bundle)
+          .filter((file) => /\.(js|css)$/.test(file) && !file.endsWith('.map'))
+          .map((file) => `./${file}`),
+        ...catAssets(),
+      ].sort();
       buildId = createHash('sha256')
         .update(assets.join('|'))
         .update(String(Date.now()))
