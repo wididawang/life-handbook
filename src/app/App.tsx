@@ -22,6 +22,7 @@ import { pickTab } from './tablink';
 import { onCatChange, readCatDensity, type CatDensity } from '../core/catStyle';
 import { CatFace, TAB_CAT_ICONS } from '../ui/cats';
 import QuickCapture from '../features/quick/QuickCapture';
+import CatCompanion from '../features/cat/CatCompanion';
 import './lifeos.css';
 
 const TodayPage = lazy(() => import('../features/today/TodayPage'));
@@ -385,6 +386,8 @@ export default function App() {
           );
         })}
       </nav>
+      {/* 全局只挂这一只：只读事件和设置，不碰业务数据。 */}
+      <CatCompanion />
       <QuickCapture store={store} />
       <InstallPrompt />
     </main>

@@ -46,7 +46,10 @@ async function precache() {
   if (!manifestRes.ok) throw new Error(`构建清单拉取失败 ${manifestRes.status}`);
   const manifest = await manifestRes.json();
   if (!Array.isArray(manifest.assets)) throw new Error('构建清单格式不对');
-  await putAll(cache, manifest.assets, '分包', true);
+  // 猫咪素材可降级：动画或音效缺一份只少一只猫，绝不能让整个 SW 安装失败或拖垮主外壳。
+  const isCatAsset = (url) => /^\.\/cat\//.test(url);
+  await putAll(cache, manifest.assets.filter((url) => !isCatAsset(url)), '分包', true);
+  await putAll(cache, manifest.assets.filter(isCatAsset), '猫咪', false);
 
   const response = await fetch('./index.html', { cache: 'no-cache' });
   if (!response.ok) throw new Error(`入口页拉取失败 ${response.status}`);
