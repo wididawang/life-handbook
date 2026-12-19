@@ -43,10 +43,18 @@ const cspMeta: Plugin = {
 // a custom domain, and local preview without rebuilding.
 /** 动态猫咪陪伴要用的本地素材（相对 public/），少一个就告警。 */
 const CAT_REQUIRED_ASSETS = [
-  'cat/animations/companion-main.json',
-  'cat/animations/companion-greet.json',
-  'cat/animations/companion-pet.json',
-  'cat/animations/companion-happy.json',
+  'cat/real/face-orange.webp',
+  'cat/real/face-ink.webp',
+  'cat/real/face-cream.webp',
+  'cat/real/face-calico.webp',
+  'cat/real/face-gray.webp',
+  'cat/real/bust-orange.webp',
+  'cat/video/companion-idle.mp4',
+  'cat/video/companion-idle.webp',
+  'cat/video/companion-sleep.mp4',
+  'cat/video/companion-sleep.webp',
+  'cat/video/intro-kitten.mp4',
+  'cat/video/intro-kitten.webp',
   'cat/sounds/cat-meow-soft.mp3',
   'cat/sounds/cat-purr-soft.mp3',
   'cat/sounds/cat-happy-chime.mp3',
@@ -55,7 +63,7 @@ const CAT_REQUIRED_ASSETS = [
 /** 列出 public/cat 下的素材，供 Service Worker 和主外壳一起预缓存（离线也能用）。 */
 function catAssets(): string[] {
   const out: string[] = [];
-  for (const dir of ['animations', 'sounds']) {
+  for (const dir of ['real', 'video', 'sounds']) {
     const abs = resolve('public/cat', dir);
     if (!existsSync(abs)) continue;
     for (const name of readdirSync(abs).sort()) {
