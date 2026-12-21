@@ -6,11 +6,21 @@
 
 ## 当前进度
 
-当前版本：**0.14.0**。版本号唯一来源是 `src/core/version.ts` 的 `APP_VERSION`；`package.json` 的 `version` 与 `android/app/build.gradle` 的 `versionName` 必须与它一致（`src/core/version.test.ts` 在 `npm test` 里校验，不一致直接红）。版本号约定：升版本必须升 `versionCode`；同版本热修复（`versionName` 不变、只升 `versionCode` 重发）也必须升 `versionCode`；`docs/last-version.json` 记录最近一次发布的版本与 `versionCode`，每次发版后更新为实际发布值。测试规则是「版本号不能低于已发布记录；同版本号时 `versionCode` ≥ 已发布值（相等 = 刚发完版，更高 = 热修）；升了版本号则必须大于已发布值」。升版本时改三处版本号 + `versionCode` 递增 + 更新 `APP_BUILD`。`android.yml` 发版时还会校验 tag 必须等于 `v${APP_VERSION}`。
+当前版本：**0.14.1**。版本号唯一来源是 `src/core/version.ts` 的 `APP_VERSION`；`package.json` 的 `version` 与 `android/app/build.gradle` 的 `versionName` 必须与它一致（`src/core/version.test.ts` 在 `npm test` 里校验，不一致直接红）。版本号约定：升版本必须升 `versionCode`；同版本热修复（`versionName` 不变、只升 `versionCode` 重发）也必须升 `versionCode`；`docs/last-version.json` 记录最近一次发布的版本与 `versionCode`，每次发版后更新为实际发布值。测试规则是「版本号不能低于已发布记录；同版本号时 `versionCode` ≥ 已发布值（相等 = 刚发完版，更高 = 热修）；升了版本号则必须大于已发布值」。升版本时改三处版本号 + `versionCode` 递增 + 更新 `APP_BUILD`。`android.yml` 发版时还会校验 tag 必须等于 `v${APP_VERSION}`。
 
-验证基线（2026-12-19，v0.14.0）：`tsc` 0 error / 单测 31 文件 229 用例 / `check:precache` 通过（清单 21 项 + 入口 6 项全 HEAD 200）/ e2e 35 项（smoke 35，cat.mjs 已删除）；各段历史轮次里出现的测试数字都是当时的历史快照。当前版本的变化见下方版本记录，更早的「稳定性加固」「界面回归」等章节按主题归档。
+验证基线（2026-12-21，v0.14.1）：`tsc` 0 error / 单测 32 文件 236 用例 / `check:precache` 通过（清单 21 项 + 入口 6 项全 HEAD 200）/ e2e 35 项（smoke 35，cat.mjs 已删除）/ 视觉截图 51 用例 0 处待处理；各段历史轮次里出现的测试数字都是当时的历史快照。当前版本的变化见下方版本记录，更早的「稳定性加固」「界面回归」等章节按主题归档。
 
 CI 门禁状态（2026-12-19）：发布门在 `.github/workflows/deploy.yml`，顺序为 `npm test` → `npm run build` → `node scripts/check-precache.mjs`（阻断：清单和 index.html 引用的每个本地资源必须 HEAD 200）→ `smoke.mjs`（阻断，含 PWA 安装条件 + 注册 SW → 激活 → 断网 → 重开 烟测）→ 才上传部署。`.github/workflows/e2e.yml` 另外保留一份观察模式的全量 e2e（现在只有 smoke）。Visual check 不挡发布，`visual/baseline/` 已对应 0.14.0 的无猫界面。注意：workflow 文件需要 token 带 `workflow` scope 才能推送上远端。
+
+### 0.14.1 补丁：多标签冲突提示与导入回滚加固
+
+合入外部补丁包（P0-1 多标签冲突 + P0-2 导入/恢复回滚，改动 8 个文件：新增 `src/core/tabConflict.ts` 与测试，修改 `store.ts`、`types.ts`、`App.tsx`、`importTransaction.ts`、`importTransaction.test.ts`、`main.tsx`）：
+
+- **多标签冲突不静默丢弃**：另一个标签写入时，如果本标签还有没落盘的改动，不再直接忽略远程更新；先把远程原始快照写到 `lc_conflict_v1`，界面顶部出现冲突横幅，可「采用另一个 / 保留我的 / 导出另一个」。无本地待写改动时仍自动采纳远程；远程键被删仍按原逻辑清空。纯决策逻辑在 `src/core/tabConflict.ts`，新增 4 个单测。
+- **导入/恢复失败回滚到原始字符串**：导入前记下原始落盘字符串，回读校验或生活 OS 写入失败时优先逐字写回原数据；原始写也失败时回落 `beforeState`；两写都失败时明确返回「回滚失败…请立即导出/检查」，不再假称已回滚；失败时自动导出 `生活手帐-导入前原始数据-<日期>.json`。新增 3 个单测。
+- **版本与文档**：版本升到 0.14.1 / versionCode 42；补丁说明放在 `docs/p0-1-多标签冲突-实现与验证.md`、`docs/p0-2-实现与验证.md`。
+
+验证：`typecheck` 0 错；`npm test` 32 文件 236 用例全过；`npm run build` 成功；`npm run check:precache` 清单 21 项 + 入口 6 项全 200；`smoke.mjs` 35 项全过；视觉 51 用例 0 处待处理。
 
 ### 0.14.0 下线全部猫元素
 

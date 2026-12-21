@@ -394,6 +394,31 @@ export default function App() {
         </div>
       )}
 
+      {store.conflict && (
+        <div className="banner banner-warn banner-update" role="status" aria-live="polite">
+          <span>另一个标签有更新，你的修改还保留着。</span>
+          <button type="button" className="btn btn-sm" onClick={store.useRemote}>
+            采用另一个
+          </button>
+          <button type="button" className="btn btn-sm" onClick={store.keepLocal}>
+            保留我的
+          </button>
+          <button
+            type="button"
+            className="btn btn-sm"
+            onClick={() =>
+              downloadText(
+                `另一个标签的备份-${todayKey()}.json`,
+                store.conflict?.remoteRaw ?? '',
+                'application/json',
+              )
+            }
+          >
+            导出另一个
+          </button>
+        </div>
+      )}
+
       {/* 用 tab 当 key：换一页就换一个新的兜底实例，坏掉的那页的报错状态不会跟着走。 */}
       <div
         className="page-anchor"
