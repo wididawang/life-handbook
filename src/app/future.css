@@ -1,0 +1,281 @@
+/* future.css —— 科技未来感整体皮肤（仅深色/星云主题）。
+   在 tech-theme.css 之后加载：背景、玻璃面板、霓虹按钮/输入/标签、卡片悬浮。
+   不改任何逻辑/数据；浅色模式不受影响。 */
+
+html[data-theme='dark'] body {
+  background:
+    radial-gradient(900px 620px at 10% -10%, rgba(99, 215, 245, 0.20), transparent 62%),
+    radial-gradient(820px 700px at 94% 4%, rgba(156, 145, 255, 0.20), transparent 58%),
+    radial-gradient(760px 520px at 50% 112%, rgba(85, 214, 176, 0.12), transparent 62%),
+    #04070f;
+  background-attachment: fixed;
+}
+
+html[data-theme='dark'] body::before {
+  content: '';
+  position: fixed;
+  inset: -10%;
+  z-index: 0;
+  pointer-events: none;
+  background-image:
+    radial-gradient(1.6px 1.6px at 18% 24%, rgba(255, 255, 255, 0.85), transparent 60%),
+    radial-gradient(1.4px 1.4px at 72% 12%, rgba(255, 255, 255, 0.7), transparent 60%),
+    radial-gradient(1.8px 1.8px at 88% 62%, rgba(255, 255, 255, 0.6), transparent 60%),
+    radial-gradient(1.3px 1.3px at 42% 82%, rgba(255, 255, 255, 0.7), transparent 60%),
+    radial-gradient(1.5px 1.5px at 8% 68%, rgba(255, 255, 255, 0.55), transparent 60%),
+    radial-gradient(1.7px 1.7px at 62% 44%, rgba(255, 255, 255, 0.5), transparent 60%);
+  background-size: 240px 240px, 300px 300px, 260px 260px, 320px 320px, 280px 280px, 340px 340px;
+  opacity: 0.55;
+  animation: starTwinkle 6s ease-in-out infinite;
+}
+
+html[data-theme='dark'] body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(rgba(99, 215, 245, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(99, 215, 245, 0.045) 1px, transparent 1px);
+  background-size: 56px 56px;
+  -webkit-mask-image: radial-gradient(120% 90% at 50% 0%, #000 25%, transparent 80%);
+  mask-image: radial-gradient(120% 90% at 50% 0%, #000 25%, transparent 80%);
+}
+
+html[data-theme='dark'] .app {
+  position: relative;
+  z-index: 1;
+}
+
+@keyframes starTwinkle {
+  0%,
+  100% {
+    opacity: 0.42;
+  }
+  50% {
+    opacity: 0.7;
+  }
+}
+
+/* 顶栏：玻璃 + 霓虹下划线 */
+html[data-theme='dark'] .topbar {
+  background: rgba(6, 13, 26, 0.72);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  backdrop-filter: blur(16px) saturate(140%);
+  border-bottom: 1px solid rgba(99, 215, 245, 0.22);
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.45);
+}
+
+html[data-theme='dark'] .brand-cn {
+  background: linear-gradient(90deg, #63d7f5, #9c91ff);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* 底部/侧边导航：浮动胶囊 */
+html[data-theme='dark'] .tabs {
+  background: rgba(8, 18, 34, 0.8);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  backdrop-filter: blur(18px) saturate(140%);
+  border: 1px solid rgba(99, 215, 245, 0.22);
+  border-radius: 20px;
+  box-shadow:
+    0 18px 44px rgba(0, 0, 0, 0.5),
+    inset 0 1px 0 rgba(255, 255, 255, 0.07);
+}
+
+html[data-theme='dark'] .tab {
+  border-radius: 14px;
+  transition: background 180ms cubic-bezier(0.22, 0.8, 0.3, 1), box-shadow 180ms ease;
+}
+
+html[data-theme='dark'] .tab.on {
+  background: linear-gradient(135deg, #63d7f5, #9c91ff);
+  color: #04131f;
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.25),
+    0 0 22px rgba(99, 215, 245, 0.45);
+}
+
+html[data-theme='dark'] .tab-ico {
+  filter: drop-shadow(0 0 6px rgba(99, 215, 245, 0.5));
+}
+
+/* 卡片：深玻璃 + 细霓虹边 + 悬浮 */
+html[data-theme='dark'] .card {
+  background:
+    linear-gradient(160deg, rgba(20, 36, 60, 0.92), rgba(9, 20, 36, 0.92));
+  border: 1px solid rgba(150, 190, 225, 0.18);
+  border-radius: 18px;
+  box-shadow:
+    0 20px 44px rgba(0, 0, 0, 0.38),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  transition: transform 180ms var(--ease), border-color 180ms ease, box-shadow 180ms ease;
+}
+
+html[data-theme='dark'] .card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(99, 215, 245, 0.42);
+  box-shadow:
+    0 24px 54px rgba(0, 0, 0, 0.45),
+    0 0 24px rgba(99, 215, 245, 0.12),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+/* 英雄区：未来感渐变边 + 光晕 */
+html[data-theme='dark'] .hero {
+  border: 1px solid rgba(99, 215, 245, 0.28);
+  background:
+    radial-gradient(120% 140% at 0% 0%, rgba(99, 215, 245, 0.18), transparent 55%),
+    radial-gradient(120% 140% at 100% 100%, rgba(156, 145, 255, 0.20), transparent 55%),
+    linear-gradient(150deg, rgba(16, 32, 54, 0.96), rgba(7, 15, 28, 0.96));
+  box-shadow:
+    0 24px 60px rgba(0, 0, 0, 0.45),
+    0 0 44px rgba(99, 215, 245, 0.12);
+}
+
+html[data-theme='dark'] .hero-kicker {
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+html[data-theme='dark'] .hero-ring-fill {
+  filter: drop-shadow(0 0 8px rgba(99, 215, 245, 0.55));
+}
+
+html[data-theme='dark'] .progress-fill {
+  background: linear-gradient(90deg, #63d7f5, #9c91ff);
+  box-shadow: 0 0 14px rgba(99, 215, 245, 0.55);
+}
+
+/* 按钮：主按钮霓虹渐变，次按钮玻璃描边 */
+html[data-theme='dark'] .btn {
+  border-radius: 12px;
+  border: 1px solid rgba(150, 190, 225, 0.28);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text);
+  transition: transform 160ms var(--ease), box-shadow 160ms ease, background 160ms ease;
+}
+
+html[data-theme='dark'] .btn:hover {
+  transform: translateY(-1px);
+  border-color: rgba(99, 215, 245, 0.55);
+  box-shadow: 0 0 20px rgba(99, 215, 245, 0.22);
+}
+
+html[data-theme='dark'] .btn-primary {
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: linear-gradient(135deg, #63d7f5, #9c91ff);
+  color: #04131f;
+  font-weight: 650;
+  box-shadow: 0 0 22px rgba(99, 215, 245, 0.38);
+}
+
+html[data-theme='dark'] .btn-primary:hover {
+  box-shadow: 0 0 30px rgba(156, 145, 255, 0.45);
+}
+
+html[data-theme='dark'] .btn-sm {
+  border-radius: 10px;
+}
+
+/* 输入/字段：深玻璃 + 聚焦霓虹环 */
+html[data-theme='dark'] .field input,
+html[data-theme='dark'] .field select,
+html[data-theme='dark'] .field textarea,
+html[data-theme='dark'] .os-field input,
+html[data-theme='dark'] .os-field select,
+html[data-theme='dark'] .os-field textarea {
+  background: rgba(5, 13, 25, 0.72);
+  border: 1px solid rgba(150, 190, 225, 0.22);
+  color: var(--text);
+  border-radius: 11px;
+}
+
+html[data-theme='dark'] .field input:focus,
+html[data-theme='dark'] .field select:focus,
+html[data-theme='dark'] .field textarea:focus,
+html[data-theme='dark'] .os-field input:focus,
+html[data-theme='dark'] .os-field select:focus,
+html[data-theme='dark'] .os-field textarea:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(99, 215, 245, 0.18);
+  outline: none;
+}
+
+/* 标签/芯片/分段：描边霓虹，选中态渐变 */
+html[data-theme='dark'] .chip,
+html[data-theme='dark'] .tag {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(150, 190, 225, 0.26);
+  color: var(--text-muted);
+}
+
+html[data-theme='dark'] .chip:hover,
+html[data-theme='dark'] .tag:hover {
+  border-color: rgba(99, 215, 245, 0.55);
+  color: var(--text);
+}
+
+html[data-theme='dark'] .tag-core {
+  background: linear-gradient(135deg, rgba(99, 215, 245, 0.22), rgba(156, 145, 255, 0.22));
+  border-color: rgba(99, 215, 245, 0.5);
+  color: #dff6ff;
+}
+
+html[data-theme='dark'] .segmented {
+  background: rgba(5, 13, 25, 0.66);
+  border: 1px solid rgba(150, 190, 225, 0.2);
+  border-radius: 14px;
+}
+
+html[data-theme='dark'] .banner {
+  background: rgba(9, 22, 40, 0.86);
+  border: 1px solid rgba(99, 215, 245, 0.24);
+  border-left: 3px solid var(--accent);
+  border-radius: 14px;
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+
+html[data-theme='dark'] .empty {
+  border: 1px dashed rgba(99, 215, 245, 0.42);
+  background: rgba(99, 215, 245, 0.05);
+  border-radius: 16px;
+}
+
+html[data-theme='dark'] .toast {
+  background: rgba(9, 22, 40, 0.94);
+  border: 1px solid rgba(99, 215, 245, 0.3);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.5);
+}
+
+html[data-theme='dark'] .today-btn,
+html[data-theme='dark'] .date-nav .btn {
+  border-radius: 12px;
+  border: 1px solid rgba(150, 190, 225, 0.26);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+html[data-theme='dark'] .today-btn:hover,
+html[data-theme='dark'] .date-nav .btn:hover {
+  border-color: rgba(99, 215, 245, 0.55);
+  box-shadow: 0 0 18px rgba(99, 215, 245, 0.22);
+}
+
+html[data-theme='dark'] .section-head {
+  letter-spacing: 0.02em;
+}
+
+html[data-theme='dark'] .hint {
+  color: var(--text-faint);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-theme='dark'] * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
