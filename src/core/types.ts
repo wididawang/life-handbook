@@ -182,4 +182,6 @@ export const STORAGE_KEYS = {
   knowledge: 'lc_kn_v2',
   health: 'lc_hkb_v1',
   weather: 'lc_wx_v1',
+  /** 另一个标签的完整数据（只在冲突时写，供选择/导出）。 */
+  conflict: 'lc_conflict_v1',
 } as const;

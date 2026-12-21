@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { markStatus } from './mutations';
 import { normalizeState } from './schema';
 import { flushMirror, IS_NATIVE, retryMirror, subscribeMirror } from './native';
-import { loadState, saveState } from './storage';
+import { loadState, safeStorage, saveState } from './storage';
+import { resolveRemote } from './tabConflict';
 import { STORAGE_KEYS, type DateKey, type LifeState, type TaskStatus } from './types';
 
 /** 写盘防抖：连打文字时不再每个键都整份序列化一次。 */
@@ -17,6 +18,12 @@ export interface LifeStore {
   nativeError: string;
   /** 浏览器里之前是否有数据。 */
   loaded: boolean;
+  /** 另一标签有更新且你有未落盘改动时非 null：需要你选择。 */
+  conflict: { localRaw: string; remoteRaw: string } | null;
+  /** 保留本地（关闭提示）。 */
+  keepLocal: () => void;
+  /** 改用另一个标签的数据（它已落盘，不再重复写）。 */
+  useRemote: () => void;
   /** 给某天某一块打卡；重复点同一个状态不会把状态清掉。 */
   setStatus: (dayKey: DateKey, itemId: string, status: TaskStatus) => void;
   /** 应用一个纯函数变更。 */
@@ -31,6 +38,7 @@ export function useLifeState(): LifeStore {
   const [state, setState] = useState<LifeState>(initial.state);
   const [saveFailed, setSaveFailed] = useState(false);
   const [nativeError, setNativeError] = useState('');
+  const [conflict, setConflict] = useState<{ localRaw: string; remoteRaw: string } | null>(null);
   /** 挂载时的那份状态：同一对象说明没人改过，不用写盘（也避开 StrictMode 的二次挂载）。 */
   const baseline = useRef(initial.state);
   const skipNextSave = useRef(false);
@@ -88,18 +96,43 @@ export function useLifeState(): LifeStore {
     };
   }, [flush]);
 
-  // 两个标签页同时开着时，谁写的就听谁的：另一边收到通知直接换成新数据。
+  // 两标签同时开着：有未落盘改动时不覆盖对方，先存自己的，再给你选。
   useEffect(() => {
     const onStorage = (event: StorageEvent): void => {
       if (event.key !== STORAGE_KEYS.life || writing.current) return;
       if (event.newValue == null) {
         skipNextSave.current = true;
         pending.current = null;
+        setConflict(null);
         setState(normalizeState({}).state);
         return;
       }
-      if (pending.current) {
+      const hasPending = pending.current !== null;
+      const decision = resolveRemote({
+        pending: hasPending,
+        localRaw: hasPending ? JSON.stringify(pending.current) : null,
+        remoteRaw: event.newValue,
+      });
+      if (decision === 'keep-local') {
         flush();
+        const savedRaw = safeStorage()?.getItem(STORAGE_KEYS.life) ?? null;
+        try {
+          safeStorage()?.setItem(STORAGE_KEYS.conflict, event.newValue);
+        } catch {
+          // 快照存不下不影响本地数据。
+        }
+        setConflict({ localRaw: savedRaw ?? '', remoteRaw: event.newValue });
+        return;
+      }
+      if (decision === 'clear') {
+        skipNextSave.current = true;
+        pending.current = null;
+        setConflict(null);
+        setState(normalizeState({}).state);
+        return;
+      }
+      if (hasPending) {
+        flush(); // 远程和本地一样，落盘即可
         return;
       }
       try {
@@ -142,12 +175,29 @@ export function useLifeState(): LifeStore {
     }
   }, [flush]);
 
+  const keepLocal = useCallback(() => setConflict(null), []);
+
+  const useRemote = useCallback(() => {
+    if (!conflict) return;
+    setConflict(null);
+    try {
+      const next = normalizeState(JSON.parse(conflict.remoteRaw)).state;
+      skipNextSave.current = true; // 远程已经落盘，不要再写一份
+      setState(next);
+    } catch {
+      setConflict(null);
+    }
+  }, [conflict]);
+
   return {
     state,
     warnings: initial.warnings,
     saveFailed,
     nativeError,
     loaded: initial.existed,
+    conflict,
+    keepLocal,
+    useRemote,
     setStatus,
     update,
     replaceState,
