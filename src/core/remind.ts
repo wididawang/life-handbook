@@ -349,7 +349,10 @@ async function clearNativeReminders(): Promise<void> {
 
 /** 每 60 秒看一次：网页版到点弹通知，App 版顺带刷新系统闹钟。 */
 export function startReminderLoop(getState: () => LifeState): () => void {
-  const tick = (): void => {
+  // 回前台时允许补更久以前的块（最多 2 小时），避免挂起/后台整段漏掉；
+  // 常规 60s tick 仍只补 5 分钟内，避免刷屏。
+  const CATCH_UP_MIN = 120;
+  const tick = (catchUp = false): void => {
     const state = getState();
 
     // App 版：有变化就对系统闹钟。
@@ -372,8 +375,10 @@ export function startReminderLoop(getState: () => LifeState): () => void {
 
     for (const item of planFor(state, now)) {
       const start = toMin(item.s);
-      // 只补刚过点的块。
-      if (minutes < start || minutes - start > 5) continue;
+      const late = minutes - start;
+      if (catchUp) {
+        if (late < 0 || late > CATCH_UP_MIN) continue;
+      } else if (late < 0 || late > 5) continue;
       if (statuses[item.id] || hasSent(dayKey, item.id)) continue;
       if (!shouldRing(item, now, start)) continue;
       try {
@@ -393,9 +398,9 @@ export function startReminderLoop(getState: () => LifeState): () => void {
     }
   };
 
-  // 回前台立刻补一次。
+  // 回前台立刻补一次（可补到 2 小时前，避免后台/挂起整段漏提醒）。
   const onVisible = (): void => {
-    if (document.visibilityState === 'visible') tick();
+    if (document.visibilityState === 'visible') tick(true);
   };
 
   tick();
