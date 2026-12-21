@@ -39,9 +39,9 @@ export function readThemePreset(): ThemePreset {
     const value = localStorage.getItem(PRESET_KEY);
     if (value === 'nebula' || value === 'daylight') return value;
   } catch {
-    // 读不到就用默认极光。
+    // 读不到就用默认星云（科技感夜空）。
   }
-  return 'aurora';
+  return 'nebula';
 }
 
 export function resolvedTheme(mode: ThemeMode = readTheme()): 'light' | 'dark' {

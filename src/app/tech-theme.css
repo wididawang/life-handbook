@@ -1,0 +1,107 @@
+/* 科技感皮肤：深色（星云/深海）下启用网格、玻璃、光晕与等宽数字；浅色保持原样。
+   只覆盖视觉，不改任何数据/逻辑。 */
+
+html[data-theme='dark'] body {
+  background:
+    radial-gradient(1200px 700px at 15% -10%, rgba(99, 215, 245, 0.14), transparent 60%),
+    radial-gradient(900px 600px at 95% 5%, rgba(156, 145, 255, 0.14), transparent 55%),
+    #050b14;
+}
+
+html[data-theme='dark'] body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(rgba(99, 215, 245, 0.055) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(99, 215, 245, 0.055) 1px, transparent 1px);
+  background-size: 44px 44px;
+  -webkit-mask-image: radial-gradient(120% 90% at 50% 0%, #000 30%, transparent 85%);
+  mask-image: radial-gradient(120% 90% at 50% 0%, #000 30%, transparent 85%);
+}
+
+html[data-theme='dark'] .app {
+  position: relative;
+  z-index: 1;
+}
+
+html[data-theme='dark'] .topbar {
+  background: rgba(8, 17, 31, 0.72);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  backdrop-filter: blur(14px) saturate(140%);
+  border-bottom: 1px solid rgba(99, 215, 245, 0.18);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+}
+
+html[data-theme='dark'] .tabs {
+  background: rgba(10, 20, 36, 0.78);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  backdrop-filter: blur(16px) saturate(140%);
+  border: 1px solid rgba(99, 215, 245, 0.16);
+  border-radius: 18px;
+  box-shadow:
+    0 12px 34px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+html[data-theme='dark'] .tab {
+  border-radius: 12px;
+  transition: background var(--dur) var(--ease), box-shadow var(--dur) var(--ease);
+}
+
+html[data-theme='dark'] .tab.on {
+  box-shadow:
+    0 0 0 1px rgba(99, 215, 245, 0.4),
+    0 0 18px rgba(99, 215, 245, 0.25);
+}
+
+html[data-theme='dark'] .tab-ico {
+  filter: drop-shadow(0 0 6px rgba(99, 215, 245, 0.45));
+}
+
+html[data-theme='dark'] .banner {
+  border-radius: 12px;
+  border-left: 3px solid var(--accent);
+}
+
+html[data-theme='dark'] .os-field input,
+html[data-theme='dark'] .os-field select,
+html[data-theme='dark'] .os-field textarea {
+  background: rgba(6, 14, 26, 0.65);
+  border: 1px solid rgba(150, 190, 225, 0.18);
+  color: var(--text);
+  border-radius: 10px;
+}
+
+html[data-theme='dark'] .os-field input:focus,
+html[data-theme='dark'] .os-field select:focus,
+html[data-theme='dark'] .os-field textarea:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(99, 215, 245, 0.15);
+  outline: none;
+}
+
+html[data-theme='dark'] .btn {
+  border-radius: 10px;
+}
+
+html[data-theme='dark'] .topbar-dot {
+  box-shadow: 0 0 10px var(--success), 0 0 4px var(--success);
+}
+
+/* 数字对齐，让仪表盘/统计不跳动 */
+html[data-theme='dark'] .num,
+html[data-theme='dark'] .mono,
+html[data-theme='dark'] .stat-num,
+html[data-theme='dark'] .metric-num {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-theme='dark'] * {
+    transition: none !important;
+    animation: none !important;
+  }
+}

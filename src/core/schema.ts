@@ -372,6 +372,55 @@ function normalizeRestDays(raw: unknown): Weekday[] | undefined {
   return days.length ? days : undefined;
 }
 
+/** 按 id 去重（保留第一条）；非对象/无 id 的原样交给后续校验。 */
+function dedupeByIdRaw(items: unknown[], label: string, warnings: string[]): unknown[] {
+  const seen = new Set<string>();
+  const out: unknown[] = [];
+  let dup = 0;
+  for (const item of items) {
+    const id = isObj(item) && typeof item.id === 'string' && item.id ? item.id : null;
+    if (id !== null) {
+      if (seen.has(id)) {
+        dup += 1;
+        continue;
+      }
+      seen.add(id);
+    }
+    out.push(item);
+  }
+  if (dup > 0) warnings.push(`有 ${dup} 条${label} id 重复，已保留第一条。`);
+  return out;
+}
+
+/** 记录按 id 去重（按天一组），同上。 */
+function dedupeNotesRaw(notes: unknown, warnings: string[]): unknown {
+  if (!isObj(notes)) return notes;
+  const out: Record<string, unknown> = {};
+  let dup = 0;
+  for (const [day, list] of Object.entries(notes)) {
+    if (!Array.isArray(list)) {
+      out[day] = list;
+      continue;
+    }
+    const seen = new Set<string>();
+    const kept: unknown[] = [];
+    for (const item of list) {
+      const id = isObj(item) && typeof item.id === 'string' && item.id ? item.id : null;
+      if (id !== null) {
+        if (seen.has(id)) {
+          dup += 1;
+          continue;
+        }
+        seen.add(id);
+      }
+      kept.push(item);
+    }
+    out[day] = kept;
+  }
+  if (dup > 0) warnings.push(`有 ${dup} 条记录 id 重复，已保留第一条。`);
+  return out;
+}
+
 /** 把任意数据洗成合法状态，不抛错。 */
 export function normalizeState(raw: unknown): NormalizeResult {
   const warnings: string[] = [];
@@ -383,15 +432,18 @@ export function normalizeState(raw: unknown): NormalizeResult {
     warnings.push('数据格式不对，已从空数据开始。');
   }
 
-  const tasks = asArr(source.tasks)
+  const taskInput = dedupeByIdRaw(asArr(source.tasks), '任务', warnings);
+  const tasks = asArr(taskInput)
     .map((item) => normalizeTask(item, stats))
     .filter((t): t is Task => t !== null);
 
-  const notes = normalizeNotes(source.notes, stats);
-  const anni = asArr(source.anni)
+  const notes = normalizeNotes(dedupeNotesRaw(source.notes, warnings), stats);
+  const anniInput = dedupeByIdRaw(asArr(source.anni), '纪念日', warnings);
+  const anni = asArr(anniInput)
     .map(normalizeAnniversary)
     .filter((a): a is Anniversary => a !== null);
-  const quit = asArr(source.quit)
+  const quitInput = dedupeByIdRaw(asArr(source.quit), '习惯', warnings);
+  const quit = asArr(quitInput)
     .map(normalizeQuit)
     .filter((q): q is QuitHabit => q !== null);
 
@@ -417,7 +469,18 @@ export function normalizeState(raw: unknown): NormalizeResult {
   const photo = normalizePhoto(source.photo, stats);
   if (Object.keys(photo).length) state.photo = photo;
 
-  const badTasks = asArr(source.tasks).length - tasks.length;
+  const invertedTasks = tasks.filter((t) => t.s >= t.e).length;
+  if (invertedTasks > 0) {
+    warnings.push(`有 ${invertedTasks} 块任务开始时间不早于结束时间（含 0 时长），排程/打卡可能异常。`);
+  }
+  const invertedEdits = Object.values(state.planEdit)
+    .flatMap((table) => Object.entries(table).map(([, edit]) => edit))
+    .filter((edit) => !!edit.s && !!edit.e && edit.s >= edit.e).length;
+  if (invertedEdits > 0) {
+    warnings.push(`有 ${invertedEdits} 处计划修改开始时间不早于结束时间。`);
+  }
+
+  const badTasks = taskInput.length - tasks.length;
   if (stats.badTaskTimes > 0) {
     warnings.push(`有 ${stats.badTaskTimes} 条任务的时间格式不对，已跳过。`);
   }
@@ -445,10 +508,10 @@ export function normalizeState(raw: unknown): NormalizeResult {
   if (stats.badBody > 0) {
     warnings.push('身体数据不完整或超出范围，已忽略。');
   }
-  if (asArr(source.anni).length !== anni.length) {
+  if (anniInput.length !== anni.length) {
     warnings.push('有部分纪念日格式不对，已跳过。');
   }
-  if (asArr(source.quit).length !== quit.length) {
+  if (quitInput.length !== quit.length) {
     warnings.push('有部分习惯记录格式不对，已跳过。');
   }
 

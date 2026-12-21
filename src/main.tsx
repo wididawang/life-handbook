@@ -34,6 +34,7 @@ import { APP_VERSION } from './core/version';
 import { initServiceWorker } from './core/update';
 import { initTheme } from './core/theme';
 import './app/base.css';
+import './app/tech-theme.css';
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Missing #root element');

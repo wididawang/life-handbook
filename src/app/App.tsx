@@ -129,7 +129,7 @@ export default function App() {
   const [tipsOpen, setTipsOpen] = useState(false);
   const [updateReady, setUpdateReady] = useState(false);
   const [online, setOnline] = useState(() => navigator.onLine);
-  const { warnings, saveFailed, nativeError, loaded, state, retrySave } = store;
+  const { warnings, saveFailed, nativeError, loaded, state, retrySave, sizeWarning } = store;
   const [bootWarnings] = useState(() => takeBootWarnings());
   const [chunkError, setChunkError] = useState('');
   useEffect(() => {
@@ -368,6 +368,25 @@ export default function App() {
           <span>手机里的备份还没写成功，记录先存在浏览器里。</span>
           <button type="button" className="btn btn-sm" onClick={retrySave}>
             重试保存
+          </button>
+        </div>
+      )}
+      {sizeWarning && !saveFailed && (
+        <div className="banner banner-warn banner-update" role="status" aria-live="polite">
+          <span>{sizeWarning}</span>
+          <button
+            type="button"
+            className="btn btn-sm"
+            onClick={() => {
+              downloadText(
+                `生活手帐备份-${todayKey()}.json`,
+                exportBackup(state),
+                'application/json',
+              );
+              markBackupDone();
+            }}
+          >
+            导出备份
           </button>
         </div>
       )}

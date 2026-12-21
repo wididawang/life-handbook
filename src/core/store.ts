@@ -31,6 +31,8 @@ export interface LifeStore {
   replaceState: (next: LifeState) => void;
   /** 保存失败后再试一次（配额腾出来了、换了浏览器权限）。 */
   retrySave: () => void;
+  /** 数据已很大、可能接近存储上限（写盘仍可能成功）：给提示。 */
+  sizeWarning: string | null;
 }
 
 export function useLifeState(): LifeStore {
@@ -39,6 +41,7 @@ export function useLifeState(): LifeStore {
   const [saveFailed, setSaveFailed] = useState(false);
   const [nativeError, setNativeError] = useState('');
   const [conflict, setConflict] = useState<{ localRaw: string; remoteRaw: string } | null>(null);
+  const [sizeWarning, setSizeWarning] = useState<string | null>(null);
   /** 挂载时的那份状态：同一对象说明没人改过，不用写盘（也避开 StrictMode 的二次挂载）。 */
   const baseline = useRef(initial.state);
   const skipNextSave = useRef(false);
@@ -56,7 +59,19 @@ export function useLifeState(): LifeStore {
     pending.current = null;
     if (!next) return;
     writing.current = true;
-    const result = saveState(next);
+    let text = '';
+    try {
+      text = JSON.stringify(next);
+    } catch {
+      text = '';
+    }
+    const WARN_CHARS = 2_200_000;
+    setSizeWarning(
+      text.length > WARN_CHARS
+        ? `数据约 ${(text.length / 1048576).toFixed(1)}MB（UTF-16），可能接近存储上限，建议先导出备份。`
+        : null,
+    );
+    const result = saveState(next, text || undefined);
     // 浏览器写失败时把这份留回去：下一次改动或关页还会再试一次。
     // 原生镜像失败由 native.ts 的队列自己重试，这里不重复排队。
     if (result.local !== 'saved') pending.current = next;
@@ -202,5 +217,6 @@ export function useLifeState(): LifeStore {
     update,
     replaceState,
     retrySave,
+    sizeWarning,
   };
 }

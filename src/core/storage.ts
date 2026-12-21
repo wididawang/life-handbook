@@ -112,10 +112,9 @@ export function loadState(): LoadResult {
 }
 
 /** 写状态：localStorage 和原生镜像各试各的，一边失败不影响另一边。 */
-export function saveState(state: LifeState): PersistenceResult {
-  let json: string;
+export function saveState(state: LifeState, json?: string): PersistenceResult {
   try {
-    json = JSON.stringify(state);
+    json = json ?? JSON.stringify(state);
   } catch {
     return { local: 'failed', native: 'not-applicable', error: '数据序列化失败' };
   }
