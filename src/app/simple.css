@@ -1,0 +1,147 @@
+/* simple.css —— 简洁干净皮肤（在 future.css 之后加载，仅深色）。
+   去掉星空/网格/光晕/悬浮/动画，改为扁平、低对比边、多留白。
+   内容与逻辑不变；只减少视觉噪音。 */
+
+html[data-theme='dark'] body {
+  background: #0a0f18;
+}
+
+html[data-theme='dark'] body::before,
+html[data-theme='dark'] body::after {
+  content: none !important;
+}
+
+html[data-theme='dark'] * {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+}
+
+/* 表面：扁平、细边、无阴影/无玻璃 */
+html[data-theme='dark'] .card,
+html[data-theme='dark'] .hero,
+html[data-theme='dark'] .topbar,
+html[data-theme='dark'] .tabs,
+html[data-theme='dark'] .banner,
+html[data-theme='dark'] .toast,
+html[data-theme='dark'] .empty,
+html[data-theme='dark'] .segmented,
+html[data-theme='dark'] .field input,
+html[data-theme='dark'] .field select,
+html[data-theme='dark'] .field textarea,
+html[data-theme='dark'] .os-field input,
+html[data-theme='dark'] .os-field select,
+html[data-theme='dark'] .os-field textarea {
+  background: #0f1725 !important;
+  border-color: rgba(255, 255, 255, 0.09) !important;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+html[data-theme='dark'] .card {
+  padding: 18px;
+  border-radius: 14px;
+}
+
+html[data-theme='dark'] .hero {
+  padding: 28px;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.09) !important;
+  background: #0c1420 !important;
+}
+
+html[data-theme='dark'] .card:hover,
+html[data-theme='dark'] .btn:hover,
+html[data-theme='dark'] .today-btn:hover,
+html[data-theme='dark'] .date-nav .btn:hover {
+  transform: none !important;
+  border-color: rgba(255, 255, 255, 0.09) !important;
+  box-shadow: none !important;
+}
+
+/* 导航：细线分段，不用玻璃/渐变 */
+html[data-theme='dark'] .topbar {
+  background: #0c1420 !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+}
+
+html[data-theme='dark'] .tabs {
+  background: #0c1420 !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  border-radius: 14px;
+}
+
+html[data-theme='dark'] .tab.on {
+  background: rgba(255, 255, 255, 0.12) !important;
+  color: #ffffff !important;
+  box-shadow: none !important;
+}
+
+html[data-theme='dark'] .tab-ico {
+  filter: none !important;
+}
+
+/* 按钮：单色、无光 */
+html[data-theme='dark'] .btn {
+  background: rgba(255, 255, 255, 0.05) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  border-radius: 10px;
+  box-shadow: none !important;
+}
+
+html[data-theme='dark'] .btn-primary {
+  background: #2563eb !important;
+  border-color: #2563eb !important;
+  color: #ffffff !important;
+  box-shadow: none !important;
+}
+
+html[data-theme='dark'] .btn-sm {
+  border-radius: 8px;
+}
+
+/* 输入：静态深底，聚焦只变边 */
+html[data-theme='dark'] .field input:focus,
+html[data-theme='dark'] .os-field input:focus {
+  border-color: rgba(255, 255, 255, 0.35) !important;
+  box-shadow: none !important;
+}
+
+/* 标签/芯片：低饱和 */
+html[data-theme='dark'] .chip,
+html[data-theme='dark'] .tag {
+  background: rgba(255, 255, 255, 0.04) !important;
+  border-color: rgba(255, 255, 255, 0.1) !important;
+}
+
+html[data-theme='dark'] .tag-core {
+  background: rgba(255, 255, 255, 0.08) !important;
+  border-color: rgba(255, 255, 255, 0.16) !important;
+  color: #e6edf7 !important;
+}
+
+/* 进度：单色、无光 */
+html[data-theme='dark'] .progress-fill {
+  background: #3b82f6 !important;
+  box-shadow: none !important;
+}
+
+html[data-theme='dark'] .hero-ring-fill {
+  filter: none !important;
+}
+
+/* 排版与留白收敛 */
+html[data-theme='dark'] .hero-kicker {
+  letter-spacing: 0.08em;
+}
+
+html[data-theme='dark'] .hint,
+html[data-theme='dark'] .item-meta,
+html[data-theme='dark'] .hero-sub {
+  color: #8b9bb0;
+}
+
+html[data-theme='dark'] .section-head {
+  margin-bottom: 10px;
+}

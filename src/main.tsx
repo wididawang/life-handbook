@@ -36,6 +36,7 @@ import { initTheme } from './core/theme';
 import './app/base.css';
 import './app/tech-theme.css';
 import './app/future.css';
+import './app/simple.css';
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Missing #root element');
