@@ -18,6 +18,10 @@ export interface ImportTransactionDeps {
   readLifeOs?: () => LifeOs;
   /** 不传则不恢复设置；设置写失败只给提示，不回滚主数据。 */
   applyPreferences?: (prefs: Partial<Preferences>) => string[];
+  /** 导入前的原始落盘字符串；有则优先用于回滚，保证与导入前逐字一致。 */
+  beforeRaw?: string | null;
+  /** 把原始字符串写回落盘；返回是否成功。不传则回落到 beforeState。 */
+  savePersistedRaw?: (raw: string) => boolean;
 }
 
 export type ImportCommitResult =
@@ -35,6 +39,23 @@ async function restorePhotos(
     } catch {
       // 回滚照片再失败也只能尽力，至少状态会回滚。
     }
+  }
+}
+
+/** 回滚主状态：优先写回导入前的原始字符串（逐字一致），否则写回规范化后的 beforeState。返回是否真的写回成功。 */
+function restorePersisted(deps: ImportTransactionDeps, beforeState: LifeState): boolean {
+  if (deps.beforeRaw && deps.savePersistedRaw) {
+    try {
+      if (deps.savePersistedRaw(deps.beforeRaw)) return true;
+    } catch {
+      // 落下，尝试回落到 beforeState。
+    }
+  }
+  try {
+    deps.saveState(beforeState);
+    return true;
+  } catch {
+    return false;
   }
 }
 
@@ -96,13 +117,14 @@ export async function commitImport(
     const actual = JSON.stringify(parsed.state);
     if (expected !== actual) throw new Error('回读不一致');
   } catch {
-    try {
-      deps.saveState(deps.beforeState);
-    } catch {
-      // 尽力回滚状态。
-    }
+    const rolled = restorePersisted(deps, deps.beforeState);
     await restorePhotos(deps, previousPhotos);
-    return { ok: false, error: '写入后校验没通过，已回滚到导入前。' };
+    return {
+      ok: false,
+      error: rolled
+        ? '写入后校验没通过，已回滚到导入前。'
+        : '回滚失败：导入前数据可能已被覆盖，请立即导出/检查，新数据可能仍在。',
+    };
   }
 
   // 5. 生活 OS 独立存储：备份里有就一起替换，失败则连主状态一起回滚。
@@ -115,14 +137,19 @@ export async function commitImport(
       ok = false;
     }
     if (!ok) {
+      const rolled = restorePersisted(deps, deps.beforeState);
       try {
-        deps.saveState(deps.beforeState);
         deps.saveLifeOs(prevOs);
       } catch {
         // 尽力回滚。
       }
       await restorePhotos(deps, previousPhotos);
-      return { ok: false, error: '扩展模块数据没写进去，已回滚。' };
+      return {
+        ok: false,
+        error: rolled
+          ? '扩展模块数据没写进去，已回滚。'
+          : '回滚失败：扩展模块/主数据可能未恢复，请检查并导出备份。',
+      };
     }
   }
 

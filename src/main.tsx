@@ -24,8 +24,8 @@ import { loadLifeOs } from './core/lifeos';
 import { saveLifeOsPersisted } from './core/lifeosPersist';
 import { applyPreferences } from './core/preferences';
 import { readPhoto, removePhotoFile, savePhoto } from './core/photos';
-import { emptyState } from './core/schema';
-import { STORAGE_KEYS } from './core/types';
+import { emptyState, normalizeState } from './core/schema';
+import { STORAGE_KEYS, type LifeState } from './core/types';
 import { downloadText } from './core/download';
 import { todayKey } from './core/time';
 import { refreshKnowledge } from './features/plan/knowledge';
@@ -43,6 +43,16 @@ const rootEl = root as HTMLElement;
 function setBootLine(text: string): void {
   const line = document.querySelector('#boot .boot-line');
   if (line) line.textContent = text;
+}
+
+/** 把落盘原始字符串解析成状态；解析不了返回空状态（回滚仍优先用原始字符串）。 */
+function stateFromRaw(raw: string | null): LifeState {
+  if (!raw) return emptyState();
+  try {
+    return normalizeState(JSON.parse(raw)).state;
+  } catch {
+    return emptyState();
+  }
 }
 
 /** 两边数据都坏了：不挂正常界面，先停在这里等用户重试或导入备份，避免空数据盖掉原记录。 */
@@ -102,13 +112,25 @@ function showRecovery(message: string): void {
           window.alert('文件超过 64 MB，多半不是备份。');
           return;
         }
+        const originalRaw = safeStorage()?.getItem(STORAGE_KEYS.life) ?? null;
         const result = importBackup(await file.text());
         if (!result.ok) {
           window.alert(`这份备份导不进来：${result.error}`);
           return;
         }
         const commit = await commitImport(result, {
-          beforeState: emptyState(),
+          beforeState: stateFromRaw(originalRaw),
+          beforeRaw: originalRaw,
+          savePersistedRaw: (raw) => {
+            try {
+              const store = safeStorage();
+              if (!store) return false;
+              store.setItem(STORAGE_KEYS.life, raw);
+              return true;
+            } catch {
+              return false;
+            }
+          },
           saveState: (next) => saveState(next),
           readPersistedState: () => safeStorage()?.getItem(STORAGE_KEYS.life) ?? null,
           readPhoto,
@@ -119,7 +141,17 @@ function showRecovery(message: string): void {
           applyPreferences: (prefs) => applyPreferences(prefs),
         });
         if (!commit.ok) {
-          window.alert(`这份备份没导进去：${commit.error}`);
+          if (originalRaw) {
+            try {
+              downloadText(`生活手帐-导入前原始数据-${todayKey()}.json`, originalRaw, 'application/json');
+            } catch {
+              // 导出失败不影响错误提示。
+            }
+          }
+          window.alert(
+            `这份备份没导进去：${commit.error}` +
+              (originalRaw ? '\n\n已导出导入前的原始数据留底。' : ''),
+          );
           return;
         }
         window.location.reload();

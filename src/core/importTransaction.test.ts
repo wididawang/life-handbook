@@ -155,4 +155,61 @@ expect(JSON.parse(mem.stateRaw ?? 'null')).toEqual(emptyState());
     expect(JSON.parse(backing.get('lc_cat_settings_v1') ?? '{}').volume).toBe(60);
     expect(backing.get('lc_cat_greeted_v1')).toBe('2026-12-01');
   });
+
+  it('rolls back to the exact original raw string when read-back verification mismatches', async () => {
+    const base = emptyState();
+    base.notes['2026-12-18'] = [{ id: 'n0', hm: '09:00', tag: '记录', text: '原始' }];
+    const originalRaw = JSON.stringify(base);
+    const mem: Memory = { stateRaw: originalRaw, photos: new Map(), osRaw: JSON.stringify(emptyLifeOs()) };
+    const deps = makeDeps(mem, {
+      beforeRaw: originalRaw,
+      savePersistedRaw: (raw) => {
+        mem.stateRaw = raw;
+        return true;
+      },
+      readPersistedState: () => JSON.stringify(emptyState()),
+    });
+    const result = await commitImport(resultWith({ p_abcdef1: photoA }), deps);
+    expect(result.ok).toBe(false);
+    expect(mem.stateRaw).toBe(originalRaw);
+    expect(mem.photos.has('p_abcdef1')).toBe(false);
+  });
+
+  it('falls back to beforeState when the raw rollback cannot be written', async () => {
+    const base = emptyState();
+    base.notes['2026-12-18'] = [{ id: 'n0', hm: '09:00', tag: '记录', text: '原始' }];
+    const originalRaw = JSON.stringify(base);
+    const mem: Memory = { stateRaw: originalRaw, photos: new Map(), osRaw: JSON.stringify(emptyLifeOs()) };
+    const deps = makeDeps(mem, {
+      beforeRaw: originalRaw,
+      savePersistedRaw: () => false,
+      readPersistedState: () => JSON.stringify(emptyState()),
+    });
+    const result = await commitImport(resultWith({ p_abcdef1: photoA }), deps);
+    expect(result.ok).toBe(false);
+    expect(JSON.parse(mem.stateRaw ?? 'null').notes['2026-12-18']?.[0]?.text).toBe('原始');
+  });
+
+  it('reports rollback failure instead of claiming success when both writes fail', async () => {
+    const base = emptyState();
+    base.notes['2026-12-18'] = [{ id: 'n0', hm: '09:00', tag: '记录', text: '原始' }];
+    const originalRaw = JSON.stringify(base);
+    const mem: Memory = { stateRaw: originalRaw, photos: new Map(), osRaw: JSON.stringify(emptyLifeOs()) };
+    let writes = 0;
+    const deps = makeDeps(mem, {
+      beforeRaw: originalRaw,
+      savePersistedRaw: () => false,
+      readPersistedState: () => JSON.stringify(emptyState()),
+      saveState: () => {
+        writes += 1;
+        if (writes > 1) throw new Error('disk full');
+        mem.stateRaw = JSON.stringify(emptyState());
+        return { local: 'saved', native: 'not-applicable' as const };
+      },
+    });
+    const result = await commitImport(resultWith({ p_abcdef1: photoA }), deps);
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.error).toContain('回滚失败');
+  });
 });
