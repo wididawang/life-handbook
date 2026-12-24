@@ -1,101 +1,52 @@
-// 启动动画设置：换背景图 / 头像图（背景图自动生成线稿预览），改标题、小字、字幕，保存后立即预览。
-import { useEffect, useRef, useState } from 'react';
+// 启动动画设置（视频版）：调整主标题、跳过提示文字、字号、播放速度、淡出时长与启用开关。
+// 配置只存本机 localStorage；弹层配色跟随全局主题变量，浅色 / 深色主题都可用。
+import { useEffect, useState } from 'react';
 import {
-  BOOT_CAPTION_MAX,
-  BOOT_SUBTITLE_MAX,
+  BOOT_SKIP_MAX,
   BOOT_TITLE_MAX,
   DEFAULT_BOOT_CONFIG,
-  defaultBootImage,
   loadBootConfig,
-  processBootImage,
   saveBootConfig,
   type BootConfig,
 } from './bootConfig';
-import { drawContourPreview, extractContours, type ContourPath } from './bootOutline';
 import './boot-settings.css';
 
 interface Props {
   onClose: () => void;
 }
 
+const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5];
+
 export function BootSettings({ onClose }: Props) {
   const [draft, setDraft] = useState<BootConfig>(loadBootConfig);
-  const [paths, setPaths] = useState<ContourPath[]>([]);
-  const [outlineBusy, setOutlineBusy] = useState(true);
-  const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState('图片和文字只保存在这台设备，背景图会自动生成线稿。');
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-
-  const backgroundSrc = draft.background || defaultBootImage();
-  const logoSrc = draft.avatar || backgroundSrc;
+  const [notice, setNotice] = useState('修改只保存在这台设备，点「保存并预览」后会立即播放一次。');
 
   useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !busy) onClose();
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [busy, onClose]);
+  }, [onClose]);
 
-  useEffect(() => {
-    let cancelled = false;
-    setOutlineBusy(true);
-    const img = new Image();
-    img.decoding = 'async';
-    img.onload = () => {
-      if (cancelled) return;
-      try {
-        setPaths(extractContours(img));
-      } catch {
-        setPaths([]);
-      }
-      setOutlineBusy(false);
-    };
-    img.onerror = () => {
-      if (cancelled) return;
-      setPaths([]);
-      setOutlineBusy(false);
-    };
-    img.src = backgroundSrc;
-    return () => {
-      cancelled = true;
-    };
-  }, [backgroundSrc]);
+  const patch = (next: Partial<BootConfig>): void => setDraft((prev) => ({ ...prev, ...next }));
 
-  useEffect(() => {
-    if (canvasRef.current) drawContourPreview(canvasRef.current, paths);
-  }, [paths]);
-
-  const pickFile = async (kind: 'background' | 'avatar', file: File | undefined) => {
-    if (!file) return;
-    setBusy(true);
-    setNotice(kind === 'background' ? '正在压缩图片并生成线稿…' : '正在处理头像…');
-    await new Promise((resolve) => setTimeout(resolve, 30));
-    try {
-      const dataUrl = await processBootImage(file, kind);
-      setDraft((prev) => ({ ...prev, [kind]: dataUrl }));
-      setNotice(kind === 'background' ? '背景已更新，线稿预览已重新生成。' : '头像已更新。');
-    } catch (error) {
-      setNotice(error instanceof Error ? error.message : '图片处理失败，换一张试试。');
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const reset = () => {
+  const reset = (): void => {
     setDraft({ ...DEFAULT_BOOT_CONFIG });
-    setNotice('已恢复默认图片与文字，点「保存并预览」后生效。');
+    setNotice('已恢复默认值，点「保存并预览」后生效。');
   };
 
-  const save = () => {
+  const save = (): void => {
     const result = saveBootConfig(draft);
     if (!result.ok) {
       setNotice(result.error);
       return;
     }
     onClose();
-    window.dispatchEvent(new Event('lh-boot-preview'));
+    if (draft.enabled) window.dispatchEvent(new Event('lh-boot-preview'));
   };
+
+  const titleScalePct = Math.round(draft.titleScale * 100);
 
   return (
     <div
@@ -116,107 +67,112 @@ export function BootSettings({ onClose }: Props) {
           </button>
         </div>
         <p className="bootset-desc">
-          换两张图，改三段文字。背景图会自动生成线稿；点「保存并预览」后马上播放一次。
+          修改启动动画画面上的主标题与跳过提示文字，以及播放速度、淡出时长等参数。原片其他文字与画面保持不变。
         </p>
 
-        <div className="bootset-picks">
-          <label className="bootset-pick">
-            <span className="bootset-pick-title">
-              背景图 <small>推荐 3:2 横图 · 自动生成线稿</small>
-            </span>
-            <img className="bootset-bg-preview" src={backgroundSrc} alt="背景预览" />
-            <span className="bootset-pick-action">选择背景图</span>
-            <input
-              type="file"
-              accept="image/png,image/jpeg,image/webp"
-              disabled={busy}
-              aria-label="选择背景图"
-              onChange={(event) => {
-                const file = event.target.files?.[0];
-                event.target.value = '';
-                void pickFile('background', file);
-              }}
-            />
-          </label>
-          <label className="bootset-pick">
-            <span className="bootset-pick-title">
-              头像图 <small>方形最合适 · 显示在品牌区</small>
-            </span>
-            <img className="bootset-avatar-preview" src={logoSrc} alt="头像预览" />
-            <span className="bootset-pick-action">选择头像图</span>
-            <input
-              type="file"
-              accept="image/png,image/jpeg,image/webp"
-              disabled={busy}
-              aria-label="选择头像图"
-              onChange={(event) => {
-                const file = event.target.files?.[0];
-                event.target.value = '';
-                void pickFile('avatar', file);
-              }}
-            />
-          </label>
-        </div>
-
-        <div className="bootset-outline">
-          <div className="bootset-outline-head">
-            <span>自动生成的线稿</span>
-            <small>
-              {outlineBusy
-                ? '生成中…'
-                : paths.length
-                  ? `${paths.length} 条轮廓`
-                  : '没检测到明显轮廓'}
-            </small>
-          </div>
-          <canvas ref={canvasRef} width={600} height={400} aria-label="背景图线稿预览" />
-        </div>
-
         <div className="bootset-fields">
-          <label>
-            <span>标题</span>
+          <label className="bootset-wide">
+            <span>主标题</span>
             <input
               type="text"
               maxLength={BOOT_TITLE_MAX}
               value={draft.title}
-              placeholder="留空则隐藏"
-              onChange={(event) => setDraft((prev) => ({ ...prev, title: event.target.value }))}
+              placeholder="留空则隐藏标题"
+              onChange={(event) => patch({ title: event.target.value })}
             />
-            <small>最多 {BOOT_TITLE_MAX} 字</small>
+            <small>替换原片烧录标题位置，最多 {BOOT_TITLE_MAX} 字；留空则只保留遮罩不显示文字</small>
           </label>
+
           <label>
-            <span>标题上方小字</span>
+            <span>主标题字号：{titleScalePct}%</span>
             <input
-              type="text"
-              maxLength={BOOT_CAPTION_MAX}
-              value={draft.caption}
-              placeholder="留空则隐藏"
-              onChange={(event) => setDraft((prev) => ({ ...prev, caption: event.target.value }))}
+              className="bootset-range"
+              type="range"
+              min={70}
+              max={130}
+              step={5}
+              value={titleScalePct}
+              aria-label="主标题字号"
+              onChange={(event) => patch({ titleScale: Number(event.target.value) / 100 })}
             />
-            <small>最多 {BOOT_CAPTION_MAX} 字</small>
+            <small>范围 70% ~ 130%，默认 100%</small>
           </label>
+
+          <label>
+            <span>播放速度：{draft.playbackRate}×</span>
+            <select
+              value={draft.playbackRate}
+              aria-label="播放速度"
+              onChange={(event) => patch({ playbackRate: Number(event.target.value) })}
+            >
+              {SPEEDS.map((speed) => (
+                <option key={speed} value={speed}>
+                  {speed}× {speed === 1 ? '（原速）' : speed < 1 ? '（慢放）' : '（加快）'}
+                </option>
+              ))}
+            </select>
+            <small>原片 7.5 秒；调慢时最长等待时间会随之放宽</small>
+          </label>
+
           <label className="bootset-wide">
-            <span>副标题</span>
+            <span>跳过提示文字</span>
             <input
               type="text"
-              maxLength={BOOT_SUBTITLE_MAX}
-              value={draft.subtitle}
-              placeholder="留空则隐藏"
-              onChange={(event) => setDraft((prev) => ({ ...prev, subtitle: event.target.value }))}
+              maxLength={BOOT_SKIP_MAX}
+              value={draft.skipHint}
+              placeholder="留空则不显示提示"
+              onChange={(event) => patch({ skipHint: event.target.value })}
             />
-            <small>最多 {BOOT_SUBTITLE_MAX} 字</small>
+            <small>替换原片「ESC 跳过」位置，最多 {BOOT_SKIP_MAX} 字；点击任意处或按 Esc 仍可跳过</small>
           </label>
+
+          <label>
+            <span>淡出时长：{draft.exitMs} ms</span>
+            <input
+              className="bootset-range"
+              type="range"
+              min={0}
+              max={1000}
+              step={20}
+              value={draft.exitMs}
+              aria-label="淡出时长"
+              onChange={(event) => patch({ exitMs: Number(event.target.value) })}
+            />
+            <small>播放结束或跳过后，动画淡出用时</small>
+          </label>
+
+          <div className="bootset-checks">
+            <label className="bootset-check">
+              <input
+                type="checkbox"
+                checked={draft.showSkipHint}
+                onChange={(event) => patch({ showSkipHint: event.target.checked })}
+              />
+              <span>显示跳过提示</span>
+            </label>
+            <label className="bootset-check">
+              <input
+                type="checkbox"
+                checked={draft.enabled}
+                onChange={(event) => patch({ enabled: event.target.checked })}
+              />
+              <span>启用启动动画（关闭后直接进入业务界面）</span>
+            </label>
+          </div>
         </div>
 
         <p className="bootset-status" role="status">
           {notice}
         </p>
         <div className="bootset-actions">
-          <button type="button" className="btn" disabled={busy} onClick={reset}>
+          <button type="button" className="btn" onClick={reset}>
             恢复默认
           </button>
-          <button type="button" className="btn btn-primary" disabled={busy} onClick={save}>
-            {busy ? '处理中…' : '保存并预览'}
+          <button type="button" className="btn" onClick={onClose}>
+            取消
+          </button>
+          <button type="button" className="btn btn-primary" onClick={save}>
+            保存并预览
           </button>
         </div>
       </div>

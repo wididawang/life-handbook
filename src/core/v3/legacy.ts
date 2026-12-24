@@ -6,11 +6,10 @@ import { checksumText } from '../checksum';
 export const LEGACY_BACKUP_META_KEY = 'legacyBackup';
 export const LEGACY_RESET_META_KEY = 'legacyReset';
 
-/** 保留：主题、启动动画配置、安装提示、分包恢复等应用设置 / 运行环境键。 */
+/** 保留：主题、安装提示、分包恢复等应用设置 / 运行环境键；旧线稿启动配置 lc_boot_cfg_v1 已废弃，按旧业务键归档后清理。 */
 const PRESERVED_KEYS = new Set([
   'lc_theme_v1',
   'lc_theme_preset_v1',
-  'lc_boot_cfg_v1',
   'lc_install_asked_v1',
   'lc_chunk_reload_v1',
 ]);

@@ -1,5 +1,7 @@
 # 启动动画 11 个锁定文件 SHA-256 对照（Life Handbook 3.0）
 
+> **已过时（仅作 3.0.0 历史记录）**：3.0.1 已按用户 2026-12-24 指令，把启动动画整体替换为冷却塔项目同款 4K 视频版（`public/boot/aemeath_startup.mp4`），旧线稿版 `BootSplash.tsx`、`boot-splash.css`、`bootConfig.ts`、`BootSettings.tsx`、`boot-settings.css`、`bootOutline.ts`、`public/boot/char-gpt.webp` 已由视频版替换或删除；本页 11 文件锁定基线不再适用于当前版本。
+
 - 对照旧锁：`G:\lc\AI产出\_backup\life-handbook_boot-animation-lock.sha256`（更早版本留下的原始清单）
 - 当前锁：`docs/boot-animation-lock-v3.0.sha256`
 - 计算方式：PowerShell `Get-FileHash -Algorithm SHA256`，路径统一为正斜杠

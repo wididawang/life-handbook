@@ -8,19 +8,19 @@
 
 ## 当前版本
 
-当前版本：**3.0.0**（Android `versionCode 57`）。版本号唯一来源是 `src/core/version.ts` 的 `APP_VERSION`；`package.json` 的 `version` 与 `android/app/build.gradle` 的 `versionName` 必须与它一致（`src/core/version.test.ts` 在 `npm test` 里校验）。`docs/last-version.json` 记录最近一次**已发布**版本（目前仍为 0.16.3 / 56；3.0.0 尚未发布，符合「本地版本必须高于已发布记录」的校验规则）。
+当前版本：**3.0.1**（Android `versionCode 58`）。版本号唯一来源是 `src/core/version.ts` 的 `APP_VERSION`；`package.json` 的 `version` 与 `android/app/build.gradle` 的 `versionName` 必须与它一致（`src/core/version.test.ts` 在 `npm test` 里校验）。`docs/last-version.json` 记录最近一次**已发布**版本（3.0.1 / 58）。
 
-验证基线（2026-12-24，v3.0.0，Node v22.23.2）：
+验证基线（2026-12-24，v3.0.1，Node v22.23.2）：
 
 - `npm run typecheck`：0 error
 - `npm run lint`：0 error / 0 warning
-- `npm test`：10 个测试文件，58 个用例全部通过
-- `npm run build`：成功（Vite 6.4.6，72 modules）
-- `npm run check:precache`：通过（清单 4 项、入口 7 项本地资源全部 HEAD 200）
+- `npm test`：10 个测试文件，59 个用例全部通过
+- `npm run build`：成功（Vite 6.4.6，71 modules；输出 `assets/index-DloHNMqM.js`、`assets/index-CytxbNJl.css` 等）
+- `npm run check:precache`：通过（清单 4 项、入口 6 项本地资源全部 HEAD 200）
 - `node scripts/e2e/smoke.mjs`：30 项全部通过（含 PWA 安装条件、SW 接管、离线重开）
-- 浏览器端完整验收：13 组流程全部通过（旧数据归档清理、四栏、内容/搜索/网络刷新、生活片段图片、收藏汇总、心愿、清单、足迹、备份恢复回滚、PWA 离线、启动动画重播）
-- 视觉自检（`node scripts/visual/run.mjs --shots`）：4 栏 × 320/390 × 深浅主题 + 1 专项共 17 用例，横向溢出 0、裁切 0
-- Android：`npx cap sync android` 成功；`dist/` 22 个文件与 `android/app/src/main/assets/public/` 对应文件 SHA-256 全部一致（Android 目录另有 Capacitor 生成的 `cordova.js`、`cordova_plugins.js` 2 个额外文件）
+- 视频启动动画浏览器实测：10 项全部通过（1280×800 / 390×844 舞台与标题、4K 视频真实播放、7.5 秒自动进首页、Esc 跳过、点击跳过、视频版设置弹层、保存并预览、旧配置 `lc_boot_cfg_v1` 删除）
+- 视觉自检（`node scripts/visual/run.mjs --shots`）：4 栏 × 320/390 × 深浅主题 + 1 专项共 17 用例，横向溢出 0、裁切 0（3.0.0 时点）
+- Android：`npx cap sync android` 成功；`dist/` 22 个文件与 `android/app/src/main/assets/public/` 对应文件 SHA-256 全部一致（含 `boot/aemeath_startup.mp4`；Android 目录另有 Capacitor 生成的 `cordova.js`、`cordova_plugins.js` 2 个额外文件）
 
 各段历史轮次里的测试数字（如 0.16.x 的 268 用例 / 29 项 smoke / 51 视觉用例）都是旧版快照，3.0 以本节为准。详细报告见 `docs/v3.0-delivery-report.md`。
 
@@ -51,13 +51,17 @@
 - 图片走 `images` store 的 Blob 受管存储（上传前压缩到最长边 1600 JPEG），删除生活片段时按引用回收；数据库只保存图片 ID、文件名、类型、大小等元信息。
 - 收藏、心愿、清单、足迹共享同一份 IndexedDB 数据，首页/灵感/生活/我的实时同步。
 - 备份格式：`{ kind: 'life-handbook-backup', schemaVersion: 3, exportedAt, data }`，导出前 64 MB 体积检查；导入严格校验 schema、结构与图片引用，先建当前数据保护点，失败回滚，不部分成功。
-- 旧版数据（`lc_*` 业务 localStorage 键与 IndexedDB `lc-photos`）在 3.0 首次启动时：先完整读取 → 写入新库 `meta.legacyBackup` 并做校验和回读 → 校验通过才清理旧业务数据；保留主题、启动画面配置、安装提示与运行恢复键（`lc_theme_v1`、`lc_theme_preset_v1`、`lc_boot_cfg_v1`、`lc_install_asked_v1`、`lc_chunk_reload_v1`）。旧数据不迁移进新产品，3.0 从空白个人空间 + 内置内容开始。备份失败时绝不清理旧数据。
+- 旧版数据（`lc_*` 业务 localStorage 键与 IndexedDB `lc-photos`）在 3.0 首次启动时：先完整读取 → 写入新库 `meta.legacyBackup` 并做校验和回读 → 校验通过才清理旧业务数据；保留主题、安装提示与运行恢复键（`lc_theme_v1`、`lc_theme_preset_v1`、`lc_install_asked_v1`、`lc_chunk_reload_v1`）。旧线稿版启动配置 `lc_boot_cfg_v1` 已废弃，按旧数据归档后清理，并在读取新启动配置时兜底删除。旧数据不迁移进新产品，3.0 从空白个人空间 + 内置内容开始。备份失败时绝不清理旧数据。
 
-## 启动动画保护
+## 启动动画（3.0.1 视频版）
 
-启动动画 11 个锁定文件本轮未做任何修改，文件内容与当前线程/上一条已推送提交 `9c415e3` 完全一致（git status 对这 11 个文件无改动）。当前 SHA-256 清单见 `docs/boot-animation-lock-v3.0.sha256`，与旧锁文件对照见 `docs/boot-animation-diff-v3.0.md`。
-
-说明：旧锁清单是更早版本留下的；在上一轮 0.16.3 启动画面重设计时，`BootSplash.tsx`、`boot-splash.css`、`bootOutline.ts`、`BootSettings.tsx`、`index.html` 5 个文件已经发生过变化，本轮没有碰它们，因此这 5 项与旧锁不一致属于既有基线差异，其余 6 项完全一致。旧版五页签根组件 `src/app/App.tsx`（也在 11 文件锁定清单里）原样保留、从 `tsconfig.app.json` 排除出构建；3.0 根组件是新增的 `src/app/LifeApp.tsx`。
+- 按用户要求整体替换为冷却塔项目同款的启动动画：原版 4K 60fps `public/boot/aemeath_startup.mp4`（7.5 秒，89,263,739 字节，SHA-256 `26c506c078862d059fa8736ffe23c93e3a568ae25de4afe98768899a4ed9f7e9`，来源见 `docs/boot-splash-license.txt`）。
+- 画面按 16:9 居中完整显示；原片烧录标题与左下角提示由 CSS 遮罩盖住，再叠加可配置文字：默认主标题「生活手账」、跳过提示「ESC 跳过」。
+- 交互：点击任意处或按 Esc 跳过；视频结束自动淡出进入应用；减少动效、关闭开关、加载/解码失败、硬超时都会直接放行到业务界面，不会卡死在启动页。
+- 启动动画设置（我的 → 启动动画设置）：启用开关、主标题（最多 20 字）、主标题字号（70%–130%）、跳过提示显示与文字（最多 24 字）、播放速度（0.5×–1.5×）、淡出时长（0–1000ms）；保存并预览会立即重播。
+- 配置保存在本机 `lc_boot_cfg_v2`；旧线稿版配置 `lc_boot_cfg_v1` 不再读取并会被删除，旧背景图/头像/自动线稿设置及相关代码已移除。
+- 视频不加入首屏预缓存；首次在线打开时加载，播放后由现有 Service Worker 按需缓存。离线且尚未缓存时会跳过视频直接进入首页。
+- 说明：3.0.0 文档里的 11 文件 SHA-256 锁定基线（`docs/boot-animation-diff-v3.0.md`、`docs/boot-animation-lock-v3.0.sha256`）只作历史记录，已随本次用户指令替换而失效。
 
 ## 快速开始
 
@@ -87,29 +91,38 @@ npx cap sync android
 
 ```
 src/
-  app/          LifeApp.tsx（3.0 根组件）、v3.css、启动动画与锁定文件（App.tsx 原样保留但不参与构建）
+  app/          LifeApp.tsx（根组件）、v3.css、视频版启动动画（BootSplash / bootConfig / BootSettings）与锁定保留的旧 App.tsx（不参与构建）
   content/      内置内容库：categories / 6 类 items / weeklyThemes / challenges / dailyWisdom
   core/v3/      3.0 数据层与业务服务：types / db / images / discovery / network / backup / legacy / legacyNative / lifestyle
   features/v3/  四个主页面、编辑弹层、上下文、轻量组件
   ui/           life-icons.tsx 四栏贴纸图标；保留的少量公共 UI
   core/         保留的底层能力（version / time / theme / update / chunkRecovery / checksum / download 等）
   main.tsx      入口：主题 → IndexedDB 初始化 → 旧数据归档清理 → 服务初始化 → 渲染 LifeApp + SW 注册
-public/         covers/*.svg、content/feed.json、sw.js、manifest.webmanifest、boot 资源
-docs/           v3.0 交付报告与启动动画哈希对照
+public/         covers/*.svg、content/feed.json、sw.js、manifest.webmanifest、boot/aemeath_startup.mp4
+docs/           v3.0 交付报告、启动动画来源说明与历史哈希对照
 scripts/        e2e/smoke.mjs、visual/run.mjs、check-precache.mjs
-android/        Capacitor Android 工程（versionCode 57 / versionName 3.0.0）
+android/        Capacitor Android 工程（versionCode 58 / versionName 3.0.1）
 ```
 
 ## 已知限制与待办
 
 - 本轮不做云账户、服务端、跨设备同步与社区；仅保留本地数据服务边界，未建设无用同步架构。
 - 网络内容目前使用自有静态 `feed.json`；如需扩充在线来源（合法 RSS/公开 API），需要部署可访问的内容源或代理服务，客户端不得内置密钥；当前无需额外部署即可离线使用全部内置内容。
-- 本机没有 JDK / Android SDK，因此只完成了 Web 构建、`npx cap sync android` 与 dist/Android 资源逐文件哈希核对，**未在本机构建 APK、未在 Android 真机运行**；仓库已有 `android.yml` 在推送 tag `v3.0.0` 或手动触发时用 GitHub Actions 构建签名 APK。
-- `index.html` 属于启动动画锁定文件，保持字节未动；其中的 `<meta name="description">` 仍是旧版产品文案「本地保存的生活计划、打卡、饮食与复盘手帐。」，待未来启动动画锁允许调整时再同步为 3.0 文案。`manifest.webmanifest` 与页面标题已更新。
+- 启动视频为 4K 原片，约 85 MB：首次在线打开需要下载（本地/宽带很快，移动网络可能等待数秒）；未加入首屏预缓存，首次播放后由 Service Worker 按需缓存；离线且尚未缓存时视频加载失败会直接跳过进入首页。
+- 部分低端手机可能无法流畅解码 4K 视频；已保留错误与硬超时兜底，不会卡死启动页。
+- 本机没有 JDK / Android SDK，因此只完成了 Web 构建、`npx cap sync android` 与 dist/Android 资源逐文件哈希核对，**未在本机构建 APK、未在 Android 真机运行**；仓库已有 `android.yml` 在推送 tag `v3.0.1` 或手动触发时用 GitHub Actions 构建签名 APK。
 - 旧数据归档/清理在浏览器里用模拟旧键与旧照片验证通过；真实用户设备上的旧数据会在首次打开 3.0 时按同一逻辑自动归档后清理，建议首次打开前仍保留一份 `G:\lc\AI产出\_backup\life-handbook_before_v3_20261224.zip` 作为独立归档。
-- 3.0.0 尚未执行 Git 提交与推送，`docs/last-version.json` 仍记录已发布的 0.16.3 / 56。
+- 3.0.1 发布后 `docs/last-version.json` 记录为 3.0.1 / 58；本地已提交并推送 `main`，线上由 GitHub Actions Pages 发布。
 
 ## 版本记录
+
+### 3.0.1｜启动动画换成冷却塔同款 4K 视频版
+
+- 按用户要求，把启动动画整体替换为冷却塔项目同款原版 4K 60fps 视频 `public/boot/aemeath_startup.mp4`（7.5 秒，SHA-256 `26c506c078862d059fa8736ffe23c93e3a568ae25de4afe98768899a4ed9f7e9`）；原片烧录标题与左下角提示由遮罩盖掉，叠加默认标题「生活手账」与跳过提示「ESC 跳过」。
+- 重写 `BootSplash.tsx`、`boot-splash.css`、`bootConfig.ts`、`BootSettings.tsx`、`boot-settings.css`、`bootConfig.test.ts`；启动设置改为视频版字段（启用开关、主标题、字号、跳过提示、倍速、淡出时长）。
+- 新配置键 `lc_boot_cfg_v2`；旧线稿配置 `lc_boot_cfg_v1` 不再读取并从 localStorage / 旧数据清理中删除；删除 `bootOutline.ts`、`public/boot/char-gpt.webp`。
+- `index.html` 移除旧 `char-gpt.webp` 预加载并更新 3.0 描述文案；视频不打进首屏预缓存，首次播放后由 Service Worker 按需缓存。
+- 版本 3.0.1 / versionCode 58；`docs/last-version.json` 更新为 3.0.1 / 58。
 
 ### 3.0.0｜生活方式型个人生活空间
 

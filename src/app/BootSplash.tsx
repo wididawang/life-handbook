@@ -1,54 +1,23 @@
-// 启动动画（HTML / CSS / Canvas）：暗紫背景角色线稿描出 → 左侧品牌与星芒渐显 → 彩色立绘显现 → 进入页面。
-// 版式参考用户提供的 Codex 启动画面：人物大特写线稿/色彩图 + 左侧标题、副标题与细进度线，不再使用分散碎片与 HUD。
-// 默认立绘 public/boot/char-gpt.webp 来自 MIT 项目 chenyi6758-source/codex-claude-muse-boot（见 docs/boot-splash-license.txt）。
-// 图片与文字配置存在本机 localStorage；点击或按 Esc 跳过；减少动效时直接显示成品画面后跳过。
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { defaultBootImage, loadBootConfig } from './bootConfig';
-import { type ContourPath, extractContours, smooth01 } from './bootOutline';
+// 启动动画：直接播放冷却塔项目同款原版 4K 60fps 影片（aemeath_startup.mp4，7.5 秒），
+// 原片烧录的标题与左下跳过提示由遮罩盖掉，再叠加「生活手账」等可配置文字；其余画面保持原样。
+// 点击任意处、Esc、播放结束都走同一个 finish 出口；加载失败、解码异常、硬超时和减少动效都直接放行到业务界面。
+import { Component, useCallback, useEffect, useRef, useState } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
+import { loadBootConfig, type BootConfig } from './bootConfig';
 import './boot-splash.css';
 
-const DURATION = 9000;
-const EXIT_MS = 360;
+/** 原片 7.5 秒，按倍速换算兜底超时 */
+const CLIP_DURATION_S = 7.5;
 
-/** 把线稿画到 1536×1024 画布：可按 reveal 从左到右描出，先紫色柔光再亮白主线。 */
-function drawLineArt(ctx: CanvasRenderingContext2D, paths: ContourPath[], reveal: number): void {
-  ctx.clearRect(0, 0, 1536, 1024);
-  if (!paths.length || reveal <= 0) return;
-  ctx.save();
-  if (reveal < 1) {
-    ctx.beginPath();
-    ctx.rect(0, 0, 1536 * reveal, 1024);
-    ctx.clip();
-  }
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-  ctx.beginPath();
-  for (const path of paths) {
-    path.pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
-  }
-  ctx.globalAlpha = 1;
-  ctx.strokeStyle = 'rgba(160, 112, 255, 0.36)';
-  ctx.lineWidth = 7.2;
-  ctx.stroke();
-  ctx.strokeStyle = 'rgba(238, 226, 255, 0.95)';
-  ctx.lineWidth = 2.6;
-  ctx.stroke();
-  ctx.restore();
-
-  if (reveal < 1) {
-    const x = 1536 * reveal;
-    const glow = ctx.createLinearGradient(x - 90, 0, x + 26, 0);
-    glow.addColorStop(0, 'rgba(160, 112, 255, 0)');
-    glow.addColorStop(0.72, 'rgba(206, 176, 255, 0.26)');
-    glow.addColorStop(1, 'rgba(255, 246, 255, 0)');
-    ctx.fillStyle = glow;
-    ctx.fillRect(x - 90, 0, 116, 1024);
-    const core = ctx.createLinearGradient(0, 0, 0, 1024);
-    core.addColorStop(0, 'rgba(255, 255, 255, 0)');
-    core.addColorStop(0.5, 'rgba(255, 246, 255, 0.6)');
-    core.addColorStop(1, 'rgba(255, 255, 255, 0)');
-    ctx.fillStyle = core;
-    ctx.fillRect(x - 1, 0, 2, 1024);
+function prefersReducedMotion(): boolean {
+  try {
+    return (
+      document.documentElement.dataset.motion === 'off' ||
+      (typeof window.matchMedia === 'function' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+    );
+  } catch {
+    return false;
   }
 }
 
@@ -56,256 +25,197 @@ interface Props {
   onDone: () => void;
 }
 
-export function BootSplash({ onDone }: Props) {
-  const config = useMemo(loadBootConfig, []);
+function SplashInner({ onDone }: Props) {
+  const [reduced] = useState(prefersReducedMotion);
+  const [config] = useState<BootConfig>(loadBootConfig);
   const [leaving, setLeaving] = useState(false);
-  const [contours, setContours] = useState<ContourPath[] | null>(null);
-  const [reduced] = useState(
-    () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false,
-  );
+  const videoRef = useRef<HTMLVideoElement>(null);
+
   const doneRef = useRef(onDone);
   doneRef.current = onDone;
   const endedRef = useRef(false);
+  const doneCalledRef = useRef(false);
   const exitTimerRef = useRef(0);
 
-  const backgroundSrc = config.background || defaultBootImage();
-  const avatarSrc = config.avatar || backgroundSrc;
-  const hasCustomAvatar = Boolean(config.avatar);
-  const title = config.title;
-  const caption = config.caption;
-  const subtitle = config.subtitle;
+  const exitMs = config.exitMs;
+  const skipActive = !reduced && config.enabled;
 
-  const rootRef = useRef<HTMLDivElement>(null);
-  const sceneRef = useRef<HTMLDivElement>(null);
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const artRef = useRef<HTMLImageElement>(null);
-  const shadeRef = useRef<HTMLDivElement>(null);
-  const brandInnerRef = useRef<HTMLDivElement>(null);
-  const progressFillRef = useRef<HTMLDivElement>(null);
-  const progressStarRef = useRef<HTMLSpanElement>(null);
-  const glintRefs = useRef<Array<HTMLElement | null>>([]);
-
-  const skip = useCallback(() => {
-    if (endedRef.current) return;
-    endedRef.current = true;
-    setLeaving(true);
-    window.clearTimeout(exitTimerRef.current);
-    exitTimerRef.current = window.setTimeout(() => doneRef.current(), EXIT_MS);
-  }, []);
-
+  // 点击、Esc、播放结束、异常、超时都走这一个出口：只执行一次，清理旧定时器后再淡出。
   const finish = useCallback(() => {
     if (endedRef.current) return;
     endedRef.current = true;
     setLeaving(true);
     window.clearTimeout(exitTimerRef.current);
-    exitTimerRef.current = window.setTimeout(() => doneRef.current(), EXIT_MS);
-  }, []);
+    exitTimerRef.current = window.setTimeout(() => {
+      if (doneCalledRef.current) return;
+      doneCalledRef.current = true;
+      doneRef.current();
+    }, exitMs);
+  }, [exitMs]);
 
-  useEffect(() => () => window.clearTimeout(exitTimerRef.current), []);
+  // 卸载时清掉淡出定时器，避免卸载后继续回调父组件。
+  useEffect(
+    () => () => {
+      window.clearTimeout(exitTimerRef.current);
+    },
+    [],
+  );
 
-  // 载入背景图并自动生成线稿轮廓（640×427 采样，映射到 1536×1024）。
+  // 关闭动画或系统开启「减少动效」：不播放视频，直接进入业务界面。
   useEffect(() => {
+    if (skipActive) return;
+    if (endedRef.current) return;
+    endedRef.current = true;
+    if (doneCalledRef.current) return;
+    doneCalledRef.current = true;
+    doneRef.current();
+  }, [skipActive]);
+
+  // 播放原片：监听 ended / error，任何加载或解码失败都直接放行；二次挂载会重新播放。
+  useEffect(() => {
+    if (!skipActive) return;
+    const video = videoRef.current;
+    if (!video) return;
     let cancelled = false;
-    const img = new Image();
-    img.decoding = 'async';
-    img.onload = () => {
-      if (cancelled) return;
+    const onEnded = (): void => finish();
+    const onError = (): void => {
+      if (!cancelled) finish();
+    };
+    const applyRate = (): void => {
       try {
-        setContours(extractContours(img));
+        video.playbackRate = config.playbackRate;
       } catch {
-        setContours([]);
+        // 个别环境下设置倍速失败不影响正常播放
       }
     };
-    img.onerror = () => {
-      if (!cancelled) setContours([]);
+    const tryPlay = (): void => {
+      if (cancelled || endedRef.current) return;
+      applyRate();
+      const played = video.play();
+      if (played && typeof played.catch === 'function') {
+        void played.catch((err: DOMException) => {
+          if (cancelled) return;
+          // 编解码不支持：直接放行；窗口在后台时可能暂停播放，切回窗口获得焦点时会再次尝试
+          if (err?.name === 'NotSupportedError') finish();
+        });
+      }
     };
-    img.src = backgroundSrc;
+    const onForeground = (): void => {
+      if (video.paused) tryPlay();
+    };
+    video.addEventListener('ended', onEnded);
+    video.addEventListener('error', onError);
+    video.addEventListener('loadedmetadata', applyRate);
+    window.addEventListener('focus', onForeground);
+    document.addEventListener('visibilitychange', onForeground);
+    tryPlay();
     return () => {
       cancelled = true;
+      video.removeEventListener('ended', onEnded);
+      video.removeEventListener('error', onError);
+      video.removeEventListener('loadedmetadata', applyRate);
+      window.removeEventListener('focus', onForeground);
+      document.removeEventListener('visibilitychange', onForeground);
+      video.pause();
     };
-  }, [backgroundSrc]);
+  }, [skipActive, finish, config.playbackRate]);
 
-  // 减少动效：不播放动画，静态显示成品帧片刻后进入页面。
+  // 兜底硬超时：按播放倍速换算，绝不卡在启动页。
   useEffect(() => {
-    if (!reduced) return;
-    const timer = window.setTimeout(finish, 900);
-    window.addEventListener('keydown', skip);
-    return () => {
-      window.clearTimeout(timer);
-      window.removeEventListener('keydown', skip);
-    };
-  }, [reduced, finish, skip]);
+    if (!skipActive) return;
+    const hardStopMs = Math.max(10000, Math.ceil((CLIP_DURATION_S / config.playbackRate) * 1000) + 2500);
+    const timer = window.setTimeout(finish, hardStopMs);
+    return () => window.clearTimeout(timer);
+  }, [skipActive, finish, config.playbackRate]);
 
+  // Esc 随时可跳过。
   useEffect(() => {
-    if (reduced || contours === null) return;
-    const canvas = canvasRef.current;
-    const ctx = canvas?.getContext('2d') ?? null;
-    const paths = contours;
-    const root = rootRef.current;
-    let raf = 0;
-    let start: number | null = null;
-    endedRef.current = false;
-
-    const render = (s: number) => {
-      const reveal = smooth01(Math.min(1, s / 1.6));
-      const brandIn = smooth01((s - 0.55) / 0.8);
-      const progress = smooth01(Math.min(1, (s - 0.8) / 5.4));
-      const color = smooth01((s - 3.6) / 1.6);
-      const closing = smooth01((s - 8.55) / 0.45);
-
-      if (root) {
-        root.dataset.elapsed = s.toFixed(2);
-        root.dataset.stage =
-          s < 3.6 ? 'outline' : s < 5.2 ? 'reveal' : closing >= 1 ? 'closing' : 'portrait';
-        root.classList.toggle('is-closing', closing > 0);
-      }
-      if (sceneRef.current) {
-        sceneRef.current.style.opacity = String(1 - closing);
-        sceneRef.current.style.transform = `scale(${1 + 0.014 * closing})`;
-      }
-      if (canvas) {
-        const lineAlpha = (1 - color) * smooth01(s / 0.35);
-        canvas.style.opacity = String(Math.max(0, lineAlpha));
-        if (ctx) {
-          if (s >= 0.02 && color < 1) drawLineArt(ctx, paths, reveal);
-          else ctx.clearRect(0, 0, 1536, 1024);
-        }
-      }
-      if (artRef.current) {
-        artRef.current.style.opacity = String(color);
-        artRef.current.style.transform = `scale(${1.04 - 0.04 * color + 0.012 * smooth01((s - 5.2) / 3.3)})`;
-      }
-      if (shadeRef.current) shadeRef.current.style.opacity = String(0.5 + 0.5 * color);
-      if (brandInnerRef.current) {
-        brandInnerRef.current.style.opacity = String(brandIn);
-        brandInnerRef.current.style.transform = `translate3d(${(1 - brandIn) * -18}px, 0, 0)`;
-      }
-      if (progressFillRef.current) {
-        progressFillRef.current.style.transform = `scaleX(${progress})`;
-      }
-      if (progressStarRef.current) {
-        progressStarRef.current.style.left = `${progress * 100}%`;
-        progressStarRef.current.style.opacity = String(progress > 0 ? 0.95 : 0);
-      }
-      glintRefs.current.forEach((el, idx) => {
-        if (!el) return;
-        const phase = idx === 0 ? -2.2 : idx === 1 ? -2.85 : -1.2;
-        const speed = idx === 2 ? 1.15 : 1.571;
-        const wave = Math.pow(Math.max(0, Math.sin(s * speed + phase)), 2.4);
-        const base = smooth01((s - 1.15 - idx * 0.35) / 0.6);
-        el.style.opacity = String(base * (0.16 + 0.84 * wave));
-        el.style.transform = `translate(-50%, -50%) rotate(${wave * 14}deg) scale(${0.7 + wave * 0.5})`;
-      });
+    if (!skipActive) return;
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape') finish();
     };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [skipActive, finish]);
 
-    const tick = (ts: number) => {
-      if (endedRef.current) return;
-      if (start === null) start = ts;
-      const s = (ts - start) / 1000;
-      render(s);
-      if (s >= DURATION / 1000) {
-        finish();
-        return;
-      }
-      raf = requestAnimationFrame(tick);
-    };
+  if (!skipActive) return null;
 
-    render(0);
-    raf = requestAnimationFrame(tick);
-    window.addEventListener('keydown', skip);
-    const prevOverflow = document.documentElement.style.overflow;
-    document.documentElement.style.overflow = 'hidden';
-    return () => {
-      cancelAnimationFrame(raf);
-      window.removeEventListener('keydown', skip);
-      document.documentElement.style.overflow = prevOverflow;
-    };
-  }, [contours, reduced, finish, skip]);
+  const title = config.title.trim();
+  const skipHint = config.skipHint.trim();
+  const videoSrc = `${import.meta.env.BASE_URL}boot/aemeath_startup.mp4`;
+  const stageStyle = {
+    '--boot-title-scale': String(config.titleScale),
+  } as CSSProperties;
 
   return (
     <div
-      ref={rootRef}
-      className={`boot2${leaving ? ' is-leaving' : ''}${reduced ? ' is-reduced' : ''}${config.background ? ' has-custom-bg' : ''}`}
-      onClick={skip}
+      className={`boot-video${leaving ? ' is-leaving' : ''}`}
+      style={{ transitionDuration: `${exitMs}ms` }}
+      onClick={finish}
       role="presentation"
+      aria-hidden="true"
     >
-      <div className="boot2-scene" ref={sceneRef}>
-        <img className="boot2-artwork" ref={artRef} src={backgroundSrc} alt="" draggable={false} />
-        <canvas className="boot2-canvas" ref={canvasRef} width={1536} height={1024} />
-        <div className="boot2-shade" ref={shadeRef} />
-        <div className="boot2-vignette" />
+      <div className="boot-stage" style={stageStyle}>
+        <video
+          ref={videoRef}
+          className="boot-video-el"
+          src={videoSrc}
+          muted
+          autoPlay
+          playsInline
+          preload="auto"
+          disablePictureInPicture
+          tabIndex={-1}
+        />
 
-        <div className="boot2-particles" aria-hidden="true">
-          {Array.from({ length: 26 }, (_, i) => (
-            <i
-              key={i}
-              className={i % 5 === 0 ? 'is-bright' : ''}
-              style={{
-                left: `${(i * 37 + 11) % 100}%`,
-                top: `${(i * 23 + 9) % 100}%`,
-                width: i % 5 === 0 ? 3 : i % 3 === 0 ? 2 : 1,
-                height: i % 5 === 0 ? 3 : i % 3 === 0 ? 2 : 1,
-                animationDelay: `${-((i * 0.7) % 6)}s`,
-                animationDuration: `${4 + (i % 5) * 0.8}s`,
-              }}
-            />
-          ))}
+        <div className="boot-title-mask boot-mask">
+          <i className="boot-glow" />
         </div>
+        {title ? <span className="boot-title-text">{title}</span> : null}
 
-        <div className="boot2-glints" aria-hidden="true">
-          {['g1', 'g2', 'g3'].map((cls, idx) => (
-            <i
-              key={cls}
-              className={`boot2-glint ${cls}`}
-              ref={(el) => {
-                glintRefs.current[idx] = el;
-              }}
-            />
-          ))}
+        <div className={`boot-skip-mask boot-mask${config.showSkipHint && skipHint ? '' : ' is-silent'}`}>
+          <i className="boot-glow" />
         </div>
-
-        <div className="boot2-brand">
-          <div className="boot2-brand-inner" ref={brandInnerRef}>
-            <div className="boot2-brand-top">
-              {hasCustomAvatar ? (
-                <img className="boot2-brand-avatar" src={avatarSrc} alt="" draggable={false} />
-              ) : (
-                <svg className="boot2-brand-star" viewBox="0 0 48 48" aria-hidden="true">
-                  <circle cx="24" cy="24" r="15.5" />
-                  <path d="M24 4.5c1.4 11.2 7.8 18.2 19.5 19.5C31.8 25.3 25.4 32.3 24 43.5 22.6 32.3 16.2 25.3 4.5 24 16.2 22.7 22.6 15.7 24 4.5Z" />
-                </svg>
-              )}
-              {caption && <span className="boot2-caption">{caption}</span>}
-            </div>
-            {title && (
-              <div className={`boot2-title${Array.from(title).length > 6 ? ' is-long' : ''}`}>
-                {title}
-              </div>
-            )}
-            {subtitle && <p className="boot2-subtitle">{subtitle}</p>}
-            <div className="boot2-progress" aria-hidden="true">
-              <div className="boot2-progress-track">
-                <div className="boot2-progress-fill" ref={progressFillRef} />
-              </div>
-              <span className="boot2-progress-star" ref={progressStarRef}>
-                ✦
-              </span>
-            </div>
-          </div>
+        <div className="boot-credit-mask boot-mask">
+          <i className="boot-glow" />
         </div>
-
-        <button
-          type="button"
-          className="boot2-skip"
-          onClick={(event) => {
-            event.stopPropagation();
-            skip();
-          }}
-        >
-          <kbd>Esc</kbd> 跳过
-        </button>
+        {config.showSkipHint && skipHint ? <span className="boot-skip-text">{skipHint}</span> : null}
       </div>
     </div>
+  );
+}
+
+interface BoundaryProps {
+  onFail: () => void;
+  children: ReactNode;
+}
+
+interface BoundaryState {
+  failed: boolean;
+}
+
+/** 动画自身出任何渲染错误都直接退出，不影响下面的业务界面。 */
+class SplashBoundary extends Component<BoundaryProps, BoundaryState> {
+  state: BoundaryState = { failed: false };
+
+  static getDerivedStateFromError(): BoundaryState {
+    return { failed: true };
+  }
+
+  componentDidCatch(): void {
+    this.props.onFail();
+  }
+
+  render(): ReactNode {
+    return this.state.failed ? null : this.props.children;
+  }
+}
+
+export function BootSplash({ onDone }: Props) {
+  return (
+    <SplashBoundary onFail={onDone}>
+      <SplashInner onDone={onDone} />
+    </SplashBoundary>
   );
 }
 

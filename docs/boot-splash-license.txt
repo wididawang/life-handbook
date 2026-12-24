@@ -1,21 +1,13 @@
-MIT License
+启动动画视频来源说明
+================================
 
-Copyright (c) 2026 chenyi6758-source
+文件：public/boot/aemeath_startup.mp4
+来源：冷却塔技术平台（cooling-platform）已使用的启动动画原片
+上游：GitHub 开源项目 Hksl66/codex-startup-aemeath-line 的 4K 60fps 原版影片（爱弥斯 · 星海回眸线稿启动，7.5 秒）
+SHA-256：26c506c078862d059fa8736ffe23c93e3a568ae25de4afe98768899a4ed9f7e9
+大小：89,263,739 字节
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+说明：原片烧录的标题与左下角提示不直接修改视频，由前端遮罩盖住后叠加「生活手账」等可配置文字；
+完整画面、时长与转场保持原样。旧线稿启动图 char-gpt.webp 与 old bootOutline.ts 已随 3.0.1 视频版替换删除。
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+旧线稿图来源记录（已不再随包分发）：MIT License, Copyright (c) 2026 chenyi6758-source

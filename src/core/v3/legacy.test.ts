@@ -30,7 +30,7 @@ class FakeStorage {
 }
 
 describe('3.0 旧版数据归档与清理', () => {
-  it('先完整备份并回读校验旧数据，再清理旧业务键，保留主题/启动配置', async () => {
+  it('先完整备份并回读校验旧数据，再清理旧业务键与旧线稿启动配置，保留主题', async () => {
     const storage = new FakeStorage();
     storage.setItem('lc_life_v1', '{"days":{"2026-12-01":{}}}');
     storage.setItem('lc_lifeos_v1', '{"tasks":[],"habits":[]}');
@@ -62,7 +62,7 @@ describe('3.0 旧版数据归档与清理', () => {
     expect(result.ok).toBe(true);
     expect(result.report).toMatchObject({
       hadLegacy: true,
-      backedUpKeys: 2,
+      backedUpKeys: 3,
       backedUpPhotos: 2,
       backedUpNativeFiles: 1,
       cleanupDone: true,
@@ -76,7 +76,7 @@ describe('3.0 旧版数据归档与清理', () => {
     expect(storage.getItem('lc_lifeos_v1')).toBeNull();
     expect(storage.getItem('lc_theme_v1')).toBe('dark');
     expect(storage.getItem('lc_theme_preset_v1')).toBe('nebula');
-    expect(storage.getItem('lc_boot_cfg_v1')).toBe('{"title":"生活手帐"}');
+    expect(storage.getItem('lc_boot_cfg_v1')).toBeNull();
     expect(storage.getItem('lc_install_asked_v1')).toBe('123');
     expect(storage.getItem('unrelated_key')).toBe('keep-me');
 
@@ -88,6 +88,7 @@ describe('3.0 旧版数据归档与清理', () => {
     expect(envelope.kind).toBe('life-handbook-legacy-backup');
     expect(envelope.localStorage.lc_life_v1).toBe('{"days":{"2026-12-01":{}}}');
     expect(envelope.localStorage.lc_lifeos_v1).toBe('{"tasks":[],"habits":[]}');
+    expect(envelope.localStorage.lc_boot_cfg_v1).toBe('{"title":"生活手帐"}');
     expect(envelope.legacyPhotoDb.entries).toHaveLength(2);
     expect(envelope.nativeFiles['life-handbook.json']).toBe('{"days":{}}');
 
