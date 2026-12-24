@@ -9,6 +9,8 @@ import {
   addOsHabit,
   addOsProject,
   addOsTask,
+  DEFAULT_HABIT_CATEGORIES,
+  DEFAULT_TASK_CATEGORIES,
   deleteOsEvent,
   deleteOsGoal,
   deleteOsHabit,
@@ -16,24 +18,34 @@ import {
   deleteOsTask,
   goalProgress,
   habitDone,
+  isRepeatingTask,
+  isTaskDoneOn,
   projectProgress,
+  taskAnchor,
+  taskOccursOn,
   toggleGoalMilestone,
   toggleHabitDay,
   toggleOsTask,
   updateOsGoal,
+  updateOsHabit,
   updateOsProject,
   updateOsTask,
   type OsGoal,
+  type OsHabit,
   type OsProject,
   type OsTask,
+  type RepeatRule,
 } from '../../core/lifeos';
+import { habitMonthDays, habitMonthStats, habitStreak, recentHabitDays } from '../../core/habits';
 import type { LifeStore } from '../../core/store';
-import { keyOf, parseKey, todayKey } from '../../core/time';
+import { addDays, keyOf, parseKey, todayKey } from '../../core/time';
+import type { Weekday } from '../../core/types';
 import { useLifeOs } from '../../core/useLifeOs';
 import { useTodayKey } from '../../core/useToday';
 import { EmptyState, ProgressBar } from '../../ui/kit';
 import PlanPage from './PlanPage';
 import './planhub.css';
+import './planhub-v2.css';
 
 type View = 'schedule' | 'inbox' | 'calendar' | 'goals' | 'projects' | 'habits';
 
@@ -47,22 +59,70 @@ const VIEWS: { id: View; label: string }[] = [
 ];
 
 const WEEK_HEAD = ['一', '二', '三', '四', '五', '六', '日'];
+const WEEK_DAY_LABELS = ['日', '一', '二', '三', '四', '五', '六'];
+const REPEAT_OPTIONS: { id: RepeatRule; label: string }[] = [
+  { id: 'none', label: '不重复' },
+  { id: 'daily', label: '每天' },
+  { id: 'weekdays', label: '工作日' },
+  { id: 'weekly', label: '每周' },
+  { id: 'monthly', label: '每月' },
+  { id: 'custom', label: '自定义星期' },
+];
 
-function TaskRow({ task, onEditGoal }: { task: OsTask; onEditGoal?: boolean }) {
+function repeatText(task: OsTask): string {
+  switch (task.repeat ?? 'none') {
+    case 'daily':
+      return '每天';
+    case 'weekdays':
+      return '工作日';
+    case 'weekly':
+      return '每周';
+    case 'monthly':
+      return '每月';
+    case 'custom':
+      return task.repeatDays?.length
+        ? `每周${task.repeatDays.map((d) => WEEK_DAY_LABELS[d]).join('、')}`
+        : '自定义重复';
+    default:
+      return '';
+  }
+}
+
+function TaskRow({
+  task,
+  onEditGoal,
+  day,
+}: {
+  task: OsTask;
+  onEditGoal?: boolean;
+  /** 在日历某一天查看时传入该日期；重复任务按这天勾选完成。 */
+  day?: string;
+}) {
   const { update } = useLifeOs();
+  const today = todayKey();
   const [editing, setEditing] = useState(false);
   const [title, setTitle] = useState(task.title);
   const [due, setDue] = useState(task.dueDate ?? '');
-  const overdue = task.status !== 'done' && task.dueDate && task.dueDate < todayKey();
+  const [category, setCategory] = useState(task.category ?? '');
+  const [priority, setPriority] = useState<'normal' | 'high'>(
+    task.priority === 'high' ? 'high' : 'normal',
+  );
+  const [repeat, setRepeat] = useState<RepeatRule>(task.repeat ?? 'none');
+  const [repeatDays, setRepeatDays] = useState<Weekday[]>(task.repeatDays ?? []);
+  const repeating = isRepeatingTask(task);
+  const toggleDay = repeating ? (day ?? (taskOccursOn(task, today) ? today : taskAnchor(task))) : day;
+  const done = repeating ? isTaskDoneOn(task, toggleDay ?? today) : task.status === 'done';
+  const doneCount = repeating ? Object.keys(task.completionLog ?? {}).length : 0;
+  const overdue = !repeating && task.status !== 'done' && task.dueDate && task.dueDate < today;
   return (
-    <li className={`os-item${task.status === 'done' ? ' done' : ''}`}>
+    <li className={`os-item${done ? ' done' : ''}`}>
       <button
         type="button"
         className="os-check"
-        aria-label={`${task.status === 'done' ? '撤销完成' : '完成'}：${task.title}`}
-        aria-pressed={task.status === 'done'}
+        aria-label={`${done ? '撤销完成' : '完成'}${repeating && toggleDay ? ` ${toggleDay}` : ''}：${task.title}`}
+        aria-pressed={done}
         onClick={() => {
-          update((prev) => toggleOsTask(prev, task.id));
+          update((prev) => toggleOsTask(prev, task.id, repeating ? toggleDay : undefined));
         }}
       >
         ✓
@@ -77,8 +137,12 @@ function TaskRow({ task, onEditGoal }: { task: OsTask; onEditGoal?: boolean }) {
               update((prev) =>
                 updateOsTask(prev, task.id, {
                   title,
+                  priority,
+                  category: category.trim() || undefined,
                   dueDate: due || undefined,
                   scheduledDate: due || undefined,
+                  repeat,
+                  repeatDays: repeat === 'custom' ? repeatDays : undefined,
                 }),
               );
               setEditing(false);
@@ -92,6 +156,55 @@ function TaskRow({ task, onEditGoal }: { task: OsTask; onEditGoal?: boolean }) {
               <span>计划日期（可不填）</span>
               <input type="date" value={due} onChange={(e) => setDue(e.target.value)} />
             </label>
+            <div className="os-row">
+              <label className="os-field">
+                <span>分类</span>
+                <input
+                  list="planhub-task-cats"
+                  value={category}
+                  maxLength={20}
+                  placeholder="工作 / 生活 / 学习 / 其他"
+                  onChange={(e) => setCategory(e.target.value)}
+                />
+              </label>
+              <label className="os-field">
+                <span>优先级</span>
+                <select
+                  value={priority}
+                  onChange={(e) => setPriority(e.target.value === 'high' ? 'high' : 'normal')}
+                >
+                  <option value="normal">普通</option>
+                  <option value="high">重要</option>
+                </select>
+              </label>
+            </div>
+            <label className="os-field">
+              <span>重复</span>
+              <select value={repeat} onChange={(e) => setRepeat(e.target.value as RepeatRule)}>
+                {REPEAT_OPTIONS.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {repeat === 'custom' && (
+              <div className="os-chip-row" role="group" aria-label="每周重复日">
+                {([0, 1, 2, 3, 4, 5, 6] as Weekday[]).map((d) => (
+                  <button
+                    key={d}
+                    type="button"
+                    className={`os-chip${repeatDays.includes(d) ? ' on' : ''}`}
+                    aria-pressed={repeatDays.includes(d)}
+                    onClick={() =>
+                      setRepeatDays((prev) => (prev.includes(d) ? prev.filter((x) => x !== d) : [...prev, d]))
+                    }
+                  >
+                    {WEEK_DAY_LABELS[d]}
+                  </button>
+                ))}
+              </div>
+            )}
             <div className="os-actions">
               <button type="submit" className="btn btn-sm btn-primary">
                 保存
@@ -111,7 +224,13 @@ function TaskRow({ task, onEditGoal }: { task: OsTask; onEditGoal?: boolean }) {
                   ? '未安排'
                   : '待开始'}
               {task.start ? ` ${task.start}` : ''}
+              {task.category ? ` · ${task.category}` : ''}
               {task.priority === 'high' ? ' · 重要' : ''}
+              {task.repeat && task.repeat !== 'none' ? ` · ${repeatText(task)}` : ''}
+              {repeating && doneCount > 0 ? ` · 已打卡 ${doneCount} 天` : ''}
+              {repeating && done
+                ? ` · ${toggleDay} 已完成`
+                : ''}
               {task.goalId && onEditGoal ? ' · 关联目标' : ''}
             </p>
           </>
@@ -137,6 +256,10 @@ function TaskRow({ task, onEditGoal }: { task: OsTask; onEditGoal?: boolean }) {
             onClick={() => {
               setTitle(task.title);
               setDue(task.dueDate ?? task.scheduledDate ?? '');
+              setCategory(task.category ?? '');
+              setPriority(task.priority === 'high' ? 'high' : 'normal');
+              setRepeat(task.repeat ?? 'none');
+              setRepeatDays(task.repeatDays ?? []);
               setEditing(true);
             }}
           >
@@ -162,13 +285,27 @@ function InboxPanel() {
   const [title, setTitle] = useState('');
   const [date, setDate] = useState('');
   const [priority, setPriority] = useState<'normal' | 'high'>('normal');
+  const [category, setCategory] = useState('');
+  const [repeat, setRepeat] = useState<RepeatRule>('none');
+  const [query, setQuery] = useState('');
+  const [catFilter, setCatFilter] = useState('');
   const [filter, setFilter] = useState<'open' | 'inbox' | 'today' | 'overdue' | 'done'>('open');
 
   const list = useMemo(() => {
-    const open = os.tasks.filter((t) => t.status !== 'done');
+    const keyword = query.trim().toLowerCase();
+    const matches = (t: OsTask): boolean => {
+      if (catFilter && (t.category || '未分类') !== catFilter) return false;
+      if (!keyword) return true;
+      return (
+        t.title.toLowerCase().includes(keyword) ||
+        (t.category ?? '').toLowerCase().includes(keyword) ||
+        (t.notes ?? '').toLowerCase().includes(keyword)
+      );
+    };
+    const open = os.tasks.filter((t) => t.status !== 'done' && matches(t));
     if (filter === 'open') {
       return [...os.tasks]
-        .filter((t) => t.status !== 'done')
+        .filter((t) => t.status !== 'done' && matches(t))
         .sort((a, b) => {
           const score = (t: OsTask): number =>
             t.dueDate && t.dueDate < today
@@ -187,10 +324,20 @@ function InboxPanel() {
     }
     if (filter === 'inbox') return open.filter((t) => t.status === 'inbox');
     if (filter === 'today')
-      return open.filter((t) => t.dueDate === today || t.scheduledDate === today);
-    if (filter === 'overdue') return open.filter((t) => t.dueDate && t.dueDate < today);
-    return os.tasks.filter((t) => t.status === 'done').slice(0, 60);
-  }, [os.tasks, filter, today]);
+      return open.filter(
+        (t) => taskOccursOn(t, today) && !isTaskDoneOn(t, today),
+      );
+    if (filter === 'overdue')
+      return open.filter((t) => !isRepeatingTask(t) && t.dueDate && t.dueDate < today);
+    return os.tasks
+      .filter(
+        (t) =>
+          matches(t) &&
+          (t.status === 'done' ||
+            (isRepeatingTask(t) && Object.keys(t.completionLog ?? {}).length > 0)),
+      )
+      .slice(0, 60);
+  }, [os.tasks, filter, today, query, catFilter]);
 
   const add = (): void => {
     const text = title.trim();
@@ -199,6 +346,9 @@ function InboxPanel() {
       addOsTask(prev, {
         title: text,
         priority,
+        category: category.trim() || undefined,
+        repeat,
+        repeatDays: repeat === 'custom' ? [1, 2, 3, 4, 5] : undefined,
         dueDate: date || undefined,
         scheduledDate: date || undefined,
         status: date ? 'planned' : 'inbox',
@@ -207,14 +357,18 @@ function InboxPanel() {
     setTitle('');
     setDate('');
     setPriority('normal');
+    setCategory('');
+    setRepeat('none');
   };
 
   const counts = {
     open: os.tasks.filter((t) => t.status !== 'done').length,
     today: os.tasks.filter(
-      (t) => t.status !== 'done' && (t.dueDate === today || t.scheduledDate === today),
+      (t) => taskOccursOn(t, today) && !isTaskDoneOn(t, today),
     ).length,
-    overdue: os.tasks.filter((t) => t.status !== 'done' && t.dueDate && t.dueDate < today).length,
+    overdue: os.tasks.filter(
+      (t) => !isRepeatingTask(t) && t.status !== 'done' && t.dueDate && t.dueDate < today,
+    ).length,
   };
 
   return (
@@ -259,12 +413,64 @@ function InboxPanel() {
             </button>
           </div>
         </div>
+        <div className="os-row">
+          <label className="os-field">
+            <span>分类</span>
+            <input
+              list="planhub-task-cats"
+              value={category}
+              maxLength={20}
+              placeholder="工作 / 生活 / 学习 / 其他"
+              onChange={(e) => setCategory(e.target.value)}
+            />
+          </label>
+          <label className="os-field">
+            <span>重复</span>
+            <select value={repeat} onChange={(e) => setRepeat(e.target.value as RepeatRule)}>
+              {REPEAT_OPTIONS.filter((item) => item.id !== 'custom').map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
         <div className="os-actions">
           <button type="submit" className="btn btn-primary" disabled={!title.trim()}>
             放进收件箱
           </button>
         </div>
       </form>
+
+      <datalist id="planhub-task-cats">
+        {DEFAULT_TASK_CATEGORIES.map((item) => (
+          <option key={item} value={item} />
+        ))}
+      </datalist>
+
+      <div className="planhub-search-row">
+        <input
+          type="search"
+          value={query}
+          placeholder="搜索任务标题、分类或备注"
+          aria-label="搜索任务"
+          onChange={(e) => setQuery(e.target.value)}
+        />
+        <select
+          value={catFilter}
+          aria-label="按分类筛选任务"
+          onChange={(e) => setCatFilter(e.target.value)}
+        >
+          <option value="">所有分类</option>
+          {[...new Set([...DEFAULT_TASK_CATEGORIES, ...os.tasks.map((t) => t.category || '未分类')])].map(
+            (item) => (
+              <option key={item} value={item}>
+                {item}
+              </option>
+            ),
+          )}
+        </select>
+      </div>
 
       <div className="os-chip-row planhub-filters" role="group" aria-label="筛选任务">
         {(
@@ -316,6 +522,7 @@ function CalendarPanel() {
   const today = useTodayKey();
   const [monthOffset, setMonthOffset] = useState(0);
   const [selected, setSelected] = useState(today);
+  const [calView, setCalView] = useState<'month' | 'week' | 'day'>('month');
   const [title, setTitle] = useState('');
   const [start, setStart] = useState('');
   const [allDay, setAllDay] = useState(false);
@@ -326,22 +533,39 @@ function CalendarPanel() {
   const month = first.getMonth();
   const daysInMonth = new Date(year, month + 1, 0).getDate();
   const startDow = (first.getDay() + 6) % 7;
-  const cells: (string | null)[] = [
+  const monthCells: (string | null)[] = [
     ...Array.from({ length: startDow }, () => null),
     ...Array.from({ length: daysInMonth }, (_, i) => keyOf(new Date(year, month, i + 1))),
   ];
-  while (cells.length % 7 !== 0) cells.push(null);
+  while (monthCells.length % 7 !== 0) monthCells.push(null);
+  const selectedDate = parseKey(selected);
+  const selectedDow = (selectedDate.getDay() + 6) % 7;
+  const weekCells = Array.from({ length: 7 }, (_, i) =>
+    keyOf(addDays(selectedDate, i - selectedDow)),
+  );
+  const cells: (string | null)[] = calView === 'month' ? monthCells : calView === 'week' ? weekCells : [];
+
+  const shift = (dir: -1 | 1): void => {
+    if (calView === 'month') setMonthOffset((v) => v + dir);
+    else if (calView === 'week') setSelected(keyOf(addDays(selectedDate, dir * 7)));
+    else setSelected(keyOf(addDays(selectedDate, dir)));
+  };
+  const calTitle =
+    calView === 'month'
+      ? `${year} 年 ${month + 1} 月`
+      : calView === 'week'
+        ? `${weekCells[0].slice(5)} 至 ${weekCells[6].slice(5)}`
+        : `${selected} 日视图`;
 
   const eventsOn = (day: string): number => os.events.filter((e) => e.date === day).length;
   const tasksOn = (day: string): number =>
-    os.tasks.filter((t) => t.status !== 'done' && (t.dueDate === day || t.scheduledDate === day))
-      .length;
+    os.tasks.filter((t) => taskOccursOn(t, day)).length;
 
   const dayEvents = os.events
     .filter((e) => e.date === selected)
     .sort((a, b) => (a.start ?? '').localeCompare(b.start ?? ''));
   const dayTasks = os.tasks
-    .filter((t) => t.status !== 'done' && (t.dueDate === selected || t.scheduledDate === selected))
+    .filter((t) => taskOccursOn(t, selected))
     .sort((a, b) => (a.start ?? '').localeCompare(b.start ?? ''));
 
   const add = (): void => {
@@ -363,35 +587,58 @@ function CalendarPanel() {
   return (
     <div className="planhub-panel">
       <section className="card planhub-cal">
+        <div className="os-chip-row planhub-filters" role="group" aria-label="日历视图">
+          {(['month', 'week', 'day'] as const).map((v) => (
+            <button
+              key={v}
+              type="button"
+              className={`os-chip${calView === v ? ' on' : ''}`}
+              aria-pressed={calView === v}
+              onClick={() => setCalView(v)}
+            >
+              {v === 'month' ? '月视图' : v === 'week' ? '周视图' : '日视图'}
+            </button>
+          ))}
+        </div>
         <div className="planhub-cal-head">
           <button
             type="button"
             className="os-icon-btn"
-            aria-label="上个月"
-            onClick={() => setMonthOffset((v) => v - 1)}
+            aria-label={calView === 'day' ? '前一天' : calView === 'week' ? '上一周' : '上个月'}
+            onClick={() => shift(-1)}
           >
             ‹
           </button>
-          <h3>
-            {year} 年 {month + 1} 月
-          </h3>
+          <h3>{calTitle}</h3>
           <div className="os-row">
-            {monthOffset !== 0 && (
-              <button type="button" className="btn btn-sm" onClick={() => setMonthOffset(0)}>
-                本月
+            {(monthOffset !== 0 || selected !== today) && (
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() => {
+                  setMonthOffset(0);
+                  setSelected(today);
+                }}
+              >
+                今天
               </button>
             )}
             <button
               type="button"
               className="os-icon-btn"
-              aria-label="下个月"
-              onClick={() => setMonthOffset((v) => v + 1)}
+              aria-label={calView === 'day' ? '后一天' : calView === 'week' ? '下一周' : '下个月'}
+              onClick={() => shift(1)}
             >
               ›
             </button>
           </div>
         </div>
-        <div className="planhub-cal-grid" role="grid" aria-label="月历">
+        {calView !== 'day' && (
+        <div
+          className="planhub-cal-grid"
+          role="grid"
+          aria-label={calView === 'month' ? '月历' : '周历'}
+        >
           {WEEK_HEAD.map((w) => (
             <span key={w} className="planhub-cal-w" role="columnheader">
               {w}
@@ -424,6 +671,7 @@ function CalendarPanel() {
             );
           })}
         </div>
+        )}
         <p className="hint planhub-legend">
           <i className="dot-event" /> 日程{'　'}
           <i className="dot-task" /> 任务
@@ -469,7 +717,7 @@ function CalendarPanel() {
         {dayTasks.length > 0 && (
           <ul className="planhub-list planhub-day-tasks">
             {dayTasks.map((t) => (
-              <TaskRow key={t.id} task={t} />
+              <TaskRow key={t.id} task={t} day={selected} />
             ))}
           </ul>
         )}
@@ -953,6 +1201,225 @@ function ProjectsPanel() {
   );
 }
 
+function HabitGrowthCard({
+  habit,
+  today,
+  year,
+  month,
+}: {
+  habit: OsHabit;
+  today: string;
+  year: number;
+  month: number;
+}) {
+  const { update } = useLifeOs();
+  const [editing, setEditing] = useState(false);
+  const [title, setTitle] = useState(habit.title);
+  const [category, setCategory] = useState(habit.category ?? '');
+  const [minimum, setMinimum] = useState(habit.minimum);
+  const [freq, setFreq] = useState<'daily' | 'weekly'>(habit.freq);
+  const [target, setTarget] = useState(habit.target);
+  const done = habitDone(habit, today);
+  const streak = habitStreak(habit, today);
+  const stats = habitMonthStats(habit, year, month);
+  const monthDays = habitMonthDays(habit, year, month);
+  const recent = recentHabitDays(habit, today, 7);
+  const firstDow = (new Date(year, month - 1, 1).getDay() + 6) % 7;
+
+  const saveEdit = (): void => {
+    update((prev) =>
+      updateOsHabit(prev, habit.id, {
+        title,
+        category,
+        minimum,
+        freq,
+        target,
+      }),
+    );
+    setEditing(false);
+  };
+
+  return (
+    <section className={`card planhub-habit${done ? ' is-done' : ''}`}>
+      <div className="os-card-head">
+        <div>
+          <h3>{habit.title}</h3>
+          <p className="hint">
+            {habit.kind === 'build' ? '想坚持' : '想少做'} · {habit.category || '未分类'} ·{' '}
+            {habit.freq === 'weekly' ? `每周 ${habit.target} 次` : '每天'} · 最低线：{habit.minimum}
+          </p>
+          <p className="hint">
+            连续 {streak} {habit.freq === 'weekly' ? '周' : '天'} · {year} 年 {month} 月
+            {habit.freq === 'weekly'
+              ? `达标 ${stats.done} / ${stats.target} 周（不完整周按有效天数封顶目标）`
+              : `做到 ${stats.done} / ${stats.target} 天`}
+            ，完成率 {stats.rate}%
+          </p>
+        </div>
+        <div className="os-actions planhub-habit-actions">
+          <button
+            type="button"
+            className={`btn btn-sm${done ? '' : ' btn-primary'}`}
+            onClick={() => update((prev) => toggleHabitDay(prev, habit.id, today))}
+          >
+            {done ? '今天已做到' : '今天做到了'}
+          </button>
+          <button
+            type="button"
+            className="btn btn-sm"
+            onClick={() => {
+              setTitle(habit.title);
+              setCategory(habit.category ?? '');
+              setMinimum(habit.minimum);
+              setFreq(habit.freq);
+              setTarget(habit.target);
+              setEditing((v) => !v);
+            }}
+          >
+            {editing ? '收起' : '编辑'}
+          </button>
+        </div>
+      </div>
+
+      {editing && (
+        <form
+          className="planhub-edit"
+          onSubmit={(e) => {
+            e.preventDefault();
+            saveEdit();
+          }}
+        >
+          <label className="os-field">
+            <span>习惯名称</span>
+            <input value={title} maxLength={160} onChange={(e) => setTitle(e.target.value)} />
+          </label>
+          <div className="os-row">
+            <label className="os-field">
+              <span>分类</span>
+              <input
+                list="planhub-habit-cats"
+                value={category}
+                maxLength={20}
+                placeholder="健康 / 学习 / 生活 / 其他"
+                onChange={(e) => setCategory(e.target.value)}
+              />
+            </label>
+            <label className="os-field">
+              <span>最低线</span>
+              <input
+                value={minimum}
+                maxLength={200}
+                onChange={(e) => setMinimum(e.target.value)}
+              />
+            </label>
+          </div>
+          <div className="os-chip-row" role="group" aria-label="编辑频率">
+            <button
+              type="button"
+              className={`os-chip${freq === 'daily' ? ' on' : ''}`}
+              aria-pressed={freq === 'daily'}
+              onClick={() => setFreq('daily')}
+            >
+              每天
+            </button>
+            <button
+              type="button"
+              className={`os-chip${freq === 'weekly' ? ' on' : ''}`}
+              aria-pressed={freq === 'weekly'}
+              onClick={() => setFreq('weekly')}
+            >
+              每周
+            </button>
+            {freq === 'weekly' && (
+              <select
+                aria-label="每周目标次数"
+                value={target}
+                onChange={(e) => setTarget(Number(e.target.value))}
+              >
+                {[1, 2, 3, 4, 5, 6, 7].map((n) => (
+                  <option key={n} value={n}>
+                    每周 {n} 次
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
+          <div className="os-actions">
+            <button type="submit" className="btn btn-sm btn-primary" disabled={!title.trim()}>
+              保存
+            </button>
+            <button type="button" className="btn btn-sm" onClick={() => setEditing(false)}>
+              取消
+            </button>
+          </div>
+        </form>
+      )}
+
+      <div className="planhub-week" aria-label="最近 7 天">
+        {recent.map(({ day, done: dayDone }) => (
+          <button
+            key={day}
+            type="button"
+            className={`planhub-week-day${dayDone ? ' on' : ''}${day === today ? ' today' : ''}`}
+            aria-label={`${day} ${dayDone ? '已做到' : '未记录'}`}
+            aria-pressed={dayDone}
+            onClick={() => update((prev) => toggleHabitDay(prev, habit.id, day))}
+          >
+            <span>
+              {Number(day.slice(5, 7))}/{Number(day.slice(8, 10))}
+            </span>
+            <b>{dayDone ? '✓' : '·'}</b>
+          </button>
+        ))}
+      </div>
+
+      <details className="planhub-habit-detail">
+        <summary>查看月历与历史打卡</summary>
+        <div className="planhub-habit-month" aria-label={`${year} 年 ${month} 月打卡月历`}>
+          {['一', '二', '三', '四', '五', '六', '日'].map((w) => (
+            <span key={w} className="planhub-cal-w">
+              {w}
+            </span>
+          ))}
+          {Array.from({ length: firstDow }, (_, i) => (
+            <span key={`blank-${i}`} className="planhub-cal-blank" />
+          ))}
+          {monthDays.map(({ day, done: dayDone }) => (
+            <button
+              key={day}
+              type="button"
+              className={`planhub-cal-cell${dayDone ? ' is-done' : ''}${day === today ? ' is-today' : ''}`}
+              aria-label={`${day} ${dayDone ? '已做到' : '未打卡'}`}
+              aria-pressed={dayDone}
+              onClick={() => update((prev) => toggleHabitDay(prev, habit.id, day))}
+            >
+              <span>{Number(day.slice(8, 10))}</span>
+              {dayDone && <i aria-hidden="true">✓</i>}
+            </button>
+          ))}
+        </div>
+        <p className="hint">
+          历史累计打卡 {Object.keys(habit.log).length} 天；点月历里的日期可补记或撤销。
+        </p>
+      </details>
+
+      <div className="os-actions">
+        <button
+          type="button"
+          className="btn btn-sm"
+          onClick={() => {
+            if (window.confirm(`删除习惯「${habit.title}」？打卡记录会一起删除。`)) {
+              update((prev) => deleteOsHabit(prev, habit.id));
+            }
+          }}
+        >
+          删除
+        </button>
+      </div>
+    </section>
+  );
+}
+
 function HabitsPanel() {
   const { os, update } = useLifeOs();
   const today = useTodayKey();
@@ -960,6 +1427,8 @@ function HabitsPanel() {
   const [kind, setKind] = useState<'build' | 'reduce'>('build');
   const [freq, setFreq] = useState<'daily' | 'weekly'>('daily');
   const [minimum, setMinimum] = useState('');
+  const [category, setCategory] = useState('健康');
+  const [monthOffset, setMonthOffset] = useState(0);
 
   const add = (): void => {
     const text = title.trim();
@@ -971,17 +1440,17 @@ function HabitsPanel() {
         freq,
         target: freq === 'weekly' ? 3 : 1,
         minimum: minimum || '做了就算',
+        category: category.trim() || undefined,
       }),
     );
     setTitle('');
     setMinimum('');
   };
 
-  const last7 = Array.from({ length: 7 }, (_, i) => {
-    const d = parseKey(today);
-    d.setDate(d.getDate() - 6 + i);
-    return keyOf(d);
-  });
+  const todayDate = parseKey(today);
+  const calDate = new Date(todayDate.getFullYear(), todayDate.getMonth() + monthOffset, 1);
+  const calYear = calDate.getFullYear();
+  const calMonth = calDate.getMonth() + 1;
 
   return (
     <div className="planhub-panel">
@@ -1052,6 +1521,21 @@ function HabitsPanel() {
             onChange={(e) => setMinimum(e.target.value)}
           />
         </label>
+        <label className="os-field">
+          <span>分类（可自定义）</span>
+          <input
+            list="planhub-habit-cats"
+            value={category}
+            maxLength={20}
+            placeholder="健康 / 学习 / 生活 / 其他"
+            onChange={(e) => setCategory(e.target.value)}
+          />
+        </label>
+        <datalist id="planhub-habit-cats">
+          {DEFAULT_HABIT_CATEGORIES.map((item) => (
+            <option key={item} value={item} />
+          ))}
+        </datalist>
         <div className="os-actions">
           <button type="submit" className="btn btn-primary" disabled={!title.trim()}>
             建立习惯
@@ -1062,63 +1546,45 @@ function HabitsPanel() {
       {os.habits.length === 0 ? (
         <EmptyState title="还没有习惯" hint="先别贪多，只加一件最想稳定的。" />
       ) : (
-        <div className="planhub-habits">
-          {os.habits.map((h) => {
-            const done = habitDone(h, today);
-            return (
-              <section key={h.id} className={`card planhub-habit${done ? ' is-done' : ''}`}>
-                <div className="os-card-head">
-                  <div>
-                    <h3>{h.title}</h3>
-                    <p className="hint">
-                      {h.kind === 'build' ? '想坚持' : '想少做'} ·{' '}
-                      {h.freq === 'weekly' ? `每周 ${h.target} 次` : '每天'} · 最低线：{h.minimum}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    className={`btn btn-sm${done ? '' : ' btn-primary'}`}
-                    onClick={() => {
-                      update((prev) => toggleHabitDay(prev, h.id, today));
-                    }}
-                  >
-                    {done ? '今天已做到' : '今天做到了'}
-                  </button>
-                </div>
-                <div className="planhub-week" aria-label="最近 7 天">
-                  {last7.map((day) => (
-                    <button
-                      key={day}
-                      type="button"
-                      className={`planhub-week-day${h.log[day] ? ' on' : ''}${day === today ? ' today' : ''}`}
-                      aria-label={`${day} ${h.log[day] ? '已做到' : '未记录'}`}
-                      aria-pressed={Boolean(h.log[day])}
-                      onClick={() => update((prev) => toggleHabitDay(prev, h.id, day))}
-                    >
-                      <span>
-                        {Number(day.slice(5, 7))}/{Number(day.slice(8, 10))}
-                      </span>
-                      <b>{h.log[day] ? '✓' : '·'}</b>
-                    </button>
-                  ))}
-                </div>
-                <div className="os-actions">
-                  <button
-                    type="button"
-                    className="btn btn-sm"
-                    onClick={() => {
-                      if (window.confirm(`删除习惯「${h.title}」？打卡记录会一起删除。`)) {
-                        update((prev) => deleteOsHabit(prev, h.id));
-                      }
-                    }}
-                  >
-                    删除
-                  </button>
-                </div>
-              </section>
-            );
-          })}
-        </div>
+        <>
+          <div className="planhub-cal-head">
+            <button
+              type="button"
+              className="os-icon-btn"
+              aria-label="上个月"
+              onClick={() => setMonthOffset((v) => v - 1)}
+            >
+              ‹
+            </button>
+            <span className="hint">
+              {calYear} 年 {calMonth} 月习惯月历（{monthOffset === 0 ? '本月' : monthOffset < 0 ? `${-monthOffset} 个月前` : `${monthOffset} 个月后`}）
+            </span>
+            <button
+              type="button"
+              className="os-icon-btn"
+              aria-label="下个月"
+              onClick={() => setMonthOffset((v) => v + 1)}
+            >
+              ›
+            </button>
+            {monthOffset !== 0 && (
+              <button type="button" className="btn btn-sm" onClick={() => setMonthOffset(0)}>
+                回到本月
+              </button>
+            )}
+          </div>
+          <div className="planhub-habits">
+            {os.habits.map((h) => (
+              <HabitGrowthCard
+                key={h.id}
+                habit={h}
+                today={today}
+                year={calYear}
+                month={calMonth}
+              />
+            ))}
+          </div>
+        </>
       )}
     </div>
   );

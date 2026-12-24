@@ -1,0 +1,64 @@
+/* 计划与习惯成长 V2 补充样式：复用现有变量和控件。 */
+.planhub-search-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.planhub-search-row input,
+.planhub-search-row select,
+.planhub-add select,
+.planhub-edit select,
+.planhub-habit select {
+  box-sizing: border-box;
+  min-height: 38px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13.5px;
+}
+
+.planhub-search-row input {
+  width: 100%;
+}
+
+.planhub-habit-actions {
+  align-items: center;
+}
+
+.planhub-habit-detail {
+  margin: 10px 0 4px;
+  font-size: 12.5px;
+}
+
+.planhub-habit-detail summary {
+  cursor: pointer;
+  color: var(--ink-faint);
+  margin-bottom: 8px;
+}
+
+.planhub-habit-month {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
+.planhub-habit-month .planhub-cal-cell {
+  min-height: 34px;
+  font-size: 12px;
+}
+
+.planhub-habit-month .planhub-cal-cell.is-done {
+  background: rgb(var(--accent-rgb) / 0.16);
+  color: var(--core);
+  font-weight: 600;
+}
+
+.planhub-habit-month .planhub-cal-cell.is-today {
+  border-color: var(--core);
+}

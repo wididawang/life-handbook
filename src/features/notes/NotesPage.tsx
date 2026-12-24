@@ -16,6 +16,13 @@ import './notes.css';
 
 /** 一条记录的字数上限：够写清楚一天，又不至于把 localStorage 撑爆。 */
 const MAX_NOTE = 500;
+const MAX_PICS = 9;
+const MOODS = ['开心', '平静', '充实', '疲惫', '低落', '焦虑'];
+
+/** 一条记录的所有配图（兼容旧版单图 pic 与 V2 多图 pics）。 */
+function notePhotoIds(note: Note): string[] {
+  return [...new Set([...(note.pics ?? []), ...(note.pic ? [note.pic] : [])])];
+}
 
 /**
  * 一次先画几天的记录。
@@ -81,14 +88,18 @@ export default function NotesPage({ store }: { store: LifeStore }) {
   const [text, setText] = useState(initialDraft.text);
   const [query, setQuery] = useState('');
   const [filterTag, setFilterTag] = useState('');
+  const [filterMood, setFilterMood] = useState('');
   const [span, setSpan] = useState<NoteSpan>('all');
+  const [mood, setMood] = useState('');
   const [editing, setEditing] = useState<{ key: DateKey; id: string } | null>(null);
   const [draft, setDraft] = useState('');
   const [draftTag, setDraftTag] = useState('');
   const [draftHm, setDraftHm] = useState('');
+  const [draftMood, setDraftMood] = useState('');
+  const [draftPics, setDraftPics] = useState<string[]>([]);
   const { items: notices, say: setNotice } = useFlash(5000);
   const [shownDays, setShownDays] = useState(PAGE_DAYS);
-  const [pic, setPic] = useState<string | null>(null);
+  const [pics, setPics] = useState<string[]>([]);
   const [picBusy, setPicBusy] = useState(false);
   const [bigPic, setBigPic] = useState<string | null>(null);
   const picRef = useRef<HTMLInputElement>(null);
@@ -141,23 +152,44 @@ export default function NotesPage({ store }: { store: LifeStore }) {
           notes: [...state.notes[key]].reverse().filter((note) => {
             if (favOnly && !os.favNotes.includes(note.id)) return false;
             if (filterTag && note.tag !== filterTag) return false;
+            if (filterMood && note.mood !== filterMood) return false;
             if (!keyword) return true;
             return (
-              note.text.toLowerCase().includes(keyword) || note.tag.toLowerCase().includes(keyword)
+              note.text.toLowerCase().includes(keyword) ||
+              note.tag.toLowerCase().includes(keyword) ||
+              (note.mood ?? '').toLowerCase().includes(keyword)
             );
           }),
         }))
         .filter((group) => group.notes.length)
     );
-  }, [state.notes, query, filterTag, span, today, favOnly, os.favNotes]);
+  }, [state.notes, query, filterTag, filterMood, span, today, favOnly, os.favNotes]);
 
   const total = groups.reduce((sum, group) => sum + group.notes.length, 0);
   // 换筛选条件就回到第一批，不然筛完之后可能一片空白
   useEffect(() => {
     setShownDays(PAGE_DAYS);
-  }, [query, filterTag, span, favOnly]);
+  }, [query, filterTag, filterMood, span, favOnly]);
   const visible = groups.slice(0, shownDays);
-  const filtering = Boolean(query.trim() || filterTag || span !== 'all' || favOnly);
+  const filtering = Boolean(query.trim() || filterTag || filterMood || span !== 'all' || favOnly);
+  const monthStats = useMemo(() => {
+    const start = spanStart(today, 'month');
+    if (!start) return null;
+    let count = 0;
+    let days = 0;
+    const moodCount = new Map<string, number>();
+    for (const [key, list] of Object.entries(state.notes)) {
+      if (key < start) continue;
+      if (list.length) days += 1;
+      for (const n of list) {
+        count += 1;
+        if (n.mood) moodCount.set(n.mood, (moodCount.get(n.mood) ?? 0) + 1);
+      }
+    }
+    const topMood =
+      [...moodCount.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? '';
+    return { count, days, topMood };
+  }, [state.notes, today]);
   // 一条都还没写过的时候，搜索和标签都是摆设，先把它们收起来。
   const saved = useMemo(
     () => Object.values(state.notes).reduce((sum, list) => sum + list.length, 0),
@@ -171,23 +203,35 @@ export default function NotesPage({ store }: { store: LifeStore }) {
       return;
     }
     update((prev) =>
-      addNote(prev, today, value.slice(0, MAX_NOTE), tag, nowClock(), pic ?? undefined),
+      addNote(prev, today, value.slice(0, MAX_NOTE), tag, nowClock(), pics[0], pics, mood),
     );
     setText('');
     setTag('');
-    setPic(null);
+    setPics([]);
+    setMood('');
     setNotice('记下了');
   };
 
-  const attach = async (file: File | undefined): Promise<void> => {
-    if (!file) return;
+  const attach = async (files: FileList | null): Promise<void> => {
+    if (!files || files.length === 0) return;
+    const remaining = MAX_PICS - pics.length;
+    if (remaining <= 0) {
+      setNotice(`一条记录最多 ${MAX_PICS} 张照片`);
+      return;
+    }
     setPicBusy(true);
+    const added: string[] = [];
     try {
-      const photo = await preparePhoto(file, 'natural');
-      await savePhoto(photo.id, photo.dataUrl);
-      setPic(photo.id);
+      for (const file of Array.from(files).slice(0, remaining)) {
+        const photo = await preparePhoto(file, 'natural');
+        await savePhoto(photo.id, photo.dataUrl);
+        added.push(photo.id);
+      }
+      if (added.length) setPics((prev) => [...prev, ...added].slice(0, MAX_PICS));
+      if (files.length > remaining) setNotice(`一条记录最多 ${MAX_PICS} 张，多的没收进来`);
     } catch {
-      setNotice('这张图没处理成功，换一张试试');
+      if (added.length) setPics((prev) => [...prev, ...added].slice(0, MAX_PICS));
+      setNotice('有张图没处理成功，换一张试试');
     } finally {
       setPicBusy(false);
       if (picRef.current) picRef.current.value = '';
@@ -199,10 +243,17 @@ export default function NotesPage({ store }: { store: LifeStore }) {
     setDraft(note.text);
     setDraftTag(note.tag);
     setDraftHm(note.hm);
+    setDraftMood(note.mood ?? '');
+    setDraftPics(notePhotoIds(note));
   };
 
   const saveEdit = (key: DateKey, id: string) => {
-    update((prev) => updateNote(prev, key, id, draft, draftTag.slice(0, 12), draftHm));
+    update((prev) =>
+      updateNote(prev, key, id, draft, draftTag.slice(0, 12), draftHm, {
+        mood: draftMood,
+        pics: draftPics,
+      }),
+    );
     setEditing(null);
     setNotice('改好了');
   };
@@ -257,6 +308,19 @@ export default function NotesPage({ store }: { store: LifeStore }) {
             </button>
           ))}
         </div>
+        <div className="day-chips" role="group" aria-label="心情（可不选）">
+          {MOODS.map((item) => (
+            <button
+              key={item}
+              type="button"
+              className={`chip${mood === item ? ' on' : ''}`}
+              aria-pressed={mood === item}
+              onClick={() => setMood(mood === item ? '' : item)}
+            >
+              {item}
+            </button>
+          ))}
+        </div>
         <label className="field field-wide note-input">
           <span>今天想记点什么</span>
           <textarea
@@ -275,22 +339,23 @@ export default function NotesPage({ store }: { store: LifeStore }) {
             type="button"
             className="btn"
             onClick={() => picRef.current?.click()}
-            disabled={picBusy}
+            disabled={picBusy || pics.length >= MAX_PICS}
           >
-            {picBusy ? '处理中…' : pic ? '换张照片' : '加张照片'}
+            {picBusy ? '处理中…' : pics.length ? `加照片（${pics.length}/${MAX_PICS}）` : '加张照片'}
           </button>
-          {pic && (
-            <button type="button" className="btn btn-sm" onClick={() => setPic(null)}>
-              去掉照片
+          {pics.length > 0 && (
+            <button type="button" className="btn btn-sm" onClick={() => setPics([])}>
+              清空照片
             </button>
           )}
           <input
             ref={picRef}
             type="file"
             accept="image/*"
+            multiple
             hidden
             className="file-input"
-            onChange={(e) => void attach(e.target.files?.[0])}
+            onChange={(e) => void attach(e.target.files)}
           />
           <span
             className={`note-count${text.length >= MAX_NOTE - 50 ? ' note-count-near' : ''}`}
@@ -299,13 +364,38 @@ export default function NotesPage({ store }: { store: LifeStore }) {
             {text.length}/{MAX_NOTE}
           </span>
         </div>
-        {pic && (
+        {pics.length > 0 && (
           <div className="note-pending">
-            <NotePhoto id={pic} onOpen={setBigPic} />
-            <p className="hint">这张会跟这条记录一起存着，只在你自己手机里。</p>
+            <div className="note-pending-grid">
+              {pics.map((id) => (
+                <div key={id} className="note-pending-item">
+                  <NotePhoto id={id} onOpen={setBigPic} />
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    aria-label="移除这张待保存照片"
+                    onClick={() => setPics((prev) => prev.filter((x) => x !== id))}
+                  >
+                    移除
+                  </button>
+                </div>
+              ))}
+            </div>
+            <p className="hint">这些会跟这条记录一起存着，只在你自己手机里。</p>
           </div>
         )}
       </div>
+
+      {monthStats && span === 'month' && (
+        <section className="card note-month-summary" aria-label="近 30 天记录回顾">
+          <p className="os-kicker">近 30 天回顾</p>
+          <p className="hint">
+            记了 {monthStats.count} 条，覆盖 {monthStats.days} 天
+            {monthStats.topMood ? `；出现最多的心情是「${monthStats.topMood}」` : '；还没选过心情'}
+            。
+          </p>
+        </section>
+      )}
 
       <div className="section-head section-gap">
         <div>
@@ -357,13 +447,34 @@ export default function NotesPage({ store }: { store: LifeStore }) {
             >
               ★ 只看收藏
             </button>
-            {TAGS.map((item) => (
+            {tagOptions.map((item) => (
               <button
                 key={item}
                 type="button"
                 className={`chip${filterTag === item ? ' on' : ''}`}
                 aria-pressed={filterTag === item}
                 onClick={() => setFilterTag(filterTag === item ? '' : item)}
+              >
+                {item}
+              </button>
+            ))}
+          </div>
+          <div className="day-chips" role="group" aria-label="按心情筛选">
+            <button
+              type="button"
+              className={`chip${filterMood === '' ? ' on' : ''}`}
+              aria-pressed={filterMood === ''}
+              onClick={() => setFilterMood('')}
+            >
+              所有心情
+            </button>
+            {MOODS.map((item) => (
+              <button
+                key={item}
+                type="button"
+                className={`chip${filterMood === item ? ' on' : ''}`}
+                aria-pressed={filterMood === item}
+                onClick={() => setFilterMood(filterMood === item ? '' : item)}
               >
                 {item}
               </button>
@@ -422,6 +533,48 @@ export default function NotesPage({ store }: { store: LifeStore }) {
                           />
                         </label>
                       </div>
+                      <div className="note-edit-mood">
+                        <span>心情</span>
+                        <div className="day-chips" role="group" aria-label="编辑心情">
+                          <button
+                            type="button"
+                            className={`chip${draftMood === '' ? ' on' : ''}`}
+                            aria-pressed={draftMood === ''}
+                            onClick={() => setDraftMood('')}
+                          >
+                            不选
+                          </button>
+                          {MOODS.map((item) => (
+                            <button
+                              key={item}
+                              type="button"
+                              className={`chip${draftMood === item ? ' on' : ''}`}
+                              aria-pressed={draftMood === item}
+                              onClick={() => setDraftMood(draftMood === item ? '' : item)}
+                            >
+                              {item}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                      {draftPics.length > 0 && (
+                        <div className="note-pending-grid">
+                          {draftPics.map((id) => (
+                            <div key={id} className="note-pending-item">
+                              <NotePhoto id={id} onOpen={setBigPic} />
+                              <button
+                                type="button"
+                                className="btn btn-sm"
+                                onClick={() =>
+                                  setDraftPics((prev) => prev.filter((x) => x !== id))
+                                }
+                              >
+                                移除
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      )}
                       <div className="form-actions">
                         <button
                           type="button"
@@ -441,9 +594,18 @@ export default function NotesPage({ store }: { store: LifeStore }) {
                     </div>
                   ) : (
                     <div className="item-body">
-                      {note.tag && <span className="tag tag-custom">{note.tag}</span>}
+                      <div className="note-tags-line">
+                        {note.tag && <span className="tag tag-custom">{note.tag}</span>}
+                        {note.mood && <span className="tag tag-mood">心情 · {note.mood}</span>}
+                      </div>
                       <div className="note-text">{note.text}</div>
-                      {note.pic && <NotePhoto id={note.pic} onOpen={setBigPic} />}
+                      {notePhotoIds(note).length > 0 && (
+                        <div className="note-photos">
+                          {notePhotoIds(note).map((id) => (
+                            <NotePhoto key={id} id={id} onOpen={setBigPic} />
+                          ))}
+                        </div>
+                      )}
                     </div>
                   )}
                   {!isEditing && (

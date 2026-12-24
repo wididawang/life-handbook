@@ -1,7 +1,12 @@
 // 全局快速捕获：任何一页都能一键把事放进收件箱、写条记录、加日程或建习惯。
 import { useEffect, useState } from 'react';
 import { addNote } from '../../core/mutations';
-import { addOsEvent, addOsHabit, addOsTask } from '../../core/lifeos';
+import { addOsEvent, addOsHabit, addOsTask, updateFinance } from '../../core/lifeos';
+import {
+  addTransaction,
+  parseAmountToCents,
+  type TxType,
+} from '../../core/finance';
 import type { LifeStore } from '../../core/store';
 import { nowClock, todayKey } from '../../core/time';
 import { useLifeOs } from '../../core/useLifeOs';
@@ -10,19 +15,24 @@ import { Toast } from '../../ui/Toast';
 import { useFlash } from '../../ui/useFlash';
 import './quick.css';
 
-type CaptureKind = 'task' | 'note' | 'event' | 'habit';
+type CaptureKind = 'task' | 'note' | 'event' | 'habit' | 'finance';
 
 const KINDS: { id: CaptureKind; label: string }[] = [
   { id: 'task', label: '任务' },
   { id: 'note', label: '记录' },
   { id: 'event', label: '日程' },
   { id: 'habit', label: '习惯' },
+  { id: 'finance', label: '记账' },
 ];
 
 export default function QuickCapture({ store }: { store: LifeStore }) {
-  const { update: updateLife } = useLifeOs();
+  const { os, update: updateLife } = useLifeOs();
   const [open, setOpen] = useState(false);
   const [kind, setKind] = useState<CaptureKind>('task');
+  const [finType, setFinType] = useState<TxType>('expense');
+  const [finAmount, setFinAmount] = useState('');
+  const [finCategory, setFinCategory] = useState('');
+  const [finNote, setFinNote] = useState('');
   const [title, setTitle] = useState('');
   const [priority, setPriority] = useState<'normal' | 'high'>('normal');
   const [date, setDate] = useState('');
@@ -48,14 +58,42 @@ export default function QuickCapture({ store }: { store: LifeStore }) {
     setTag('随记');
     setFreq('daily');
     setMinimum('');
+    setFinAmount('');
+    setFinCategory('');
+    setFinNote('');
   };
 
   const close = (): void => setOpen(false);
 
   const save = (): void => {
     const text = title.trim();
-    if (!text) return;
     const today = todayKey();
+    if (kind === 'finance') {
+      const cents = parseAmountToCents(finAmount);
+      if (cents === null) {
+        setNotice('金额写清楚一点，例如 12.50');
+        return;
+      }
+      updateLife((prev) =>
+        updateFinance(prev, (f) =>
+          addTransaction(f, {
+            type: finType,
+            amountCents: cents,
+            date: date || today,
+            category:
+              finCategory || (finType === 'expense' ? '其他支出' : '其他收入'),
+            note: finNote,
+            account: f.accounts[0],
+            method: f.methods[0],
+          }),
+        ),
+      );
+      setNotice(finType === 'expense' ? '支出记下了' : '收入记下了');
+      reset();
+      close();
+      return;
+    }
+    if (!text) return;
     if (kind === 'task') {
       updateLife((prev) =>
         addOsTask(prev, {
@@ -218,6 +256,75 @@ export default function QuickCapture({ store }: { store: LifeStore }) {
             </>
           )}
 
+          {kind === 'finance' && (
+            <>
+              <div className="os-chip-row" role="group" aria-label="收支类型">
+                <button
+                  type="button"
+                  className={`os-chip${finType === 'expense' ? ' on' : ''}`}
+                  aria-pressed={finType === 'expense'}
+                  onClick={() => {
+                    setFinType('expense');
+                    setFinCategory('');
+                  }}
+                >
+                  支出
+                </button>
+                <button
+                  type="button"
+                  className={`os-chip${finType === 'income' ? ' on' : ''}`}
+                  aria-pressed={finType === 'income'}
+                  onClick={() => {
+                    setFinType('income');
+                    setFinCategory('');
+                  }}
+                >
+                  收入
+                </button>
+              </div>
+              <label className="os-field">
+                <span>金额（元）</span>
+                <input
+                  autoFocus
+                  inputMode="decimal"
+                  value={finAmount}
+                  placeholder="例如 12.50"
+                  onChange={(e) => setFinAmount(e.target.value)}
+                />
+              </label>
+              <div className="day-chips">
+                {os.finance.categories
+                  .filter((c) => c.type === finType)
+                  .map((c) => (
+                    <button
+                      key={c.id}
+                      type="button"
+                      className={`chip${finCategory === c.name ? ' on' : ''}`}
+                      aria-pressed={finCategory === c.name}
+                      onClick={() => setFinCategory(finCategory === c.name ? '' : c.name)}
+                    >
+                      {c.name}
+                    </button>
+                  ))}
+              </div>
+              <div className="os-row quick-row">
+                <label className="os-field">
+                  <span>日期（默认今天）</span>
+                  <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+                </label>
+              </div>
+              <label className="os-field">
+                <span>备注（可不填）</span>
+                <input
+                  maxLength={200}
+                  value={finNote}
+                  placeholder="买了什么"
+                  onChange={(e) => setFinNote(e.target.value)}
+                />
+              </label>
+            </>
+          )}
+
           {kind === 'habit' && (
             <>
               <label className="os-field">
@@ -261,7 +368,11 @@ export default function QuickCapture({ store }: { store: LifeStore }) {
           )}
 
           <div className="os-actions">
-            <button type="submit" className="btn btn-primary" disabled={!title.trim()}>
+            <button
+              type="submit"
+              className="btn btn-primary"
+              disabled={kind === 'finance' ? !finAmount.trim() : !title.trim()}
+            >
               保存
             </button>
             <button type="button" className="btn" onClick={close}>

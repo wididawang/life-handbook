@@ -174,6 +174,13 @@ describe('lifeos habits, logs, focus & misc', () => {
   it('handles daily and weekly habits with toggle and week counting', () => {
     let os = addOsHabit(emptyLifeOs(), { title: '喝奶茶', kind: 'reduce', freq: 'daily' });
     const daily = os.habits[0];
+    // 固定在测试日期之前创建，避免把「创建日之前的日期」当成可统计日期。
+    os = {
+      ...os,
+      habits: os.habits.map((h) =>
+        h.id === daily.id ? { ...h, createdAt: new Date(2026, 11, 1).getTime() } : h,
+      ),
+    };
     os = toggleHabitDay(os, daily.id, '2026-12-18');
     expect(habitDone(os.habits[0], '2026-12-18')).toBe(true);
     os = toggleHabitDay(os, daily.id, '2026-12-18');
@@ -181,6 +188,12 @@ describe('lifeos habits, logs, focus & misc', () => {
 
     os = addOsHabit(os, { title: '跑步', freq: 'weekly', target: 2 });
     const weekly = os.habits[1];
+    os = {
+      ...os,
+      habits: os.habits.map((h) =>
+        h.id === weekly.id ? { ...h, createdAt: new Date(2026, 11, 1).getTime() } : h,
+      ),
+    };
     os = toggleHabitDay(os, weekly.id, '2026-12-14'); // 周一
     expect(habitCountInWeek(os.habits[1], '2026-12-18')).toBe(1);
     expect(habitDone(os.habits[1], '2026-12-18')).toBe(false);

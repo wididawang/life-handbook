@@ -250,12 +250,27 @@ function normalizeNotes(raw: unknown, stats: NormalizeStats): Record<DateKey, No
         }
         const pic = asStr(n.pic);
         if (pic && !isValidPhotoId(pic)) stats.badPhotoIds += 1;
+        const rawPics = Array.isArray(n.pics) ? n.pics : [];
+        const pics: string[] = [];
+        for (const item of rawPics) {
+          const id = asStr(item);
+          if (!id) continue;
+          if (!isValidPhotoId(id)) {
+            stats.badPhotoIds += 1;
+            continue;
+          }
+          if (!pics.includes(id)) pics.push(id);
+        }
+        if (pic && isValidPhotoId(pic) && !pics.includes(pic)) pics.unshift(pic);
+        const mood = asStr(n.mood).slice(0, 12);
         return {
           id,
           hm: asClock(n.hm) ?? '',
           tag: asStr(n.tag),
           text,
           ...(pic && isValidPhotoId(pic) ? { pic } : {}),
+          ...(pics.length ? { pics: pics.slice(0, 9) } : {}),
+          ...(mood ? { mood } : {}),
         };
       })
       .filter((n): n is Note => n !== null);

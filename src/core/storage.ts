@@ -72,6 +72,16 @@ export function safeStorage(): Storage | null {
  */
 export const MAX_IMPORT_BYTES = 64 * 1024 * 1024;
 
+/** 备份文本按 UTF-8 计算的字节数：用于导出前判断能不能再被自己导入。 */
+export function backupTextBytes(text: string): number {
+  return typeof TextEncoder !== 'undefined' ? new TextEncoder().encode(text).length : text.length;
+}
+
+/** 含照片备份导出前先对照导入上限，避免导出的文件自己却导不回来。 */
+export function backupFitsImportLimit(text: string): boolean {
+  return backupTextBytes(text) <= MAX_IMPORT_BYTES;
+}
+
 /** 必需的核心字段；缺任何一个都不像正常备份。 */
 const REQUIRED_FIELDS = ['days', 'tasks', 'notes'] as const;
 const OPTIONAL_FIELDS = ['min', 'diet', 'planEdit', 'anni', 'quit'] as const;
@@ -209,7 +219,11 @@ export function storedBytes(): number {
 
 /** 备份文件的内容，文件名由调用方决定。附带生活 OS 与用户设置，旧版读取时会忽略这些字段。 */
 export function exportBackup(state: LifeState, lifeOs: LifeOs = loadLifeOs()): string {
-  return JSON.stringify({ ...state, lifeOs, preferences: collectPreferences() }, null, 2);
+  return JSON.stringify(
+    { schemaVersion: 2, ...state, lifeOs, preferences: collectPreferences() },
+    null,
+    2,
+  );
 }
 
 /** 备份里能带上的照片：三餐照片 + 记录配图。 */
@@ -219,7 +233,10 @@ export function backupPhotoIds(state: LifeState): string[] {
     for (const id of list) if (isValidPhotoId(id)) ids.add(id);
   }
   for (const notes of Object.values(state.notes)) {
-    for (const note of notes) if (note.pic && isValidPhotoId(note.pic)) ids.add(note.pic);
+    for (const note of notes) {
+      if (note.pic && isValidPhotoId(note.pic)) ids.add(note.pic);
+      for (const id of note.pics ?? []) if (isValidPhotoId(id)) ids.add(id);
+    }
   }
   return [...ids];
 }
@@ -236,6 +253,7 @@ export async function exportBackupWithPhotos(
   }
   return JSON.stringify({
     app: 'life-handbook',
+    schemaVersion: 2,
     exportedAt: new Date().toISOString(),
     state,
     lifeOs,

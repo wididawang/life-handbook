@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { readDiag } from '../../core/diag';
 import { downloadText } from '../../core/download';
 import { newId } from '../../core/ids';
@@ -21,11 +21,13 @@ import {
   savePhoto,
 } from '../../core/photos';
 import { commitImport } from '../../core/importTransaction';
-import { loadLifeOs } from '../../core/lifeos';
+import { loadLifeOs, setProfile } from '../../core/lifeos';
 import { saveLifeOsPersisted } from '../../core/lifeosPersist';
 import { applyPreferences } from '../../core/preferences';
 import {
+  backupFitsImportLimit,
   backupPhotoIds,
+  backupTextBytes,
   exportBackup,
   exportBackupWithPhotos,
   importBackup,
@@ -75,7 +77,10 @@ import {
 } from '../../core/theme';
 import ModuleCenter from './ModuleCenter';
 import TemplateCenter from './TemplateCenter';
+import FinancePanel from './FinancePanel';
 import BootSettings from '../../app/BootSettings';
+import { useLifeOs } from '../../core/useLifeOs';
+import { createLocalOnlySyncPort } from '../../core/syncPort';
 import { anniInfo } from './anni';
 import { buildMonthDetailCsv, buildMonthSummaryCsv } from './exportCsv';
 import { buildNotesMarkdown } from './notesExport';
@@ -89,6 +94,8 @@ const thisMonth = (): string => {
 
 /** 本页六张卡，页顶给一条跳到各卡的目录。 */
 const SECTIONS = [
+  { id: 'sec-profile', label: '个人' },
+  { id: 'sec-finance', label: '账本' },
   { id: 'sec-modules', label: '模块' },
   { id: 'sec-templates', label: '模板' },
   { id: 'sec-anni', label: '纪念日' },
@@ -102,6 +109,18 @@ const SECTIONS = [
 
 export default function MorePage({ store }: { store: LifeStore }) {
   const { state, update, replaceState } = store;
+  const { os, update: updateLife } = useLifeOs();
+  const [financeOpen, setFinanceOpen] = useState(false);
+  const [profileName, setProfileName] = useState(os.profile?.name ?? '');
+  const [profileMotto, setProfileMotto] = useState(os.profile?.motto ?? '');
+  const [profileFocus, setProfileFocus] = useState(os.profile?.focus ?? '');
+  const [profileSaved, setProfileSaved] = useState(false);
+
+  useEffect(() => {
+    setProfileName(os.profile?.name ?? '');
+    setProfileMotto(os.profile?.motto ?? '');
+    setProfileFocus(os.profile?.focus ?? '');
+  }, [os.profile?.name, os.profile?.motto, os.profile?.focus]);
   // 卡多页长，全部先收起，想用哪张点开哪张
   const { folded, toggle, openOnClick } = useCardFold([
     'anni',
@@ -130,6 +149,7 @@ export default function MorePage({ store }: { store: LifeStore }) {
   const fileRef = useRef<HTMLInputElement>(null);
   /** 导入前的数据快照：万一选错文件，还能一键退回去。 */
   const undoRef = useRef<LifeState | null>(null);
+  const undoOsRef = useRef<ReturnType<typeof loadLifeOs> | null>(null);
   const [canUndo, setCanUndo] = useState(false);
   /** 本机自动备份列表；null 表示还没展开查过。 */
   const [autoBackups, setAutoBackups] = useState<BackupEntry[] | null>(null);
@@ -186,6 +206,13 @@ export default function MorePage({ store }: { store: LifeStore }) {
     try {
       const count = backupPhotoIds(state).length;
       const text = await exportBackupWithPhotos(state);
+      if (!backupFitsImportLimit(text)) {
+        const mb = (backupTextBytes(text) / 1048576).toFixed(1);
+        say(
+          `含照片备份约 ${mb} MB，超过导入上限 64 MB，这次没有下载；可以先下载普通备份，或清理部分旧照片后再试。`,
+        );
+        return;
+      }
       downloadText(`生活手帐备份-${todayKeyValue}-含照片.json`, text, 'application/json');
       markBackupDone();
       say(count ? `备份已下载，含 ${count} 张照片` : '备份已下载，这次还没有照片');
@@ -199,8 +226,11 @@ export default function MorePage({ store }: { store: LifeStore }) {
   const undoImport = (): void => {
     const snapshot = undoRef.current;
     if (!snapshot) return;
+    const osSnapshot = undoOsRef.current;
     replaceState(snapshot);
+    if (osSnapshot) saveLifeOsPersisted(osSnapshot);
     undoRef.current = null;
+    undoOsRef.current = null;
     setCanUndo(false);
     say('已退回导入前的数据');
   };
@@ -231,11 +261,12 @@ export default function MorePage({ store }: { store: LifeStore }) {
     }
     const o = result.overview;
     const warn = result.warnings.length ? `\n\n修正/跳过：${result.warnings.join(' ')}` : '';
-    const summary = `打卡 ${o.days} 天 · 记录 ${o.notes} 条 · 任务 ${o.tasks} 条 · 饮食 ${o.diet} 天 · 纪念日 ${o.anni} 个 · 照片 ${o.photos} 张（备份含图 ${o.photosIncluded} 张）`;
+    const summary = `打卡 ${o.days} 天 · 记录 ${o.notes} 条 · 任务 ${o.tasks} 条 · 饮食 ${o.diet} 天 · 纪念日 ${o.anni} 个 · 账目 ${result.lifeOs?.finance.transactions.length ?? 0} 笔 · 照片 ${o.photos} 张（备份含图 ${o.photosIncluded} 张）`;
     if (!window.confirm(`这份备份里有：\n${summary}${warn}\n\n导入会覆盖当前数据，继续？`)) {
       reset();
       return;
     }
+    const osBefore = loadLifeOs();
     const commit = await commitImport(result, {
       beforeState: state,
       saveState: (nextState) => saveState(nextState),
@@ -253,6 +284,7 @@ export default function MorePage({ store }: { store: LifeStore }) {
       return;
     }
     undoRef.current = state;
+    undoOsRef.current = osBefore;
     setCanUndo(true);
     replaceState(result.state);
     applyTheme();
@@ -357,6 +389,7 @@ export default function MorePage({ store }: { store: LifeStore }) {
       say(`恢复失败：${result.error}`);
       return;
     }
+    const osBefore = loadLifeOs();
     const commit = await commitImport(result, {
       beforeState: state,
       saveState: (nextState) => saveState(nextState),
@@ -373,6 +406,7 @@ export default function MorePage({ store }: { store: LifeStore }) {
       return;
     }
     undoRef.current = state;
+    undoOsRef.current = osBefore;
     setCanUndo(true);
     replaceState(result.state);
     applyTheme();
@@ -504,6 +538,17 @@ export default function MorePage({ store }: { store: LifeStore }) {
     document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
+  const saveProfile = (): void => {
+    updateLife((prev) => setProfile(prev, { name: profileName, motto: profileMotto, focus: profileFocus }));
+    setProfileSaved(true);
+    say('个人资料已保存');
+    window.setTimeout(() => setProfileSaved(false), 2500);
+  };
+
+  if (financeOpen) {
+    return <FinancePanel onClose={() => setFinanceOpen(false)} />;
+  }
+
   return (
     <>
       <div className="section-head">
@@ -522,6 +567,75 @@ export default function MorePage({ store }: { store: LifeStore }) {
       </nav>
 
       <h2 className="more-group-title">生活模块</h2>
+      <section className="card" id="sec-profile" aria-label="个人中心">
+        <div className="section-head">
+          <div>
+            <h3>个人中心</h3>
+            <p className="hint">只存在本机，不联网、不上传；名字和一句话随时能改。</p>
+          </div>
+        </div>
+        <div className="os-row">
+          <label className="os-field">
+            <span>怎么称呼你</span>
+            <input
+              value={profileName}
+              maxLength={30}
+              placeholder="例如：小林"
+              onChange={(e) => setProfileName(e.target.value)}
+            />
+          </label>
+          <label className="os-field">
+            <span>最近想专注的一件事</span>
+            <input
+              value={profileFocus}
+              maxLength={80}
+              placeholder="例如：把睡眠稳住"
+              onChange={(e) => setProfileFocus(e.target.value)}
+            />
+          </label>
+        </div>
+        <label className="os-field">
+          <span>写给自己的一句话</span>
+          <input
+            value={profileMotto}
+            maxLength={80}
+            placeholder="例如：慢慢来，比较快"
+            onChange={(e) => setProfileMotto(e.target.value)}
+          />
+        </label>
+        <div className="os-actions">
+          <button type="button" className="btn btn-primary" onClick={saveProfile}>
+            保存资料
+          </button>
+          {profileSaved && (
+            <span className="os-pill ok" role="status">
+              已保存
+            </span>
+          )}
+        </div>
+        <p className="hint">
+          数据版本 v2 · {createLocalOnlySyncPort().status().message}
+        </p>
+      </section>
+
+      <section className="card" id="sec-finance" aria-label="财务账本">
+        <div className="section-head">
+          <div>
+            <h3>财务账本</h3>
+            <p className="hint">
+              记录收入、支出，管理分类与预算，按月/年看统计。历史「消费小记」原样保留在生活日志里。
+            </p>
+          </div>
+          <button type="button" className="btn btn-primary" onClick={() => setFinanceOpen(true)}>
+            打开财务账本
+          </button>
+        </div>
+        <p className="hint">
+          本月已记 {os.finance.transactions.filter((t) => t.date.startsWith(thisMonth() + '-')).length}{' '}
+          笔 · 共 {os.finance.transactions.length} 笔历史账目
+        </p>
+      </section>
+
       <ModuleCenter />
 
       <section

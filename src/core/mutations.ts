@@ -225,13 +225,19 @@ export function addNote(
   tag: string,
   clock: Clock,
   pic?: string,
+  pics?: string[],
+  mood?: string,
 ): LifeState {
+  const allPics = [...new Set([...(pics ?? []), ...(pic ? [pic] : [])])].slice(0, 9);
+  const cleanMood = mood?.trim().slice(0, 12) || undefined;
   const note: Note = {
     id: newId('n'),
     hm: clock,
     tag,
     text,
-    ...(pic ? { pic } : {}),
+    ...(allPics[0] ? { pic: allPics[0] } : {}),
+    ...(allPics.length ? { pics: allPics } : {}),
+    ...(cleanMood ? { mood: cleanMood } : {}),
   };
   return {
     ...state,
@@ -333,24 +339,42 @@ export function updateNote(
   text: string,
   tag?: string,
   hmValue?: string,
+  extra?: { mood?: string; pics?: string[] },
 ): LifeState {
   const value = text.trim();
   if (!value) return state;
   const nextHm = hmValue && /^[0-2]\d:[0-5]\d$/.test(hmValue) ? hmValue : undefined;
+  const pics = extra?.pics
+    ? [...new Set(extra.pics)].slice(0, 9)
+    : undefined;
+  const mood = extra?.mood !== undefined ? extra.mood.trim().slice(0, 12) || undefined : undefined;
   return {
     ...state,
     notes: {
       ...state.notes,
-      [dayKey]: (state.notes[dayKey] ?? []).map((note) =>
-        note.id === id
-          ? {
-              ...note,
-              text: value,
-              ...(tag === undefined ? {} : { tag: tag.trim() }),
-              ...(nextHm ? { hm: nextHm } : {}),
-            }
-          : note,
-      ),
+      [dayKey]: (state.notes[dayKey] ?? []).map((note) => {
+        if (note.id !== id) return note;
+        const next: Note = {
+          ...note,
+          text: value,
+          ...(tag === undefined ? {} : { tag: tag.trim() }),
+          ...(nextHm ? { hm: nextHm } : {}),
+        };
+        if (extra?.pics !== undefined) {
+          if (pics && pics.length) {
+            next.pic = pics[0];
+            next.pics = pics;
+          } else {
+            delete next.pic;
+            delete next.pics;
+          }
+        }
+        if (extra?.mood !== undefined) {
+          if (mood) next.mood = mood;
+          else delete next.mood;
+        }
+        return next;
+      }),
     },
   };
 }

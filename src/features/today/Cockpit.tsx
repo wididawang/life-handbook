@@ -8,12 +8,15 @@ import {
   goalProgress,
   habitCountInWeek,
   habitDone,
+  isRepeatingTask,
+  isTaskDoneOn,
   moveWidget,
   resetWidgets,
   saveReview,
   setWidgetVisible,
   startFocus,
   stopFocus,
+  taskOccursOn,
   toggleHabitDay,
   toggleOsTask,
   updateLog,
@@ -112,19 +115,21 @@ function FocusWidget({ store }: { store: LifeStore }) {
 
   const focusTasks = useMemo(() => {
     const list = os.tasks
-      .filter(
-        (t) =>
+      .filter((t) => {
+        if (isRepeatingTask(t)) return taskOccursOn(t, today) && !isTaskDoneOn(t, today);
+        return (
           t.status !== 'done' &&
           (t.dueDate === today ||
             t.scheduledDate === today ||
             t.priority === 'high' ||
-            t.status === 'inbox'),
-      )
+            t.status === 'inbox')
+        );
+      })
       .sort((a, b) => {
         const rank = (t: typeof a): number =>
-          t.dueDate && t.dueDate < today
+          !isRepeatingTask(t) && t.dueDate && t.dueDate < today
             ? 0
-            : t.scheduledDate === today || t.dueDate === today
+            : isRepeatingTask(t) || t.scheduledDate === today || t.dueDate === today
               ? 1
               : t.priority === 'high'
                 ? 2
@@ -189,22 +194,25 @@ function FocusWidget({ store }: { store: LifeStore }) {
       ) : (
         <ul className="cockpit-list">
           {focusTasks.map((t) => {
-            const overdue = t.dueDate && t.dueDate < today;
-            const dueToday = t.dueDate === today || t.scheduledDate === today;
+            const repeating = isRepeatingTask(t);
+            const done = repeating ? isTaskDoneOn(t, today) : t.status === 'done';
+            const overdue = !repeating && t.dueDate && t.dueDate < today;
+            const dueToday = repeating || t.dueDate === today || t.scheduledDate === today;
             return (
-              <li key={t.id} className={`os-item${t.status === 'done' ? ' done' : ''}`}>
+              <li key={t.id} className={`os-item${done ? ' done' : ''}`}>
                 <button
                   type="button"
                   className="os-check"
-                  aria-label={`${t.status === 'done' ? '撤销完成' : '完成'}：${t.title}`}
-                  aria-pressed={t.status === 'done'}
+                  aria-label={`${done ? '撤销完成' : '完成'}${repeating ? ` ${today}` : ''}：${t.title}`}
+                  aria-pressed={done}
                   onClick={() => {
-                    update((prev) => toggleOsTask(prev, t.id));
-                    if (t.status !== 'done') {
+                    update((prev) => toggleOsTask(prev, t.id, repeating ? today : undefined));
+                    if (!done) {
                       setJustDone(t.id);
                       setNotice(`完成了：${t.title.slice(0, 18)}`, {
                         label: '撤销',
-                        run: () => update((prev) => toggleOsTask(prev, t.id)),
+                        run: () =>
+                          update((prev) => toggleOsTask(prev, t.id, repeating ? today : undefined)),
                       });
                     } else setJustDone(null);
                   }}

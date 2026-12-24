@@ -100,8 +100,12 @@ export interface Note {
   hm: string;
   tag: string;
   text: string;
-  /** 配图 id；图片本体在 photos 里，不跟着记录进 localStorage。 */
+  /** 旧版单图配图 id；兼容旧数据，图片本体在 photos 里，不跟着记录进 localStorage。 */
   pic?: string;
+  /** V2 多图配图 id 列表（最多 9 张）；旧数据会自动把 pic 合并进来。 */
+  pics?: string[];
+  /** V2 心情：开心 / 平静 / 充实 / 疲惫 / 低落 / 焦虑。 */
+  mood?: string;
 }
 
 export interface Anniversary {

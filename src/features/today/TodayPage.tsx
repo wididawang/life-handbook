@@ -15,6 +15,7 @@ import { anniInfo } from '../more/anni';
 import { buildStreak } from '../review/review';
 import { buildDayCsv } from './dayCsv';
 import Cockpit from './Cockpit';
+import TodayV2Cards from './TodayV2Cards';
 import { isPending, isSettled, resolveIndex } from './deck';
 import TaskCard from './TaskCard';
 import './today.css';
@@ -306,6 +307,8 @@ export default function TodayPage({
       </section>
 
       {isToday && <Cockpit store={store} onGoTab={onGoTab} />}
+
+      {isToday && <TodayV2Cards store={store} onGoTab={onGoTab} onGoPlan={onGoPlan} />}
 
       {autoIds.length > 0 && (
         <div className="auto-bar">

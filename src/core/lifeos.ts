@@ -1,12 +1,15 @@
 // 生活 OS 的独立数据：任务收件箱、日历、目标、项目、习惯、生活日志、复盘与界面布局。
 // 和 lc_life_v1 分开存；关掉模块或回退版本都不影响原来的打卡、时间表、饮食和记录。
 import { newId } from './ids';
+import { emptyFinance, normalizeFinance, type FinanceData } from './finance';
+import { habitStartDay, weekStartKey } from './habits';
 import { isValidDateKey } from './schema';
 import { addDays, keyOf, parseKey } from './time';
 import type { DateKey, Weekday } from './types';
 
 export const LIFEOS_KEY = 'lc_lifeos_v1';
-export const LIFEOS_VERSION = 1;
+/** v2：在 v1 基础上新增财务账本、个人资料、每日回顾扩展字段；旧数据读取时自动补齐，不删除任何旧字段。 */
+export const LIFEOS_VERSION = 2;
 
 export type OptionalModuleId =
   'diet' | 'exercise' | 'sleep' | 'mood' | 'spend' | 'study' | 'focus' | 'projects';
@@ -28,7 +31,7 @@ export const OPTIONAL_MODULES: {
 
 export type TaskStatusOs = 'inbox' | 'planned' | 'done';
 export type OsPriority = 'high' | 'normal' | 'low';
-export type RepeatRule = 'none' | 'daily' | 'weekdays' | 'weekly' | 'monthly';
+export type RepeatRule = 'none' | 'daily' | 'weekdays' | 'weekly' | 'monthly' | 'custom';
 
 export interface OsTask {
   id: string;
@@ -36,6 +39,8 @@ export interface OsTask {
   notes?: string;
   status: TaskStatusOs;
   priority: OsPriority;
+  /** 任务分类：工作 / 生活 / 学习 / 其他，可自定义。 */
+  category?: string;
   dueDate?: DateKey;
   scheduledDate?: DateKey;
   start?: string;
@@ -44,9 +49,15 @@ export interface OsTask {
   projectId?: string;
   goalId?: string;
   repeat?: RepeatRule;
+  /** repeat = custom 时，每周哪几天重复（0=周日…6=周六）。 */
+  repeatDays?: Weekday[];
+  /** 重复任务按天记录完成：{ 'YYYY-MM-DD': 1 }；普通任务继续用 status='done'。 */
+  completionLog?: Record<DateKey, 1>;
   createdAt: number;
   updatedAt: number;
 }
+
+export const DEFAULT_TASK_CATEGORIES = ['工作', '生活', '学习', '其他'];
 
 export interface OsEvent {
   id: string;
@@ -95,9 +106,13 @@ export interface OsHabit {
   freq: 'daily' | 'weekly';
   target: number;
   minimum: string;
+  /** 习惯分类：健康 / 学习 / 生活 / 其他，可自定义。 */
+  category?: string;
   log: Record<DateKey, 1>;
   createdAt: number;
 }
+
+export const DEFAULT_HABIT_CATEGORIES = ['健康', '学习', '生活', '其他'];
 
 export interface SpendEntry {
   id: string;
@@ -124,6 +139,12 @@ export interface ReviewEntry {
   type: 'day' | 'week' | 'month' | 'year';
   period: string;
   answers: [string, string, string];
+  /** 以下为 V2 每日回顾字段；旧的三问答数据仍保留在 answers 里。 */
+  mood?: string;
+  summary?: string;
+  important?: string;
+  memory?: string;
+  tomorrow?: string;
   updatedAt: number;
 }
 
@@ -239,6 +260,12 @@ export const ROLE_PRESETS: RolePreset[] = [
   },
 ];
 
+export interface UserProfile {
+  name?: string;
+  motto?: string;
+  focus?: string;
+}
+
 export interface LifeOs {
   version: number;
   role?: RoleId;
@@ -255,6 +282,10 @@ export interface LifeOs {
   focus: FocusState | null;
   focusSessions: FocusSession[];
   favNotes: string[];
+  /** V2 本地财务账本（分）。 */
+  finance: FinanceData;
+  /** V2 个人资料（本地）。 */
+  profile?: UserProfile;
 }
 
 export function emptyLifeOs(): LifeOs {
@@ -273,6 +304,7 @@ export function emptyLifeOs(): LifeOs {
     focus: null,
     focusSessions: [],
     favNotes: [],
+    finance: emptyFinance(),
   };
 }
 
@@ -333,6 +365,7 @@ export function normalizeLifeOs(raw: unknown): LifeOs {
       notes: str(t.notes, 2000) || undefined,
       status,
       priority,
+      category: str(t.category, 20) || undefined,
       dueDate: dateOk(t.dueDate) ? t.dueDate : undefined,
       scheduledDate: dateOk(t.scheduledDate) ? t.scheduledDate : undefined,
       start: clockOk(t.start),
@@ -340,12 +373,35 @@ export function normalizeLifeOs(raw: unknown): LifeOs {
       estimateMin: num(t.estimateMin, 1, 1440),
       projectId: typeof t.projectId === 'string' ? t.projectId : undefined,
       goalId: typeof t.goalId === 'string' ? t.goalId : undefined,
-      repeat: ['none', 'daily', 'weekdays', 'weekly', 'monthly'].includes(String(t.repeat))
+      repeat: ['none', 'daily', 'weekdays', 'weekly', 'monthly', 'custom'].includes(
+        String(t.repeat),
+      )
         ? (t.repeat as RepeatRule)
         : 'none',
+      repeatDays: Array.isArray(t.repeatDays)
+        ? ([...new Set(t.repeatDays.filter((d): d is Weekday => [0, 1, 2, 3, 4, 5, 6].includes(d as number)))].sort() as Weekday[])
+        : undefined,
+      ...(() => {
+        const log: Record<DateKey, 1> = {};
+        if (isObj(t.completionLog))
+          for (const [day, value] of Object.entries(t.completionLog)) {
+            if (dateOk(day) && value === 1) log[day] = 1;
+          }
+        return Object.keys(log).length ? { completionLog: log } : {};
+      })(),
       createdAt: typeof t.createdAt === 'number' ? t.createdAt : TS(),
       updatedAt: typeof t.updatedAt === 'number' ? t.updatedAt : TS(),
     });
+  }
+
+  // 兼容旧版重复任务：旧版点完成会把整条 repeat 任务设成 done；迁移为「锚点那天完成」，
+  // 恢复后续日期的重复出现，同时把旧完成记录收进 completionLog，不丢失。
+  for (const task of tasks) {
+    if ((task.repeat ?? 'none') === 'none' || task.status !== 'done') continue;
+    const anchor = task.scheduledDate ?? task.dueDate ?? keyOf(new Date(task.createdAt || TS()));
+    if (!task.completionLog) task.completionLog = { [anchor]: 1 };
+    else if (dateOk(anchor)) task.completionLog[anchor] = 1;
+    task.status = task.scheduledDate || task.dueDate ? 'planned' : 'inbox';
   }
 
   const events: OsEvent[] = [];
@@ -421,6 +477,7 @@ export function normalizeLifeOs(raw: unknown): LifeOs {
       freq: h.freq === 'weekly' ? 'weekly' : 'daily',
       target: num(h.target, 1, 7) ?? 1,
       minimum: str(h.minimum, 200) || '做了就算',
+      category: str(h.category, 20) || undefined,
       log,
       createdAt: typeof h.createdAt === 'number' ? h.createdAt : TS(),
     });
@@ -471,6 +528,11 @@ export function normalizeLifeOs(raw: unknown): LifeOs {
         type,
         period: str(v.period, 20),
         answers: [str(answers[0], 1000), str(answers[1], 1000), str(answers[2], 1000)],
+        mood: str(v.mood, 12) || undefined,
+        summary: str(v.summary, 2000) || undefined,
+        important: str(v.important, 2000) || undefined,
+        memory: str(v.memory, 2000) || undefined,
+        tomorrow: str(v.tomorrow, 2000) || undefined,
         updatedAt: typeof v.updatedAt === 'number' ? v.updatedAt : TS(),
       };
     }
@@ -520,6 +582,14 @@ export function normalizeLifeOs(raw: unknown): LifeOs {
     };
   }
 
+  let profile: UserProfile | undefined;
+  if (isObj(raw.profile)) {
+    const name = str(raw.profile.name, 30).trim();
+    const motto = str(raw.profile.motto, 80).trim();
+    const focus = str(raw.profile.focus, 80).trim();
+    if (name || motto || focus) profile = { name: name || undefined, motto: motto || undefined, focus: focus || undefined };
+  }
+
   const role = ROLE_PRESETS.some((r) => r.id === raw.role) ? (raw.role as RoleId) : undefined;
 
   return {
@@ -540,6 +610,8 @@ export function normalizeLifeOs(raw: unknown): LifeOs {
     favNotes: arr(raw.favNotes)
       .filter((x): x is string => typeof x === 'string')
       .slice(0, 500),
+    finance: normalizeFinance(raw.finance),
+    ...(profile ? { profile } : {}),
   };
 }
 
@@ -645,6 +717,7 @@ export function addOsTask(
     title: string;
     notes?: string;
     priority?: OsPriority;
+    category?: string;
     dueDate?: DateKey;
     scheduledDate?: DateKey;
     start?: string;
@@ -653,6 +726,7 @@ export function addOsTask(
     projectId?: string;
     goalId?: string;
     repeat?: RepeatRule;
+    repeatDays?: Weekday[];
     status?: TaskStatusOs;
   },
 ): LifeOs {
@@ -665,6 +739,7 @@ export function addOsTask(
     notes: input.notes?.trim().slice(0, 2000) || undefined,
     status: input.status ?? (input.scheduledDate || input.dueDate ? 'planned' : 'inbox'),
     priority: input.priority ?? 'normal',
+    category: input.category?.trim().slice(0, 20) || undefined,
     dueDate: input.dueDate,
     scheduledDate: input.scheduledDate,
     start: input.start,
@@ -673,6 +748,10 @@ export function addOsTask(
     projectId: input.projectId,
     goalId: input.goalId,
     repeat: input.repeat ?? 'none',
+    repeatDays:
+      input.repeat === 'custom' && input.repeatDays?.length
+        ? [...new Set(input.repeatDays)].sort()
+        : undefined,
     createdAt: now,
     updatedAt: now,
   };
@@ -697,11 +776,25 @@ export function updateOsTask(os: LifeOs, id: string, patch: Partial<OsTask>): Li
   };
 }
 
-export function toggleOsTask(os: LifeOs, id: string): LifeOs {
+export function toggleOsTask(os: LifeOs, id: string, day?: DateKey): LifeOs {
   return {
     ...os,
     tasks: os.tasks.map((t) => {
       if (t.id !== id) return t;
+      if (isRepeatingTask(t)) {
+        const key = day && dateOk(day) ? day : keyOf(new Date());
+        const log: Record<DateKey, 1> = { ...(t.completionLog ?? {}) };
+        if (log[key]) delete log[key];
+        else log[key] = 1;
+        const next: OsTask = {
+          ...t,
+          status:
+            t.status === 'done' ? (t.scheduledDate || t.dueDate ? 'planned' : 'inbox') : t.status,
+          completionLog: Object.keys(log).length ? log : undefined,
+        };
+        stamp(next);
+        return next;
+      }
       const next: OsTask = {
         ...t,
         status: t.status === 'done' ? (t.scheduledDate ? 'planned' : 'inbox') : 'done',
@@ -716,9 +809,11 @@ export function deleteOsTask(os: LifeOs, id: string): LifeOs {
   return { ...os, tasks: os.tasks.filter((t) => t.id !== id) };
 }
 
-/** 计划日期已过但还没做的事，在收件箱里单独提示。 */
+/** 计划日期已过但还没做的事，在收件箱里单独提示；重复任务由每日出现与报告单独统计。 */
 export const overdueTasks = (os: LifeOs, today: DateKey): OsTask[] =>
-  os.tasks.filter((t) => t.status !== 'done' && t.dueDate && t.dueDate < today);
+  os.tasks.filter(
+    (t) => !isRepeatingTask(t) && t.status !== 'done' && t.dueDate && t.dueDate < today,
+  );
 
 // ── 日历事件 ───────────────────────────────────────────────
 
@@ -900,6 +995,7 @@ export function addOsHabit(
     freq?: 'daily' | 'weekly';
     target?: number;
     minimum?: string;
+    category?: string;
   },
 ): LifeOs {
   const title = input.title.trim();
@@ -911,10 +1007,38 @@ export function addOsHabit(
     freq: input.freq === 'weekly' ? 'weekly' : 'daily',
     target: Math.min(7, Math.max(1, input.target ?? 1)),
     minimum: input.minimum?.trim().slice(0, 200) || '做了就算',
+    category: input.category?.trim().slice(0, 20) || undefined,
     log: {},
     createdAt: TS(),
   };
   return { ...os, habits: [...os.habits, habit] };
+}
+
+export function updateOsHabit(
+  os: LifeOs,
+  id: string,
+  patch: Partial<Pick<OsHabit, 'title' | 'kind' | 'freq' | 'target' | 'minimum' | 'category'>>,
+): LifeOs {
+  return {
+    ...os,
+    habits: os.habits.map((h) => {
+      if (h.id !== id) return h;
+      const title = patch.title !== undefined ? patch.title.trim().slice(0, 160) : h.title;
+      return {
+        ...h,
+        ...patch,
+        title: title || h.title,
+        target:
+          patch.target !== undefined ? Math.min(7, Math.max(1, Math.round(patch.target))) : h.target,
+        minimum:
+          patch.minimum !== undefined
+            ? patch.minimum.trim().slice(0, 200) || '做了就算'
+            : h.minimum,
+        category:
+          patch.category !== undefined ? patch.category.trim().slice(0, 20) || undefined : h.category,
+      };
+    }),
+  };
 }
 
 export function deleteOsHabit(os: LifeOs, id: string): LifeOs {
@@ -934,20 +1058,34 @@ export function toggleHabitDay(os: LifeOs, id: string, date: DateKey): LifeOs {
   };
 }
 
-/** 周频习惯看本周同一天到上周末的累计；日频只看当天。 */
+/** 周频习惯本周累计：只计自然周内、且不早于创建日的打卡。 */
 export function habitCountInWeek(habit: OsHabit, dateKey: string): number {
-  const date = parseKey(dateKey);
-  const dow = (date.getDay() + 6) % 7;
+  const start = habitStartDay(habit);
+  const weekStart = parseKey(weekStartKey(dateKey));
   let count = 0;
   for (let i = 0; i < 7; i++) {
-    const key = keyOf(addDays(date, i - dow));
+    const key = keyOf(addDays(weekStart, i));
+    if (start && key < start) continue;
     if (habit.log[key]) count += 1;
   }
   return count;
 }
 
 export function habitDone(habit: OsHabit, dateKey: string): boolean {
-  if (habit.freq === 'weekly') return habitCountInWeek(habit, dateKey) >= habit.target;
+  const start = habitStartDay(habit);
+  if (start && dateKey < start) return false;
+  if (habit.freq === 'weekly') {
+    // 首尾不完整周按有效天数封顶目标：创建当天只剩 1 天时，设定每周 3 次也不会永远无法完成。
+    const weekStart = parseKey(weekStartKey(dateKey));
+    let validDays = 0;
+    for (let i = 0; i < 7; i++) {
+      const key = keyOf(addDays(weekStart, i));
+      if (start && key < start) continue;
+      validDays += 1;
+    }
+    const target = Math.min(Math.max(1, Math.round(habit.target)), validDays);
+    return validDays > 0 && habitCountInWeek(habit, dateKey) >= target;
+  }
   return Boolean(habit.log[dateKey]);
 }
 
@@ -997,11 +1135,13 @@ export function saveReview(
   answers: [string, string, string],
 ): LifeOs {
   const key = `${type}:${period}`;
+  const previous = os.reviews[key];
   return {
     ...os,
     reviews: {
       ...os.reviews,
       [key]: {
+        ...(previous ?? {}),
         type,
         period,
         answers: [answers[0].slice(0, 1000), answers[1].slice(0, 1000), answers[2].slice(0, 1000)],
@@ -1009,6 +1149,68 @@ export function saveReview(
       },
     },
   };
+}
+
+/** V2 每日回顾：只填心情也可以保存；其他字段留空也能随后补。 */
+export function saveDailyReview(
+  os: LifeOs,
+  date: DateKey,
+  input: {
+    mood?: string;
+    summary?: string;
+    important?: string;
+    memory?: string;
+    tomorrow?: string;
+    answers?: [string, string, string];
+  },
+): LifeOs {
+  if (!dateOk(date)) return os;
+  const key = `day:${date}`;
+  const previous = os.reviews[key];
+  const next: ReviewEntry = {
+    ...(previous ?? { answers: ['', '', ''] as [string, string, string] }),
+    type: 'day',
+    period: date,
+    answers: (input.answers ?? previous?.answers ?? ['', '', '']) as [string, string, string],
+    mood:
+      input.mood === undefined
+        ? previous?.mood
+        : input.mood.trim().slice(0, 12) || undefined,
+    summary:
+      input.summary === undefined
+        ? previous?.summary
+        : input.summary.trim().slice(0, 2000) || undefined,
+    important:
+      input.important === undefined
+        ? previous?.important
+        : input.important.trim().slice(0, 2000) || undefined,
+    memory:
+      input.memory === undefined
+        ? previous?.memory
+        : input.memory.trim().slice(0, 2000) || undefined,
+    tomorrow:
+      input.tomorrow === undefined
+        ? previous?.tomorrow
+        : input.tomorrow.trim().slice(0, 2000) || undefined,
+    updatedAt: TS(),
+  };
+  return { ...os, reviews: { ...os.reviews, [key]: next } };
+}
+
+export function updateFinance(os: LifeOs, producer: (prev: FinanceData) => FinanceData): LifeOs {
+  const finance = producer(os.finance);
+  return finance === os.finance ? os : { ...os, finance };
+}
+
+export function setProfile(os: LifeOs, patch: UserProfile): LifeOs {
+  const next: UserProfile = {
+    name: patch.name?.trim().slice(0, 30) || undefined,
+    motto: patch.motto?.trim().slice(0, 80) || undefined,
+    focus: patch.focus?.trim().slice(0, 80) || undefined,
+  };
+  return next.name || next.motto || next.focus
+    ? { ...os, profile: next }
+    : { ...os, profile: undefined };
 }
 
 // ── 专注 ───────────────────────────────────────────────────
@@ -1081,10 +1283,56 @@ export function toggleFavNote(os: LifeOs, id: string): LifeOs {
 
 // ── 查询辅助 ───────────────────────────────────────────────
 
+export function isRepeatingTask(task: Pick<OsTask, 'repeat'>): boolean {
+  return (task.repeat ?? 'none') !== 'none';
+}
+
+/** 任务的起始锚点：优先计划日期、其次截止日期、最后创建日期。 */
+export function taskAnchor(task: Pick<OsTask, 'scheduledDate' | 'dueDate' | 'createdAt'>): DateKey {
+  return task.scheduledDate ?? task.dueDate ?? keyOf(new Date(task.createdAt || Date.now()));
+}
+
+/** 一条任务在指定日期是否已经完成：重复任务按当天 completionLog，普通任务看全局 status。 */
+export function isTaskDoneOn(task: OsTask, day: DateKey): boolean {
+  if (!isRepeatingTask(task)) return task.status === 'done';
+  if (task.completionLog?.[day]) return true;
+  // 旧版重复任务没有 completionLog：把旧 done 视为锚点那天完成过。
+  return task.status === 'done' && !task.completionLog && taskAnchor(task) === day;
+}
+
+/** 一条任务在指定日期是否会「出现」（处理每日/工作日/每周/每月/自定义重复）。 */
+export function taskOccursOn(task: OsTask, day: DateKey): boolean {
+  if (!dateOk(day)) return false;
+  const repeat = (task.repeat ?? 'none') !== 'none';
+  if (!repeat) {
+    if (task.status === 'done') return false;
+    return task.scheduledDate === day || task.dueDate === day;
+  }
+  const anchor = taskAnchor(task);
+  if (day < anchor) return false;
+  const target = parseKey(day);
+  const start = parseKey(anchor);
+  const dow = target.getDay();
+  switch (task.repeat) {
+    case 'daily':
+      return true;
+    case 'weekdays':
+      return dow >= 1 && dow <= 5;
+    case 'weekly':
+      return dow === start.getDay();
+    case 'monthly': {
+      const lastDay = new Date(target.getFullYear(), target.getMonth() + 1, 0).getDate();
+      return target.getDate() === Math.min(start.getDate(), lastDay);
+    }
+    case 'custom':
+      return Boolean(task.repeatDays?.includes(dow as Weekday));
+    default:
+      return false;
+  }
+}
+
 export function tasksOnDay(os: LifeOs, day: DateKey): OsTask[] {
-  return os.tasks.filter(
-    (t) => t.status !== 'done' && (t.scheduledDate === day || t.dueDate === day),
-  );
+  return os.tasks.filter((t) => taskOccursOn(t, day));
 }
 
 export const WEEKDAY_NAMES: Record<Weekday, string> = {

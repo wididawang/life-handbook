@@ -1,5 +1,45 @@
 /* 「记录」页。 */
 
+.note-month-summary {
+  margin: 14px 0 0;
+}
+
+.note-tags-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.tag-mood {
+  background: rgb(var(--accent-rgb) / 0.14);
+  color: var(--core);
+}
+
+.note-photos,
+.note-pending-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.note-pending-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.note-edit-mood {
+  display: grid;
+  gap: 4px;
+  margin-top: 8px;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  color: var(--ink-faint);
+}
+
 .note-input {
   margin-top: 10px;
 }

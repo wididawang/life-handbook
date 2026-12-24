@@ -1,7 +1,17 @@
 // 日回顾与趋势：只汇总用户自己记下的数据；样本少就直说，不编结论。
 import { useEffect, useMemo, useState } from 'react';
 import { calc, planFor, statusOf } from '../../core/plan';
-import { focusMinutesOn, habitDone, saveReview, type LifeLog } from '../../core/lifeos';
+import {
+  focusMinutesOn,
+  habitDone,
+  isRepeatingTask,
+  isTaskDoneOn,
+  saveDailyReview,
+  saveReview,
+  taskOccursOn,
+  type LifeLog,
+} from '../../core/lifeos';
+import { formatYuan, summarize } from '../../core/finance';
 import type { LifeStore } from '../../core/store';
 import { addDays, keyOf, parseKey, pct } from '../../core/time';
 import { useLifeOs } from '../../core/useLifeOs';
@@ -12,22 +22,28 @@ import './insight.css';
 const MOOD_WORDS = ['', '很低', '偏低', '一般', '不错', '很好'];
 const WEEK_LABELS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
 
+const DAILY_MOODS = ['开心', '平静', '充实', '疲惫', '低落', '焦虑'];
+
 function DayReviewPanel({ store }: { store: LifeStore }) {
   const { state } = store;
   const { os, update } = useLifeOs();
   const today = useTodayKey();
   const [date, setDate] = useState(today);
   const entry = os.reviews[`day:${date}`];
-  const [a, setA] = useState(entry?.answers[0] ?? '');
-  const [b, setB] = useState(entry?.answers[1] ?? '');
-  const [c, setC] = useState(entry?.answers[2] ?? '');
+  const [mood, setMood] = useState(entry?.mood ?? '');
+  const [summary, setSummary] = useState(entry?.summary ?? '');
+  const [important, setImportant] = useState(entry?.important ?? entry?.answers[0] ?? '');
+  const [memory, setMemory] = useState(entry?.memory ?? entry?.answers[1] ?? '');
+  const [tomorrow, setTomorrow] = useState(entry?.tomorrow ?? entry?.answers[2] ?? '');
   const [saved, setSaved] = useState(false);
 
   useEffect(() => {
     const e = os.reviews[`day:${date}`];
-    setA(e?.answers[0] ?? '');
-    setB(e?.answers[1] ?? '');
-    setC(e?.answers[2] ?? '');
+    setMood(e?.mood ?? '');
+    setSummary(e?.summary ?? '');
+    setImportant(e?.important ?? e?.answers[0] ?? '');
+    setMemory(e?.memory ?? e?.answers[1] ?? '');
+    setTomorrow(e?.tomorrow ?? e?.answers[2] ?? '');
     setSaved(false);
     // 只在切换日期时灌入已有内容，不跟着每次输入重写。
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -39,12 +55,27 @@ function DayReviewPanel({ store }: { store: LifeStore }) {
   const notes = state.notes[date] ?? [];
   const log: LifeLog = os.logs[date] ?? {};
   const habitsDone = os.habits.filter((h) => habitDone(h, date)).length;
+  const dayTasks = os.tasks.filter((t) => taskOccursOn(t, date));
+  const dayFin = summarize(os.finance.transactions.filter((t) => t.date === date));
   const isToday = date === today;
 
   const save = (): void => {
-    const answers: [string, string, string] = [a.trim(), b.trim(), c.trim()];
-    update((prev) => saveReview(prev, 'day', date, answers));
+    update((prev) =>
+      saveDailyReview(prev, date, {
+        mood,
+        summary,
+        important,
+        memory,
+        tomorrow,
+        answers: [important, memory, tomorrow],
+      }),
+    );
     setSaved(true);
+  };
+
+  const skip = (): void => {
+    if (!isToday) setDate(keyOf(addDays(d, 1)));
+    setSaved(false);
   };
 
   return (
@@ -141,6 +172,13 @@ function DayReviewPanel({ store }: { store: LifeStore }) {
             {log.studyMin !== undefined ? `学习 ${log.studyMin} 分钟` : ''}
           </p>
         )}
+        <p className="hint insight-log-line">
+          自动关联：待办 {dayTasks.filter((t) => isTaskDoneOn(t, date)).length} / {dayTasks.length} 完成
+          {dayTasks.length ? `（${dayTasks.map((t) => t.title).slice(0, 3).join('、')}${dayTasks.length > 3 ? '…' : ''}）` : ''}
+          {' · '}习惯 {habitsDone}/{os.habits.length}
+          {' · '}当天账本 {dayFin.count} 笔（收 {formatYuan(dayFin.incomeCents)} / 支{' '}
+          {formatYuan(dayFin.expenseCents)}）
+        </p>
         {notes.length > 0 && (
           <blockquote className="insight-quote">
             「{notes[0].text.slice(0, 80)}
@@ -152,26 +190,88 @@ function DayReviewPanel({ store }: { store: LifeStore }) {
       <section className="card insight-form">
         <div className="os-card-head">
           <div>
-            <p className="os-kicker">日回顾</p>
+            <p className="os-kicker">每日回顾</p>
             <h3>两分钟，把这一天放下</h3>
+            <p className="hint">只选一个心情也能保存；不想写就跳过，不强制填满。</p>
           </div>
         </div>
+        <div className="os-chip-row" role="group" aria-label="今日心情">
+          {DAILY_MOODS.map((item) => (
+            <button
+              key={item}
+              type="button"
+              className={`os-chip${mood === item ? ' on' : ''}`}
+              aria-pressed={mood === item}
+              onClick={() => setMood(mood === item ? '' : item)}
+            >
+              {item}
+            </button>
+          ))}
+        </div>
         <label className="os-field">
-          <span>今天做成了什么？再小也算</span>
-          <textarea rows={2} maxLength={500} value={a} onChange={(e) => setA(e.target.value)} />
+          <span>今日总结</span>
+          <textarea
+            rows={2}
+            maxLength={1000}
+            value={summary}
+            placeholder="今天整体怎么样，用一两句说清就行"
+            onChange={(e) => setSummary(e.target.value)}
+          />
         </label>
         <label className="os-field">
-          <span>哪里卡住了？下次怎么绕过去</span>
-          <textarea rows={2} maxLength={500} value={b} onChange={(e) => setB(e.target.value)} />
+          <span>今天完成的重要事情</span>
+          <textarea
+            rows={2}
+            maxLength={1000}
+            value={important}
+            placeholder="再小也算"
+            onChange={(e) => setImportant(e.target.value)}
+          />
         </label>
         <label className="os-field">
-          <span>明天醒来第一件事</span>
-          <textarea rows={2} maxLength={500} value={c} onChange={(e) => setC(e.target.value)} />
+          <span>今天值得记住的事情</span>
+          <textarea
+            rows={2}
+            maxLength={1000}
+            value={memory}
+            placeholder="一句话、一个画面都可以"
+            onChange={(e) => setMemory(e.target.value)}
+          />
+        </label>
+        <label className="os-field">
+          <span>明日计划</span>
+          <textarea
+            rows={2}
+            maxLength={1000}
+            value={tomorrow}
+            placeholder="明天醒来先做什么"
+            onChange={(e) => setTomorrow(e.target.value)}
+          />
         </label>
         <div className="os-actions">
           <button type="button" className="btn btn-primary" onClick={save}>
-            保存日回顾
+            保存每日回顾
           </button>
+          {!isToday ? (
+            <button type="button" className="btn" onClick={skip}>
+              跳过这一天
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="btn"
+              onClick={() => {
+                setMood('');
+                setSummary('');
+                setImportant('');
+                setMemory('');
+                setTomorrow('');
+                setSaved(false);
+              }}
+            >
+              清空 / 今天先不写
+            </button>
+          )}
           {saved && (
             <span className="os-pill ok" role="status">
               已保存
@@ -357,7 +457,9 @@ function TrendPanel() {
         ),
       )
     : 0;
-  const doneTasks = os.tasks.filter((t) => t.status === 'done').length;
+  const doneTasks = os.tasks.filter((t) =>
+    isRepeatingTask(t) ? Object.keys(t.completionLog ?? {}).length > 0 : t.status === 'done',
+  ).length;
   const activeGoals = os.goals.filter((g) => g.status === 'active').length;
 
   const hasAnyData =
