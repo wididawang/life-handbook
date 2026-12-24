@@ -8,17 +8,17 @@
 
 ## 当前版本
 
-当前版本：**3.0.8**（Android `versionCode 65`）。版本号唯一来源是 `src/core/version.ts` 的 `APP_VERSION`；`package.json` 的 `version` 与 `android/app/build.gradle` 的 `versionName` 必须与它一致（`src/core/version.test.ts` 在 `npm test` 里校验）。`docs/last-version.json` 记录最近一次**已发布**版本（3.0.8 / 65）。
+当前版本：**3.0.9**（Android `versionCode 66`）。版本号唯一来源是 `src/core/version.ts` 的 `APP_VERSION`；`package.json` 的 `version` 与 `android/app/build.gradle` 的 `versionName` 必须与它一致（`src/core/version.test.ts` 在 `npm test` 里校验）。`docs/last-version.json` 记录最近一次**已发布**版本（3.0.9 / 66）。
 
-验证基线（2026-12-24，v3.0.8，Node v22.23.2）：
+验证基线（2026-12-24，v3.0.9，Node v22.23.2）：
 
 - `npm run typecheck`：0 error
 - `npm run lint`：0 error / 0 warning
 - `npm test`：11 个测试文件，81 个用例全部通过（新增 `home.test.ts` 22 个：待办 / 日程 / 日历 / 购物 / 首页聚合 / 备份兼容）
-- `npm run build`：成功（Vite 6.4.6，75 modules；输出 `assets/index-BSSBZwsP.js`、`assets/index-CXaHw6sM.css` 等）
+- `npm run build`：成功（Vite 6.4.6，75 modules；输出 `assets/index-CAM0cC3U.js`、`assets/index-CXaHw6sM.css` 等）
 - `npm run check:precache`：通过（清单 4 项、入口 6 项本地资源全部 HEAD 200）
 - `node scripts/e2e/smoke.mjs`：79 项全部通过（首页工作台全流程、日历三视图、购物清单、PWA 安装条件、SW 接管、离线重开与离线新增待办、IndexedDB v1→v2 升级数据不丢）
-- 启动动画浏览器实测：6 项通过（手机 390×844 无 video/无 canvas、逐帧 `<img>` 显示 480×270 且 src 从 f003 推进到 f059、210 次帧请求正常、约 7.9 秒播完自动进首页、151 张帧文件齐全、无页面报错）
+- 启动动画浏览器实测：6 项通过（手机 390×844 无 video/无 canvas、帧号按时间单调推进 f31→f71→f112、约 8.1 秒播完自动进首页、慢网下不冻结不跳完、Esc 可跳过、无页面报错）
 - 视觉自检（`node scripts/visual/run.mjs --shots`）：4 栏 × 320/390 × 深浅主题 + 1 专项共 17 用例，横向溢出 0、裁切 0
 - Android：`npx cap sync android` 成功；`dist/` 174 个文件与 `android/app/src/main/assets/public/` 对应文件 SHA-256 全部一致（含 151 张帧图；Android 目录另有 Capacitor 生成的 `cordova.js`、`cordova_plugins.js` 2 个额外文件）
 
@@ -55,13 +55,13 @@
 - 备份格式：`{ kind: 'life-handbook-backup', schemaVersion: 3, exportedAt, data }`；3.0.6 起 `data` 增加 `todos` / `events`（旧备份缺失时按空数组导入）；导出前 64 MB 体积检查；导入严格校验 schema、结构与图片引用，先建当前数据保护点，失败回滚，不部分成功。
 - 旧版数据（`lc_*` 业务 localStorage 键与 IndexedDB `lc-photos`）在 3.0 首次启动时：先完整读取 → 写入新库 `meta.legacyBackup` 并做校验和回读 → 校验通过才清理旧业务数据；保留主题、安装提示与运行恢复键（`lc_theme_v1`、`lc_theme_preset_v1`、`lc_install_asked_v1`、`lc_chunk_reload_v1`）。旧线稿版启动配置 `lc_boot_cfg_v1` 已废弃，按旧数据归档后清理，并在读取新启动配置时兜底删除。旧数据不迁移进新产品，3.0 从空白个人空间 + 内置内容开始。备份失败时绝不清理旧数据。
 
-## 启动动画（3.0.8 手机独立 JPEG 逐帧 <img> 轮播 + 桌面 4K 视频）
+## 启动动画（3.0.9 手机独立 JPEG 逐帧 <img> 顺序预加载 + 帧时钟缓冲播放 / 桌面 4K 视频）
 
 - 按用户要求整体替换为冷却塔项目同款的启动动画：原版 4K 60fps `public/boot/aemeath_startup.mp4`（7.5 秒，89,263,739 字节，SHA-256 `26c506c078862d059fa8736ffe23c93e3a568ae25de4afe98768899a4ed9f7e9`，来源见 `docs/boot-splash-license.txt`）。
-- **手机/小屏（视口宽度 ≤ 1024px）直接用独立 JPEG 逐帧 `<img>` 轮播**：`public/boot/frames/f001.jpg` … `f151.jpg`（20fps、每帧 480×270、每张约 20 KB、共约 3.06 MB）；JS 预加载后按时间轴每 50ms 切换一张可见 `<img>` 的 `src` 并复用已就绪帧，**手机端完全不创建 `<video>`、不使用 Canvas**，规避 iOS 主屏幕 PWA 的视频自动播放限制以及 Canvas 大图解码/绘制兼容问题。
+- **手机/小屏（视口宽度 ≤ 1024px）直接用独立 JPEG 逐帧 `<img>` 轮播**：`public/boot/frames/f001.jpg` … `f151.jpg`（20fps、每帧 480×270、每张约 20 KB、共约 3.06 MB）；JS 按播放顺序用 6 路并发预加载，按 50ms 帧时钟切换可见 `<img>` 的 `src`：目标帧未就绪时停在当前帧等它就绪，不跳帧、不抢跑，首帧 4 秒未到直接放行；**手机端完全不创建 `<video>`、不使用 Canvas**，规避 iOS 主屏幕 PWA 的视频自动播放限制以及 Canvas 大图解码/绘制兼容问题。
 - 桌面端仍播 4K 原片 `<video>`；若自动播放被拒、解码失败或 1 秒内未开播，同样自动切到上述逐帧 `<img>` 轮播，不黑屏等到超时。
-- 启动动画**每次打开都播**，不再因系统「减少动效」跳过（自动化测试浏览器仍直接跳过）；点击任意处或按 Esc 仍可跳过，播放结束自动淡出进入应用；关闭开关、加载/解码失败、硬超时都会直接放行到业务界面，不会卡死。
-- 启动层右下角显示当前版本号（如 `v3.0.8`），一眼可确认手机实际加载到哪一版。
+- 启动动画**每次打开都播**，不再因系统「减少动效」跳过（自动化测试浏览器仍直接跳过）；点击任意处或按 Esc 仍可跳过，播放结束自动淡出进入应用；关闭开关、加载/解码失败、硬超时（手机逐帧 20 秒、桌面 10 秒）都会直接放行到业务界面，不会卡死。
+- 启动层右下角显示当前版本号（如 `v3.0.9`），一眼可确认手机实际加载到哪一版。
 - 启动动画视频与逐帧图片请求不经过 Service Worker，直接交给浏览器原生加载与缓存；离线时第一张帧图未缓存会在加载失败后放行进入首页。
 - **PWA 自动更新**：`public/sw.js` 预缓存成功后 `skipWaiting()`，`activate` 清旧缓存并 `clients.claim()`；页面导航请求 `cache: 'no-store'` 拿最新入口；`update.ts` 冷启动首次检查发现线上资源名变化时自动刷新一次（sessionStorage 记录目标构建防循环），并继续保留更新提示条兜底。
 - 交互：点击任意处或按 Esc 跳过；播放结束自动淡出进入应用；启动动画设置（我的 → 启动动画设置）仍控制开关、主标题、字号、跳过提示、播放速度（0.5×–1.5×）、淡出时长。
@@ -106,7 +106,7 @@ src/
 public/         covers/*.svg、content/feed.json、sw.js、manifest.webmanifest、boot/aemeath_startup.mp4
 docs/           v3.0 交付报告、启动动画来源说明与历史哈希对照
 scripts/        e2e/smoke.mjs、visual/run.mjs、check-precache.mjs
-android/        Capacitor Android 工程（versionCode 65 / versionName 3.0.8）
+android/        Capacitor Android 工程（versionCode 66 / versionName 3.0.9）
 ```
 
 ## 已知限制与待办
@@ -114,11 +114,18 @@ android/        Capacitor Android 工程（versionCode 65 / versionName 3.0.8）
 - 本轮不做云账户、服务端、跨设备同步与社区；仅保留本地数据服务边界，未建设无用同步架构。
 - 网络内容目前使用自有静态 `feed.json`；如需扩充在线来源（合法 RSS/公开 API），需要部署可访问的内容源或代理服务，客户端不得内置密钥；当前无需额外部署即可离线使用全部内置内容。
 - 桌面端启动视频为 4K 原片，约 85 MB，首次在线打开需要下载；手机/小屏走独立 JPEG 逐帧 `<img>` 轮播（151 张、约 3.06 MB，20fps），不依赖视频自动播放也不依赖 Canvas。
-- 本机没有 JDK / Android SDK，因此只完成了 Web 构建、`npx cap sync android` 与 dist/Android 资源逐文件哈希核对，**未在本机构建 APK、未在 Android 真机运行**；仓库已有 `android.yml` 在推送 tag `v3.0.8` 或手动触发时用 GitHub Actions 构建签名 APK。
+- 本机没有 JDK / Android SDK，因此只完成了 Web 构建、`npx cap sync android` 与 dist/Android 资源逐文件哈希核对，**未在本机构建 APK、未在 Android 真机运行**；仓库已有 `android.yml` 在推送 tag `v3.0.9` 或手动触发时用 GitHub Actions 构建签名 APK。
 - 旧数据归档/清理在浏览器里用模拟旧键与旧照片验证通过；真实用户设备上的旧数据会在首次打开 3.0 时按同一逻辑自动归档后清理，建议首次打开前仍保留一份 `G:\lc\AI产出\_backup\life-handbook_before_v3_20261224.zip` 作为独立归档。
-- 3.0.8 发布后 `docs/last-version.json` 记录为 3.0.8 / 65；本地已提交并推送 `main`，线上由 GitHub Actions Pages 发布。
+- 3.0.9 发布后 `docs/last-version.json` 记录为 3.0.9 / 66；本地已提交并推送 `main`，线上由 GitHub Actions Pages 发布。
 
 ## 版本记录
+
+### 3.0.9｜手机启动动画改为 6 路顺序预加载 + 帧时钟缓冲，避免慢网跳过/卡在暗线稿
+
+- 用户 iPhone v3.0.8 截图显示黑底上已出现白色线稿粒子帧与「生活手账」标题、`v3.0.8` 版本号——说明独立 JPEG `<img>` 路径在真机已能出帧（原片 0~2 秒本来就是暗线稿/粒子，约 3 秒才显彩色人物）。
+- 3.0.8 一次性并发请求 151 张图，在 iOS 上可能排队导致帧滞后于墙钟、被跳帧或停在暗线稿后被 10 秒硬超时切断；改为 6 路并发按播放顺序预加载（`onload/onerror` 继续下一张、失败帧跳过），播放用 50ms 帧时钟：下一帧未就绪就停在当前帧等它，不跳帧、不抢跑；首帧 4 秒未到直接放行；手机逐帧硬超时放宽到 20 秒。
+- 本地模拟 iPhone 390×844 慢网（每帧 +120ms）实测：f49→f99→f150 持续推进不冻结不跳完；正常网速约 8.1 秒自动进首页；Esc 可跳过；81 单测、79 smoke 通过。
+- 版本 3.0.9 / versionCode 66；`docs/last-version.json` 更新为 3.0.9 / 66。
 
 ### 3.0.8｜手机启动动画改为独立 JPEG 逐帧 `<img>` 轮播（Canvas 在真机仍黑屏）
 

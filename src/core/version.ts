@@ -1,3 +1,3 @@
-/** 版本号与构建日期：Life Handbook 3.0.8（手机启动动画改为独立 JPEG 逐帧 <img> 轮播）。 */
-export const APP_VERSION = '3.0.8';
+/** 版本号与构建日期：Life Handbook 3.0.9（手机逐帧图片按序 6 路预加载 + 帧时钟缓冲播放）。 */
+export const APP_VERSION = '3.0.9';
 export const APP_BUILD = '2026-12-24';

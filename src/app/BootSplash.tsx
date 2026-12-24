@@ -175,73 +175,88 @@ function SplashInner({ onDone }: Props) {
   }, [skipActive, frameMode, finish, startFallback, config.playbackRate]);
 
   // 逐帧图片动画（手机/小屏主路径，桌面视频失败时也走这里）：
-  // 151 张独立小 JPEG 预加载后按 20fps 轮换可见 <img> 的 src，不使用 Canvas、不依赖视频播放。
+  // 按播放顺序用 6 路并发预加载 151 张独立小 JPEG，播放用“帧时钟”：下一帧没加载完就停在当前帧等它，
+  // 不跳帧、不抢跑、不用 Canvas，也不依赖视频播放。
   useEffect(() => {
     if (!fallback || !skipActive) return;
     const img = frameImgRef.current;
     if (!img) return;
     let cancelled = false;
     const urls = Array.from({ length: FRAME_TOTAL }, (_, i) => frameUrl(i));
-    const preloads = urls.map((url) => {
+    const preloads: HTMLImageElement[] = [];
+    const failed: boolean[] = [];
+    let nextToLoad = 0;
+    const CONCURRENCY = 6;
+    const loadOne = (): void => {
+      if (cancelled || nextToLoad >= FRAME_TOTAL) return;
+      const index = nextToLoad;
+      nextToLoad += 1;
       const im = new Image();
-      im.src = url;
-      return im;
-    });
+      preloads[index] = im;
+      const next = (): void => loadOne();
+      im.onload = next;
+      im.onerror = () => {
+        failed[index] = true;
+        loadOne();
+      };
+      im.src = urls[index];
+    };
+    for (let i = 0; i < CONCURRENCY; i++) loadOne();
     const ready = (index: number): boolean => {
       const im = preloads[index];
       return Boolean(im && im.complete && im.naturalWidth > 0);
     };
     let raf = 0;
     let start: number | null = null;
+    let lastTs = 0;
+    let elapsed = 0;
+    let frameIndex = 0;
     let lastDrawn = -1;
+    const frameMs = 1000 / FRAME_FPS;
+    const mountedAt = performance.now();
     const draw = (now: number): void => {
       if (cancelled || endedRef.current) return;
       if (start === null) {
-        let first = -1;
-        for (let i = 0; i < FRAME_TOTAL; i++) {
-          if (ready(i)) {
-            first = i;
-            break;
+        if (!ready(0)) {
+          // 首帧 3 KB 左右；超过 4 秒还没拿到就放行，避免卡在黑底。
+          if (now - mountedAt > 4000) {
+            finish();
+            return;
           }
-        }
-        if (first < 0) {
           raf = window.requestAnimationFrame(draw);
           return;
         }
         start = now;
-      }
-      const elapsed = ((now - start) / 1000) * config.playbackRate;
-      if (elapsed >= CLIP_DURATION_S) {
-        finish();
-        return;
-      }
-      const target = Math.min(FRAME_TOTAL - 1, Math.floor(elapsed * FRAME_FPS));
-      let shown = target;
-      if (!ready(shown)) {
-        // 该帧图片还没加载完：优先用前一张已就绪的，其次用后面最近的已就绪帧，避免黑屏。
-        shown = -1;
-        for (let d = 1; d <= target; d++) {
-          if (ready(target - d)) {
-            shown = target - d;
-            break;
-          }
-        }
-        if (shown < 0) {
-          for (let d = 1; d < FRAME_TOTAL - target; d++) {
-            if (ready(target + d)) {
-              shown = target + d;
-              break;
+        lastTs = now;
+        elapsed = 0;
+        frameIndex = 0;
+        img.src = urls[0];
+        lastDrawn = 0;
+      } else {
+        const dt = Math.min(now - lastTs, 200);
+        lastTs = now;
+        elapsed += dt * config.playbackRate;
+        const target = Math.min(FRAME_TOTAL - 1, Math.floor(elapsed / frameMs));
+        if (target > frameIndex) {
+          let next = frameIndex + 1;
+          while (next <= target && (ready(next) || failed[next])) next += 1;
+          const advanced = next - 1;
+          if (advanced > frameIndex) {
+            frameIndex = advanced;
+            if (frameIndex !== lastDrawn) {
+              img.src = urls[frameIndex];
+              lastDrawn = frameIndex;
             }
           }
-        }
-        if (shown < 0) {
-          raf = window.requestAnimationFrame(draw);
-          return;
+          if (frameIndex < target) {
+            // 下一帧还没加载完：把时间停在当前帧末尾，等下一帧就绪后继续，保证动画完整不被跳过。
+            elapsed = Math.min(elapsed, (frameIndex + 1) * frameMs);
+          }
         }
       }
-      if (shown !== lastDrawn) {
-        img.src = urls[shown];
-        lastDrawn = shown;
+      if (frameIndex >= FRAME_TOTAL - 1) {
+        finish();
+        return;
       }
       raf = window.requestAnimationFrame(draw);
     };
@@ -252,13 +267,14 @@ function SplashInner({ onDone }: Props) {
     };
   }, [fallback, skipActive, finish, config.playbackRate]);
 
-  // 兜底硬超时：按播放倍速换算，绝不卡在启动页。
+  // 兜底硬超时：按播放倍速换算，绝不卡在启动页；手机逐帧允许慢速缓冲，给更长上限。
   useEffect(() => {
     if (!skipActive) return;
-    const hardStopMs = Math.max(10000, Math.ceil((CLIP_DURATION_S / config.playbackRate) * 1000) + 2500);
+    const baseMs = Math.ceil((CLIP_DURATION_S / config.playbackRate) * 1000);
+    const hardStopMs = frameMode ? Math.max(20000, baseMs + 12000) : Math.max(10000, baseMs + 2500);
     const timer = window.setTimeout(finish, hardStopMs);
     return () => window.clearTimeout(timer);
-  }, [skipActive, finish, config.playbackRate]);
+  }, [skipActive, frameMode, finish, config.playbackRate]);
 
   // Esc 随时可跳过。
   useEffect(() => {
