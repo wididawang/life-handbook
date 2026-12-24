@@ -12,6 +12,10 @@ SHA-256：26c506c078862d059fa8736ffe23c93e3a568ae25de4afe98768899a4ed9f7e9
 规格：1920×1080 / 60fps / H.264 High@4.2 / yuv420p / faststart，2,336,959 字节
 SHA-256：e70b23ea0dbd628a6a172ee0406a30ca48742c7fdfeaa6b2c836b72d397f9609
 
+逐帧 Canvas 兜底（iOS 自动播放被拒/视频加载失败时使用，由上面的 1080p 视频抽帧）：
+文件：public/boot/boot-frames-1.webp（889,046 字节）、public/boot/boot-frames-2.webp（554,470 字节）
+规格：15fps / 114 帧 / 每帧 480×270 / 两张 5×12 格精灵图（同源画面，仅降采样）
+
 说明：原片烧录的标题与左下角提示不直接修改视频，由前端遮罩盖住后叠加「生活手账」等可配置文字；
 完整画面、时长与转场保持原样。旧线稿启动图 char-gpt.webp 与 old bootOutline.ts 已随 3.0.1 视频版替换删除。
 

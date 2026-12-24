@@ -25,12 +25,25 @@
   height: min(100vh, calc(100vw * 9 / 16));
   overflow: hidden;
   background: #000;
-  container-type: size;
 }
 
 .boot-video-el-host {
   position: absolute;
   inset: 0;
+}
+
+.boot-video.is-fallback .boot-video-el-host {
+  display: none;
+}
+
+.boot-fallback-canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: #000;
+  pointer-events: none;
 }
 
 .boot-video-el {
@@ -82,7 +95,7 @@
   overflow: hidden;
   white-space: nowrap;
   font-family: 'Microsoft YaHei UI', 'PingFang SC', 'Segoe UI', 'Arial', sans-serif;
-  font-size: calc(6.15cqw * var(--boot-title-scale, 1));
+  font-size: calc(min(6.15vw, 10.93vh) * var(--boot-title-scale, 1));
   font-weight: 800;
   line-height: 1;
   letter-spacing: 0.005em;
@@ -142,7 +155,7 @@
   display: block;
   white-space: nowrap;
   font-family: 'Microsoft YaHei UI', 'PingFang SC', 'Segoe UI', sans-serif;
-  font-size: 1.12cqw;
+  font-size: min(1.12vw, 1.99vh);
   line-height: 1;
   letter-spacing: 0.06em;
   color: rgb(232 224 242 / 0.74);
