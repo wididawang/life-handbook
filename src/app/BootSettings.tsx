@@ -140,7 +140,7 @@ export function BootSettings({ onClose }: Props) {
           </label>
           <label className="bootset-pick">
             <span className="bootset-pick-title">
-              头像图 <small>方形最合适 · 显示在圆环里</small>
+              头像图 <small>方形最合适 · 显示在品牌区</small>
             </span>
             <img className="bootset-avatar-preview" src={logoSrc} alt="头像预览" />
             <span className="bootset-pick-action">选择头像图</span>
@@ -174,7 +174,7 @@ export function BootSettings({ onClose }: Props) {
 
         <div className="bootset-fields">
           <label>
-            <span>前半段标题</span>
+            <span>标题</span>
             <input
               type="text"
               maxLength={BOOT_TITLE_MAX}
@@ -185,7 +185,7 @@ export function BootSettings({ onClose }: Props) {
             <small>最多 {BOOT_TITLE_MAX} 字</small>
           </label>
           <label>
-            <span>前半段小字</span>
+            <span>标题上方小字</span>
             <input
               type="text"
               maxLength={BOOT_CAPTION_MAX}
@@ -196,7 +196,7 @@ export function BootSettings({ onClose }: Props) {
             <small>最多 {BOOT_CAPTION_MAX} 字</small>
           </label>
           <label className="bootset-wide">
-            <span>后半段字幕</span>
+            <span>副标题</span>
             <input
               type="text"
               maxLength={BOOT_SUBTITLE_MAX}

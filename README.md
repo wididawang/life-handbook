@@ -6,11 +6,20 @@
 
 ## 当前进度
 
-当前版本：**0.16.2**（versionCode 55）。版本号唯一来源是 `src/core/version.ts` 的 `APP_VERSION`；`package.json` 的 `version` 与 `android/app/build.gradle` 的 `versionName` 必须与它一致（`src/core/version.test.ts` 在 `npm test` 里校验，不一致直接红）。版本号约定：升版本必须升 `versionCode`；同版本热修复（`versionName` 不变、只升 `versionCode` 重发）也必须升 `versionCode`；`docs/last-version.json` 记录最近一次发布的版本与 `versionCode`，每次发版后更新为实际发布值。测试规则是「版本号不能低于已发布记录；同版本号时 `versionCode` ≥ 已发布值（相等 = 刚发完版，更高 = 热修）；升了版本号则必须大于已发布值」。升版本时改三处版本号 + `versionCode` 递增 + 更新 `APP_BUILD`。`android.yml` 发版时还会校验 tag 必须等于 `v${APP_VERSION}`。
+当前版本：**0.16.3**（versionCode 56）。版本号唯一来源是 `src/core/version.ts` 的 `APP_VERSION`；`package.json` 的 `version` 与 `android/app/build.gradle` 的 `versionName` 必须与它一致（`src/core/version.test.ts` 在 `npm test` 里校验，不一致直接红）。版本号约定：升版本必须升 `versionCode`；同版本热修复（`versionName` 不变、只升 `versionCode` 重发）也必须升 `versionCode`；`docs/last-version.json` 记录最近一次发布的版本与 `versionCode`，每次发版后更新为实际发布值。测试规则是「版本号不能低于已发布记录；同版本号时 `versionCode` ≥ 已发布值（相等 = 刚发完版，更高 = 热修）；升了版本号则必须大于已发布值」。升版本时改三处版本号 + `versionCode` 递增 + 更新 `APP_BUILD`。`android.yml` 发版时还会校验 tag 必须等于 `v${APP_VERSION}`。
 
 验证基线（2026-12-24，v0.14.7）：`tsc` 0 error / 单测 33 文件 239 用例 / `npm run build` 通过 / `check:precache` 通过（清单 21 项 + 入口 6 项全 HEAD 200）/ e2e 35 项通过 / 视觉截图 51 用例。各段历史轮次里出现的测试数字都是当时的历史快照。当前版本的变化见下方版本记录，更早的「稳定性加固」「界面回归」等章节按主题归档。
 
 CI 门禁状态（2026-12-23 更新）：发布门在 `.github/workflows/deploy.yml`，顺序为 `npm test` → `npm run build` → `node scripts/check-precache.mjs`（阻断：清单和 index.html 引用的每个本地资源必须 HEAD 200）→ `smoke.mjs`（阻断，含 PWA 安装条件 + 注册 SW → 激活 → 断网 → 重开 烟测）→ 才上传部署。`.github/workflows/e2e.yml` 的独立 e2e（smoke 35 项）也已于 2026-12-23 从观察模式转为阻断，并修复了管道里 `tee` 吞掉退出码的问题（`set -o pipefail`）。Visual check 不挡发布，`visual/baseline/` 已对应 0.14.0 的无猫界面。注意：workflow 文件需要 token 带 `workflow` scope 才能推送上远端。
+
+### 0.16.3 启动画面按 Codex 参考重设计：暗紫线稿 → 左侧品牌/星芒 → 彩色立绘
+
+- **画面重排**：重写 `src/app/BootSplash.tsx` 与 `src/app/boot-splash.css`，由旧版绿色脉冲/头像圆环/碎片散开/HUD 改为参考视频的版式：暗紫黑底 + 淡紫白发光人物线稿从左到右描出，左侧品牌区（星标/头像 + 小字 + 大标题 + 副标题 + 细进度线带四角星），左下 `[Esc] 跳过`；约 3.6–5.2 秒彩色立绘淡入并保留左侧暗色遮罩，9 秒（+0.36 秒退场）后进入首页。
+- **线稿轮廓**：`src/app/bootOutline.ts` 保留完整连续轮廓（默认图约 1062 条），增加局部线条密度过滤 + 主体连通聚类，压掉远处落叶/花瓣等背景碎线；线稿改为宽幅紫色柔光 + 亮白主线双层描边，并在眼部/画面增加四角星芒；`drawContourPreview` 同步为暗紫底发光预览。
+- **保留能力**：换背景图/头像图、改标题/小字/副标题仍走 `lc_boot_cfg_v1`；设置弹窗文案同步为新版式（头像显示在品牌区），点「保存并预览」重播；点击任意处 / `Esc` / 左下按钮跳过，减少动效与 `navigator.webdriver` 仍跳过；`index.html` 首屏底色同步改为暗紫，避免加载前闪绿。
+- **范围**：仅改启动画面视觉与对应设置文案，不改应用首页、业务逻辑、数据结构与备份格式。versionCode 56。
+
+验证（Node v22.23.2）：`npm run typecheck` 0 error；`npm test` 38 文件 268 用例全过；`npm run lint` 0 error / 7 warning（既有警告）；`npm run build` 通过；`npm run check:precache` 通过（清单 23 项 + 入口 7 项全 HEAD 200）；`node scripts/e2e/smoke.mjs` 29 项全过；浏览器实测 1280×800 与 390×844 线稿/彩色阶段、跳过按钮、Esc、减少动效跳过、9.6 秒自动结束与设置弹窗预览（1062 条轮廓）均正常。
 
 ### 0.16.2 周频习惯统计口径统一
 
