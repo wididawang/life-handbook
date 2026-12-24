@@ -34,12 +34,11 @@ type Overlay =
   | { kind: 'bootSettings' }
   | null;
 
-const reduceMotion = (): boolean =>
-  window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+const isAutomation = (): boolean =>
+  typeof navigator !== 'undefined' && Boolean(navigator.webdriver);
 
-/** 启动动画播放约定与 0.16.x 保持一致：减少动效和自动化浏览器直接跳过。 */
-const shouldShowSplash = (): boolean =>
-  !reduceMotion() && !(typeof navigator !== 'undefined' && navigator.webdriver);
+/** 启动动画每次打开都播（不再因为系统「减少动效」跳过，避免 iPhone 上完全不显示）；自动化浏览器仍直接跳过。 */
+const shouldShowSplash = (): boolean => !isAutomation();
 
 function initialRoute(): { tab: MainTab; section: LifeSection; mode: InspireMode } {
   try {

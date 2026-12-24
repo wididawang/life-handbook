@@ -28,6 +28,11 @@
   container-type: size;
 }
 
+.boot-video-el-host {
+  position: absolute;
+  inset: 0;
+}
+
 .boot-video-el {
   display: block;
   width: 100%;

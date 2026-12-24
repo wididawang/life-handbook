@@ -107,6 +107,10 @@ self.addEventListener('fetch', (event) => {
   // 知识包和构建清单要拿最新版，直接走网络。
   if (url.pathname.endsWith('/plan-kb.json') || url.pathname.endsWith('/health-kb.json') || url.pathname.endsWith('/precache-manifest.json')) return;
 
+  // 启动动画视频不经过 Service Worker：Safari 对 SW 转发的 Range 视频请求支持不稳，
+  // 直接交给浏览器原生媒体栈加载；离线时加载失败会由 BootSplash 直接放行进入首页。
+  if (url.pathname.endsWith('/boot/aemeath_startup.mp4') || url.pathname.endsWith('/boot/aemeath_startup-mobile.mp4')) return;
+
   if (request.mode === 'navigate') {
     event.respondWith(
       fetch(request)

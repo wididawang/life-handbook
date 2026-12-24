@@ -1,6 +1,8 @@
-// 启动动画：直接播放冷却塔项目同款原版 4K 60fps 影片（aemeath_startup.mp4，7.5 秒），
-// 原片烧录的标题与左下跳过提示由遮罩盖掉，再叠加「生活手账」等可配置文字；其余画面保持原样。
-// 点击任意处、Esc、播放结束都走同一个 finish 出口；加载失败、解码异常、硬超时和减少动效都直接放行到业务界面。
+// 启动动画：播放冷却塔项目同款 4K 60fps 原版影片（aemeath_startup.mp4，7.5 秒），
+// 手机竖屏/小屏改播同一影片的 1080p H.264 版本，避免 4K 解码或大文件加载失败。
+// 原片烧录的标题与左下提示由遮罩盖掉，再叠加「生活手账」等可配置文字；其余画面保持原样。
+// 点击任意处、Esc、播放结束都走同一个 finish 出口；加载失败、解码异常、硬超时都直接放行到业务界面。
+// 注意：<video> 用原始 HTML 创建，保证 muted / playsinline / webkit-playsinline 在插入 DOM 前就存在（iOS 自动播放策略要求）。
 import { Component, useCallback, useEffect, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { loadBootConfig, type BootConfig } from './bootConfig';
@@ -9,16 +11,13 @@ import './boot-splash.css';
 /** 原片 7.5 秒，按倍速换算兜底超时 */
 const CLIP_DURATION_S = 7.5;
 
-function prefersReducedMotion(): boolean {
-  try {
-    return (
-      document.documentElement.dataset.motion === 'off' ||
-      (typeof window.matchMedia === 'function' &&
-        window.matchMedia('(prefers-reduced-motion: reduce)').matches)
-    );
-  } catch {
-    return false;
-  }
+function pickVideoSrc(): string {
+  const base = import.meta.env.BASE_URL;
+  const smallScreen =
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(max-width: 900px)').matches;
+  return `${base}boot/${smallScreen ? 'aemeath_startup-mobile.mp4' : 'aemeath_startup.mp4'}`;
 }
 
 interface Props {
@@ -26,21 +25,9 @@ interface Props {
 }
 
 function SplashInner({ onDone }: Props) {
-  const [reduced] = useState(prefersReducedMotion);
   const [config] = useState<BootConfig>(loadBootConfig);
   const [leaving, setLeaving] = useState(false);
-  const videoRef = useRef<HTMLVideoElement>(null);
-  // iOS Safari / 主屏幕 PWA 的自动播放策略看的是 muted 内容属性；Preact 只设 muted 属性对象，
-  // 不会输出 muted 特性，导致 iOS 认为视频没静音而拒绝自动播放。这里在挂载时显式补齐。
-  const attachVideo = useCallback((el: HTMLVideoElement | null) => {
-    videoRef.current = el;
-    if (!el) return;
-    el.defaultMuted = true;
-    el.muted = true;
-    el.setAttribute('muted', '');
-    el.setAttribute('playsinline', '');
-    el.setAttribute('webkit-playsinline', '');
-  }, []);
+  const hostRef = useRef<HTMLDivElement>(null);
 
   const doneRef = useRef(onDone);
   doneRef.current = onDone;
@@ -49,7 +36,7 @@ function SplashInner({ onDone }: Props) {
   const exitTimerRef = useRef(0);
 
   const exitMs = config.exitMs;
-  const skipActive = !reduced && config.enabled;
+  const skipActive = config.enabled;
 
   // 点击、Esc、播放结束、异常、超时都走这一个出口：只执行一次，清理旧定时器后再淡出。
   const finish = useCallback(() => {
@@ -72,7 +59,7 @@ function SplashInner({ onDone }: Props) {
     [],
   );
 
-  // 关闭动画或系统开启「减少动效」：不播放视频，直接进入业务界面。
+  // 关闭动画：直接进入业务界面。
   useEffect(() => {
     if (skipActive) return;
     if (endedRef.current) return;
@@ -85,12 +72,9 @@ function SplashInner({ onDone }: Props) {
   // 播放原片：监听 ended / error，任何加载或解码失败都直接放行；二次挂载会重新播放。
   useEffect(() => {
     if (!skipActive) return;
-    const video = videoRef.current;
+    const video = hostRef.current?.querySelector('video') ?? null;
     if (!video) return;
     let cancelled = false;
-    video.defaultMuted = true;
-    video.muted = true;
-    video.setAttribute('muted', '');
     const onEnded = (): void => finish();
     const onError = (): void => {
       if (!cancelled) finish();
@@ -105,17 +89,21 @@ function SplashInner({ onDone }: Props) {
     const tryPlay = (): void => {
       if (cancelled || endedRef.current) return;
       applyRate();
-      const played = video.play();
-      if (played && typeof played.catch === 'function') {
-        void played.catch((err: DOMException) => {
-          if (cancelled) return;
-          // 编解码不支持：直接放行；窗口在后台时可能暂停播放，切回窗口获得焦点时会再次尝试
-          if (err?.name === 'NotSupportedError') finish();
-        });
+      try {
+        const played = video.play();
+        if (played && typeof played.catch === 'function') {
+          void played.catch((err: DOMException) => {
+            if (cancelled) return;
+            // 编解码不支持：直接放行；窗口在后台被暂停时，切回窗口获得焦点会再次尝试
+            if (err?.name === 'NotSupportedError') finish();
+          });
+        }
+      } catch {
+        finish();
       }
     };
     const onForeground = (): void => {
-      if (video.paused) tryPlay();
+      if (video.paused && !video.ended) tryPlay();
     };
     video.addEventListener('ended', onEnded);
     video.addEventListener('error', onError);
@@ -156,7 +144,8 @@ function SplashInner({ onDone }: Props) {
 
   const title = config.title.trim();
   const skipHint = config.skipHint.trim();
-  const videoSrc = `${import.meta.env.BASE_URL}boot/aemeath_startup.mp4`;
+  // 原始 HTML 写法确保 muted / playsinline 在元素插入前就是真实特性，iOS 主屏幕 PWA 才会允许自动播放。
+  const videoHtml = `<video class="boot-video-el" src="${pickVideoSrc()}" muted autoplay playsinline webkit-playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>`;
   const stageStyle = {
     '--boot-title-scale': String(config.titleScale),
   } as CSSProperties;
@@ -170,16 +159,10 @@ function SplashInner({ onDone }: Props) {
       aria-hidden="true"
     >
       <div className="boot-stage" style={stageStyle}>
-        <video
-          ref={attachVideo}
-          className="boot-video-el"
-          src={videoSrc}
-          muted
-          autoPlay
-          playsInline
-          preload="auto"
-          disablePictureInPicture
-          tabIndex={-1}
+        <div
+          ref={hostRef}
+          className="boot-video-el-host"
+          dangerouslySetInnerHTML={{ __html: videoHtml }}
         />
 
         <div className="boot-title-mask boot-mask">
