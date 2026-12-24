@@ -114,7 +114,8 @@ self.addEventListener('fetch', (event) => {
   if (
     url.pathname.endsWith('/boot/aemeath_startup.mp4') ||
     url.pathname.endsWith('/boot/aemeath_startup-mobile.mp4') ||
-    url.pathname.includes('/boot/boot-frames-')
+    url.pathname.includes('/boot/boot-frames-') ||
+    url.pathname.includes('/boot/frames/')
   ) return;
 
   if (request.mode === 'navigate') {

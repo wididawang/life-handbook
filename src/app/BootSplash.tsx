@@ -1,6 +1,6 @@
-// 启动动画：播放冷却塔项目同款 4K 60fps 原版影片（aemeath_startup.mp4，7.5 秒），
-// 手机竖屏/小屏改播同一影片的 1080p H.264 版本；若视频被 iOS 自动播放策略拦截、解码失败或迟迟未开播，
-// 自动切到由同一影片抽帧生成的 Canvas 逐帧动画（15fps / 114 帧），保证 iPhone 主屏幕 PWA 也能看到完整动画。
+// 启动动画：桌面端播放冷却塔项目同款 4K 60fps 原版影片（7.5 秒）；手机/小屏直接用同一影片的逐帧图片
+// （public/boot/frames/f001.jpg … f151.jpg，20fps / 480×270 / 每帧约 20 KB）以 <img> 轮播，完全不创建 <video>、
+// 不用 Canvas，绕开 iOS 主屏幕 PWA 的视频自动播放、Canvas 大图解码和图层限制。
 // 原片烧录的标题与左下提示由遮罩盖掉，再叠加「生活手账」等可配置文字；其余画面保持原样。
 // 点击任意处、Esc、播放结束都走同一个 finish 出口；加载失败、解码异常、硬超时都直接放行到业务界面。
 import { Component, useCallback, useEffect, useRef, useState } from 'react';
@@ -11,26 +11,25 @@ import './boot-splash.css';
 
 /** 原片 7.5 秒，按倍速换算兜底超时 */
 const CLIP_DURATION_S = 7.5;
-/** 逐帧动画：与 public/boot/boot-frames-*.jpg 的抽帧规格一致 */
+/** 逐帧图片规格：public/boot/frames/f001.jpg … f151.jpg（20fps） */
 const FRAME_FPS = 20;
 const FRAME_TOTAL = 151;
-const FRAME_W = 480;
-const FRAME_H = 270;
-const SHEET_COLS = 5;
-const FRAME_PER_SHEET = 60;
-const FRAME_SHEETS = ['boot-frames-1.jpg', 'boot-frames-2.jpg', 'boot-frames-3.jpg'];
 
-/** 手机/小屏直接走逐帧 Canvas，不依赖浏览器视频自动播放；桌面仍播 4K 原片视频。 */
+function frameUrl(index: number): string {
+  return `${import.meta.env.BASE_URL}boot/frames/f${String(index + 1).padStart(3, '0')}.jpg`;
+}
+
+function pickVideoSrc(): string {
+  return `${import.meta.env.BASE_URL}boot/aemeath_startup.mp4`;
+}
+
+/** 手机/小屏直接用逐帧图片，不依赖视频自动播放也不依赖 Canvas 绘制；桌面仍播 4K 原片视频。 */
 function isSmallScreen(): boolean {
   return (
     typeof window !== 'undefined' &&
     typeof window.matchMedia === 'function' &&
     window.matchMedia('(max-width: 1024px)').matches
   );
-}
-
-function pickVideoSrc(): string {
-  return `${import.meta.env.BASE_URL}boot/aemeath_startup.mp4`;
 }
 
 interface Props {
@@ -43,7 +42,7 @@ function SplashInner({ onDone }: Props) {
   const [frameMode] = useState<boolean>(() => isSmallScreen());
   const [fallback, setFallback] = useState<boolean>(() => isSmallScreen());
   const hostRef = useRef<HTMLDivElement>(null);
-  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const frameImgRef = useRef<HTMLImageElement>(null);
 
   const doneRef = useRef(onDone);
   doneRef.current = onDone;
@@ -69,7 +68,7 @@ function SplashInner({ onDone }: Props) {
     }, exitMs);
   }, [exitMs]);
 
-  // 视频被拦截/失败时的兜底：暂停视频并显示逐帧 Canvas。
+  // 桌面端视频被拦截/失败时切到逐帧图片。
   const startFallback = useCallback(() => {
     if (fallbackStartedRef.current || endedRef.current) return;
     fallbackStartedRef.current = true;
@@ -102,8 +101,8 @@ function SplashInner({ onDone }: Props) {
     doneRef.current();
   }, [skipActive]);
 
-  // 播放原片：监听 ended / error，任何加载或解码失败都切到逐帧兜底；二次挂载会重新播放。
-  // 手机/小屏不走视频（直接 Canvas 逐帧），避免 iOS 主屏幕 PWA 的视频自动播放限制。
+  // 桌面端播放原片：监听 ended / error，任何加载或解码失败都切到逐帧兜底；二次挂载会重新播放。
+  // 手机/小屏不走视频（直接逐帧图片），避免 iOS 主屏幕 PWA 的视频自动播放限制。
   useEffect(() => {
     if (!skipActive || frameMode) return;
     const video = hostRef.current?.querySelector('video') ?? null;
@@ -175,54 +174,75 @@ function SplashInner({ onDone }: Props) {
     };
   }, [skipActive, frameMode, finish, startFallback, config.playbackRate]);
 
-  // 逐帧 Canvas 动画（手机/小屏主路径，桌面视频失败时也走这里）：三张 JPEG 精灵图（各 5×12 格，480×270），按 20fps 播放 7.5 秒。
+  // 逐帧图片动画（手机/小屏主路径，桌面视频失败时也走这里）：
+  // 151 张独立小 JPEG 预加载后按 20fps 轮换可见 <img> 的 src，不使用 Canvas、不依赖视频播放。
   useEffect(() => {
     if (!fallback || !skipActive) return;
-    const canvas = canvasRef.current;
-    const ctx = canvas?.getContext('2d') ?? null;
-    if (!canvas || !ctx) {
-      finish();
-      return;
-    }
+    const img = frameImgRef.current;
+    if (!img) return;
     let cancelled = false;
-    const base = import.meta.env.BASE_URL;
-    const sheets = FRAME_SHEETS.map((name) => {
-      const img = new Image();
-      img.decoding = 'async';
-      img.src = `${base}boot/${name}`;
-      return img;
+    const urls = Array.from({ length: FRAME_TOTAL }, (_, i) => frameUrl(i));
+    const preloads = urls.map((url) => {
+      const im = new Image();
+      im.src = url;
+      return im;
     });
-    sheets[0].onerror = () => {
-      if (!cancelled) finish();
+    const ready = (index: number): boolean => {
+      const im = preloads[index];
+      return Boolean(im && im.complete && im.naturalWidth > 0);
     };
     let raf = 0;
     let start: number | null = null;
+    let lastDrawn = -1;
     const draw = (now: number): void => {
       if (cancelled || endedRef.current) return;
-      const elapsed = start === null ? 0 : ((now - start) / 1000) * config.playbackRate;
+      if (start === null) {
+        let first = -1;
+        for (let i = 0; i < FRAME_TOTAL; i++) {
+          if (ready(i)) {
+            first = i;
+            break;
+          }
+        }
+        if (first < 0) {
+          raf = window.requestAnimationFrame(draw);
+          return;
+        }
+        start = now;
+      }
+      const elapsed = ((now - start) / 1000) * config.playbackRate;
       if (elapsed >= CLIP_DURATION_S) {
         finish();
         return;
       }
-      let index = Math.min(FRAME_TOTAL - 1, Math.floor(elapsed * FRAME_FPS));
-      let sheetIndex = Math.floor(index / FRAME_PER_SHEET);
-      const ready = (im: HTMLImageElement): boolean => im.complete && im.naturalWidth > 0;
-      if (!ready(sheets[sheetIndex])) {
-        // 后面的精灵图还没加载完：先用已就绪的最后一张，避免黑屏或跳帧。
-        let prev = sheetIndex - 1;
-        while (prev >= 0 && !ready(sheets[prev])) prev--;
-        if (prev < 0) {
+      const target = Math.min(FRAME_TOTAL - 1, Math.floor(elapsed * FRAME_FPS));
+      let shown = target;
+      if (!ready(shown)) {
+        // 该帧图片还没加载完：优先用前一张已就绪的，其次用后面最近的已就绪帧，避免黑屏。
+        shown = -1;
+        for (let d = 1; d <= target; d++) {
+          if (ready(target - d)) {
+            shown = target - d;
+            break;
+          }
+        }
+        if (shown < 0) {
+          for (let d = 1; d < FRAME_TOTAL - target; d++) {
+            if (ready(target + d)) {
+              shown = target + d;
+              break;
+            }
+          }
+        }
+        if (shown < 0) {
           raf = window.requestAnimationFrame(draw);
           return;
         }
-        sheetIndex = prev;
-        index = (prev + 1) * FRAME_PER_SHEET - 1;
       }
-      if (start === null) start = now;
-      const local = index % FRAME_PER_SHEET;
-      const sx = (local % SHEET_COLS) * FRAME_W;
-      const sy = Math.floor(local / SHEET_COLS) * FRAME_H;
-      ctx.drawImage(sheets[sheetIndex], sx, sy, FRAME_W, FRAME_H, 0, 0, FRAME_W, FRAME_H);
+      if (shown !== lastDrawn) {
+        img.src = urls[shown];
+        lastDrawn = shown;
+      }
       raf = window.requestAnimationFrame(draw);
     };
     raf = window.requestAnimationFrame(draw);
@@ -254,7 +274,7 @@ function SplashInner({ onDone }: Props) {
 
   const title = config.title.trim();
   const skipHint = config.skipHint.trim();
-  // 桌面端才创建 video；手机/小屏走 Canvas 逐帧，不请求 4K/1080p 视频。
+  // 桌面端才创建 video；手机/小屏走逐帧图片，不请求视频。
   const videoHtml = frameMode
     ? ''
     : `<video class="boot-video-el" src="${pickVideoSrc()}" muted autoplay playsinline webkit-playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>`;
@@ -277,12 +297,12 @@ function SplashInner({ onDone }: Props) {
           dangerouslySetInnerHTML={{ __html: videoHtml }}
         />
         {fallback ? (
-          <canvas
-            ref={canvasRef}
-            className="boot-fallback-canvas"
-            width={FRAME_W}
-            height={FRAME_H}
-            aria-hidden="true"
+          <img
+            ref={frameImgRef}
+            className="boot-frame-img"
+            src={frameUrl(0)}
+            alt=""
+            draggable={false}
           />
         ) : null}
 
