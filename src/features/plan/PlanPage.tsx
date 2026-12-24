@@ -27,7 +27,6 @@ import type { LifeStore } from '../../core/store';
 import { WEEK_ORDER, WEEKDAY_LABELS, hm, nowMinutes, parseKey, toMin } from '../../core/time';
 import type { PlanEdit, PlanItem, PlanTable, Task, TaskKind, Weekday } from '../../core/types';
 import { useTodayKey } from '../../core/useToday';
-import { markPlanMade } from '../../core/yesterday';
 import { Toast } from '../../ui/Toast';
 import { useFlash } from '../../ui/useFlash';
 import { KIND } from '../../data/builtin';
@@ -355,8 +354,6 @@ export default function PlanPage({ store }: { store: LifeStore }) {
         return minChanged ? setMin(next, item.id, draft.min) : next;
       });
       setNotice(fixed ? '改好了，结束时间已补齐' : '改好了');
-      // 记今天确认过表。
-      markPlanMade(build(store.state, 'wk').length);
     }
     setEditingId(null);
   };

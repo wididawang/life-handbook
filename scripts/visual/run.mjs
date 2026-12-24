@@ -300,7 +300,6 @@ async function shoot(browser, base, item) {
         return;
       }
       try {
-        localStorage.setItem('lc_intro_seen_v1', 'v1');
         localStorage.setItem('lc_install_asked_v1', '9999999999999');
         localStorage.setItem('lc_theme_v1', theme);
         if (seed) localStorage.setItem('lc_life_v1', seed);

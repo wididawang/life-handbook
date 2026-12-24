@@ -106,15 +106,7 @@ async function main() {
 
     await page.addInitScript(() => {
       try {
-        localStorage.setItem('lc_intro_seen_v1', 'v1');
         localStorage.setItem('lc_install_asked_v1', '9999999999999');
-        // 首次建表向导会盖住页面，冒烟里选「先用默认表」，测的是默认模板那条路径
-        localStorage.setItem('lc_build_v1', '1');
-        // 每日「今天的表」弹窗会挡住页面，这里当作今天已经确认过
-        const d = new Date();
-        const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-        localStorage.setItem('lc_plan_day_v1', JSON.stringify({ day, blocks: 0 }));
-        localStorage.setItem('lc_tips_v1', '1');
       } catch {
         // 隐私模式里存不下，这时冒烟本身会失败，也算一个信号
       }
@@ -168,39 +160,6 @@ async function main() {
     await page.waitForTimeout(300);
     check('点确定后滚轮关掉', (await page.locator('.tw-mask').count()) === 0);
 
-    // 建表向导里点时间也要弹出来：滚轮当初被弹层盖住，点了没反应
-    const wizard = await browser.newContext({
-      viewport: { width: 390, height: 844 },
-      locale: 'zh-CN',
-    });
-    const wp = await wizard.newPage();
-    await wp.route('**/sw.js', (route) => route.abort());
-    await wp.addInitScript(() => {
-      localStorage.setItem('lc_intro_seen_v1', 'v1');
-      localStorage.removeItem('lc_build_v1');
-    });
-    await openTab(wp, `${base}/`);
-    await wp.getByRole('button', { name: '下一步' }).click();
-    await wp.waitForTimeout(200);
-    await wp.getByRole('button', { name: '下一步' }).click();
-    await wp.waitForTimeout(200);
-    await wp.getByRole('button', { name: '生成我的表' }).click();
-    await wp.waitForTimeout(300);
-    await wp.getByRole('button', { name: '改', exact: true }).first().click();
-    await wp.waitForTimeout(200);
-    await wp.locator('.tf-btn').first().click();
-    await wp.waitForTimeout(300);
-    const wz = await wp
-      .locator('.tw-mask')
-      .evaluate((el) => Number(getComputedStyle(el).zIndex))
-      .catch(() => 0);
-    check(
-      '向导里点时间弹得出来',
-      (await wp.locator('.tw-mask').count()) === 1 && wz >= 60,
-      `层级 ${wz}`,
-    );
-    await wizard.close();
-
     // 4. 饮食页点菜名就能改这一餐，不用滚回顶部找「编辑」
     await openTab(page, `${base}/?tab=diet`);
     await page.locator('.meal-text-edit').first().click();
@@ -251,13 +210,7 @@ async function main() {
       try {
         // 安卓 WebView 的现状：window.Notification 不存在
         delete window.Notification;
-        localStorage.setItem('lc_intro_seen_v1', 'v1');
-        localStorage.setItem('lc_build_v1', '1');
         localStorage.setItem('lc_remind_v1', '1');
-        localStorage.setItem('lc_tips_v1', '1');
-        const d = new Date();
-        const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-        localStorage.setItem('lc_plan_day_v1', JSON.stringify({ day, blocks: 0 }));
       } catch {
         // 存不下就按空状态跑，这条断言仍然有效
       }
@@ -273,47 +226,19 @@ async function main() {
     );
     await bare.close();
 
-    // 5. 每天都该主动问一句「今天的表」：首日给「排一张」，次日照昨天的来
+    // 5. 首次打开不再有开场/建表/上手/每日弹层，直接进今天页
     const fresh = await browser.newContext({
       viewport: { width: 390, height: 844 },
       locale: 'zh-CN',
     });
     const freshPage = await fresh.newPage();
     await freshPage.route('**/sw.js', (route) => route.abort());
-    await freshPage.addInitScript(() => {
-      localStorage.setItem('lc_intro_seen_v1', 'v1');
-      localStorage.setItem('lc_build_v1', '1');
-      localStorage.setItem('lc_tips_v1', '1');
-    });
     await openTab(freshPage, `${base}/`);
-    await freshPage.waitForTimeout(400);
-    check('首日弹出今天的表', (await freshPage.locator('.ys-sheet').count()) === 1);
-    check(
-      '首日给的是「排一张」',
-      (await freshPage.getByRole('button', { name: '排一张', exact: true }).count()) === 1,
-    );
-    await freshPage.getByRole('button', { name: '先看默认表' }).click();
-    await freshPage.waitForTimeout(300);
-    check('选完关上', (await freshPage.locator('.ys-sheet').count()) === 0);
-    await openTab(freshPage, `${base}/`);
-    await freshPage.waitForTimeout(400);
-    check('当天不再弹', (await freshPage.locator('.ys-sheet').count()) === 0);
-
-    await freshPage.evaluate(() => {
-      const y = new Date();
-      y.setDate(y.getDate() - 1);
-      const day = `${y.getFullYear()}-${String(y.getMonth() + 1).padStart(2, '0')}-${String(y.getDate()).padStart(2, '0')}`;
-      localStorage.setItem('lc_plan_day_v1', JSON.stringify({ day, blocks: 11 }));
-    });
-    await openTab(freshPage, `${base}/`);
-    await freshPage.waitForTimeout(400);
-    check('次日又问一次', (await freshPage.locator('.ys-sheet').count()) === 1);
-    await freshPage.getByRole('button', { name: '在昨天上改' }).click();
     await freshPage.waitForTimeout(400);
     check(
-      '在昨天上改 → 去计划页',
-      (await freshPage.locator('.tab.on').innerText()) === '计划',
-      await freshPage.locator('.tab.on').innerText(),
+      '首次打开直接进今天页，没有引导弹层',
+      (await freshPage.locator('.intro, .build-card, .tips-card, .ys-sheet').count()) === 0 &&
+        (await freshPage.locator('.tab.on').innerText()) === '今天',
     );
 
     await freshPage.getByRole('button', { name: '更多' }).click();
@@ -323,6 +248,10 @@ async function main() {
       '更多页没有猫咪陪伴/猫元素入口',
       (await freshPage.getByRole('button', { name: '猫咪陪伴', exact: true }).count()) === 0 &&
         (await freshPage.getByRole('button', { name: '猫元素', exact: true }).count()) === 0,
+    );
+    check(
+      '更多页没有上手入口',
+      (await freshPage.getByRole('button', { name: '再看一次上手' }).count()) === 0,
     );
     await freshPage.getByRole('button', { name: '今天' }).click();
     await freshPage.waitForTimeout(400);
@@ -334,11 +263,6 @@ async function main() {
     );
     check('今天页有必做进度环', (await freshPage.locator('.hero-ring').count()) === 1);
     check('五个页签都是普通线性图标', (await freshPage.locator('.tab svg.tab-ico').count()) === 5);
-    await freshPage.getByRole('button', { name: '更多' }).click();
-    await freshPage.waitForTimeout(300);
-    await freshPage.getByRole('button', { name: '再看一次上手' }).click();
-    await freshPage.waitForTimeout(300);
-    check('更多里能重看上手', (await freshPage.locator('.tips-card').count()) === 1);
 
     await fresh.close();
 
@@ -351,13 +275,7 @@ async function main() {
     const installPage = await installCtx.newPage();
     await installPage.addInitScript(() => {
       try {
-        localStorage.setItem('lc_intro_seen_v1', 'v1');
         localStorage.setItem('lc_install_asked_v1', '9999999999999');
-        localStorage.setItem('lc_build_v1', '1');
-        localStorage.setItem('lc_tips_v1', '1');
-        const d = new Date();
-        const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-        localStorage.setItem('lc_plan_day_v1', JSON.stringify({ day, blocks: 0 }));
       } catch {
         // 存不下就按默认跑
       }

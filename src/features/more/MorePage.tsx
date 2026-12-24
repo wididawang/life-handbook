@@ -44,7 +44,6 @@ import { Toast } from '../../ui/Toast';
 import { useFlash } from '../../ui/useFlash';
 import NotifyPreview from '../../ui/NotifyPreview';
 import TimeField from '../plan/TimeField';
-import { askTipsAgain } from '../onboard/flag';
 import { QG } from '../../data/builtin';
 import { APP_BUILD, APP_VERSION } from '../../core/version';
 import { checkForUpdate } from '../../core/update';
@@ -879,16 +878,6 @@ export default function MorePage({ store }: { store: LifeStore }) {
             </button>
           ))}
         </div>
-      </section>
-
-      <section className="card" id="sec-help">
-        <div className="section-head">
-          <h3>上手</h3>
-          <p className="hint">忘了怎么翻卡、怎么勾，重看三句说明。</p>
-        </div>
-        <button type="button" className="btn" onClick={askTipsAgain}>
-          再看一次上手
-        </button>
       </section>
 
       <section

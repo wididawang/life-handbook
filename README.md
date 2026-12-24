@@ -6,11 +6,19 @@
 
 ## 当前进度
 
-当前版本：**0.14.9**（versionCode 50）。版本号唯一来源是 `src/core/version.ts` 的 `APP_VERSION`；`package.json` 的 `version` 与 `android/app/build.gradle` 的 `versionName` 必须与它一致（`src/core/version.test.ts` 在 `npm test` 里校验，不一致直接红）。版本号约定：升版本必须升 `versionCode`；同版本热修复（`versionName` 不变、只升 `versionCode` 重发）也必须升 `versionCode`；`docs/last-version.json` 记录最近一次发布的版本与 `versionCode`，每次发版后更新为实际发布值。测试规则是「版本号不能低于已发布记录；同版本号时 `versionCode` ≥ 已发布值（相等 = 刚发完版，更高 = 热修）；升了版本号则必须大于已发布值」。升版本时改三处版本号 + `versionCode` 递增 + 更新 `APP_BUILD`。`android.yml` 发版时还会校验 tag 必须等于 `v${APP_VERSION}`。
+当前版本：**0.14.10**（versionCode 51）。版本号唯一来源是 `src/core/version.ts` 的 `APP_VERSION`；`package.json` 的 `version` 与 `android/app/build.gradle` 的 `versionName` 必须与它一致（`src/core/version.test.ts` 在 `npm test` 里校验，不一致直接红）。版本号约定：升版本必须升 `versionCode`；同版本热修复（`versionName` 不变、只升 `versionCode` 重发）也必须升 `versionCode`；`docs/last-version.json` 记录最近一次发布的版本与 `versionCode`，每次发版后更新为实际发布值。测试规则是「版本号不能低于已发布记录；同版本号时 `versionCode` ≥ 已发布值（相等 = 刚发完版，更高 = 热修）；升了版本号则必须大于已发布值」。升版本时改三处版本号 + `versionCode` 递增 + 更新 `APP_BUILD`。`android.yml` 发版时还会校验 tag 必须等于 `v${APP_VERSION}`。
 
 验证基线（2026-12-24，v0.14.7）：`tsc` 0 error / 单测 33 文件 239 用例 / `npm run build` 通过 / `check:precache` 通过（清单 21 项 + 入口 6 项全 HEAD 200）/ e2e 35 项通过 / 视觉截图 51 用例。各段历史轮次里出现的测试数字都是当时的历史快照。当前版本的变化见下方版本记录，更早的「稳定性加固」「界面回归」等章节按主题归档。
 
 CI 门禁状态（2026-12-23 更新）：发布门在 `.github/workflows/deploy.yml`，顺序为 `npm test` → `npm run build` → `node scripts/check-precache.mjs`（阻断：清单和 index.html 引用的每个本地资源必须 HEAD 200）→ `smoke.mjs`（阻断，含 PWA 安装条件 + 注册 SW → 激活 → 断网 → 重开 烟测）→ 才上传部署。`.github/workflows/e2e.yml` 的独立 e2e（smoke 35 项）也已于 2026-12-23 从观察模式转为阻断，并修复了管道里 `tee` 吞掉退出码的问题（`set -o pipefail`）。Visual check 不挡发布，`visual/baseline/` 已对应 0.14.0 的无猫界面。注意：workflow 文件需要 token 带 `workflow` scope 才能推送上远端。
+
+### 0.14.10 删掉开局引导
+
+- **移除首次引导与每日弹层**：删除开场封面「翻开今天」、首次建表向导、上手三步、每天第一次打开时的「今天照昨天来？」弹层，以及「更多」页的「再看一次上手」入口；打开后直接进今天页。
+- **清理死代码**：删除 `src/features/onboard/`、`src/app/IntroScreen.tsx`、`src/app/intro.ts`、`src/app/intro.css`、`src/features/plan/DailyPlanSheet.tsx`、`src/features/plan/dailySheet.css`、`src/core/planGen.ts`、`src/core/yesterday.ts` 及对应测试；同步清理 e2e 中引导相关断言。
+- **保留**：启动动画仍每次打开播放；首页功能、主题、导航与数据结构不变。versionCode 51。
+
+验证：`npm run typecheck` 0 error；`npm test` 31 文件 231 用例全过；`npm run build` 通过；`npm run lint` 0 error / 7 warning；`npm run check:precache` 通过（清单 23 项 + 入口 7 项全 HEAD 200）；`node scripts/e2e/smoke.mjs` 29 项全过。
 
 ### 0.14.9 启动动画：Codex 角色闪屏改编
 
@@ -471,11 +479,10 @@ src/
   app/                  应用外壳（不属于任何一屏）
     App.tsx             顶部标签、懒加载页面、全局提示
     ErrorBoundary.tsx   某一页渲染出错时的兜底
-    IntroScreen.tsx     开场封面
     InstallPrompt.tsx   按平台安装引导
-    intro.ts            开场只出现一次的记忆（lc_intro_seen_v1）
+    BootSplash.tsx      启动动画（改编自 MIT 项目 codex-claude-muse-boot）
     base.css            设计变量 + 布局骨架 + 通用按钮/卡片/列表/表单
-    intro.css / install.css
+    boot-splash.css / install.css
   core/                 六屏共用的数据层，界面代码不写在这里
     types.ts            数据结构的唯一来源，先读这个
     schema.ts           旧数据校验与迁移，normalizeState 永不抛错
@@ -513,7 +520,7 @@ src/
 | 饮食页与营养估算                 | `src/features/diet/`          |
 | 周复盘、30 天热力图              | `src/features/review/`        |
 | 纪念日、戒习惯、备份与 CSV       | `src/features/more/`          |
-| 顶部标签、开场、安装提示         | `src/app/`                    |
+| 顶部标签、启动动画、安装提示     | `src/app/`                    |
 | 按钮/卡片/表单这类通用样式       | `src/app/base.css`            |
 | 数据结构或存储                   | `src/core/`（改完记得补测试） |
 

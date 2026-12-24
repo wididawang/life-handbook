@@ -2,19 +2,6 @@ import { Suspense, lazy, useEffect, useRef, useState, type ReactNode } from 'rea
 import type { TouchEvent } from 'react';
 import ErrorBoundary from './ErrorBoundary';
 import InstallPrompt from './InstallPrompt';
-import IntroScreen from './IntroScreen';
-import { markIntroSeen, readIntroSeen, shouldShowIntro } from './intro';
-import BuildPlan from '../features/onboard/BuildPlan';
-import DailyPlanSheet from '../features/plan/DailyPlanSheet';
-import HandleTips from '../features/onboard/HandleTips';
-import {
-  markBuilt,
-  markTipsSeen,
-  onTipsAgain,
-  shouldBuild,
-  tipsSeen,
-} from '../features/onboard/flag';
-import { planMadeToday, yesterdayMade } from '../core/yesterday';
 import { useLifeState } from '../core/store';
 import { IS_NATIVE, takeBootWarnings } from '../core/native';
 import { downloadText } from '../core/download';
@@ -73,14 +60,6 @@ export default function App() {
   useAutoDone(store);
   const [tab, setTab] = useState<Tab>(initialTab);
   const [splashOpen, setSplashOpen] = useState(shouldShowSplash);
-  const [introOpen, setIntroOpen] = useState(() => shouldShowIntro(readIntroSeen()));
-  const [buildOpen, setBuildOpen] = useState(
-    () => !shouldShowIntro(readIntroSeen()) && shouldBuild(),
-  );
-  /** 今天没确认过表，就弹一次。 */
-  const [daily, setDaily] = useState<{ blocks: number } | null>(null);
-  const askedDaily = useRef(false);
-  const [tipsOpen, setTipsOpen] = useState(false);
   const [updateReady, setUpdateReady] = useState(false);
   const [online, setOnline] = useState(() => navigator.onLine);
   const { warnings, saveFailed, nativeError, loaded, state, retrySave, sizeWarning } = store;
@@ -150,17 +129,6 @@ export default function App() {
     return () => window.removeEventListener('lc-open-tab', onOpenTab);
   }, []);
 
-  // 开场、建表都过去了，再问今天的表；当天确认过就不问。
-  useEffect(() => {
-    if (askedDaily.current || introOpen || buildOpen) return;
-    askedDaily.current = true;
-    if (planMadeToday()) return;
-    setDaily({ blocks: yesterdayMade()?.blocks ?? 0 });
-  }, [introOpen, buildOpen]);
-
-  // 更多页可以重看上手。
-  useEffect(() => onTipsAgain(() => setTipsOpen(true)), []);
-
   useEffect(() => {
     // 开机封面只撑第一帧，挂载后撤掉。
     document.getElementById('boot')?.remove();
@@ -217,62 +185,12 @@ export default function App() {
     if (dir) swipeTo(dir);
   };
 
-  const closeIntro = () => {
-    setIntroOpen(false);
-    markIntroSeen();
-    // 开场之后问一次排表。
-    if (shouldBuild()) setBuildOpen(true);
-  };
-
-  /** 排完表给一次上手说明，看过不再给。 */
-  const showTips = (): void => {
-    if (!tipsSeen()) setTipsOpen(true);
-  };
-
   const now = new Date();
   const dayLabel = `${now.getMonth() + 1}月${now.getDate()}日 · ${WEEKDAY_LABELS[now.getDay()]}`;
 
   return (
     <main className="app" data-tab={tab}>
       {splashOpen && <BootSplash dateLabel={dayLabel} onDone={() => setSplashOpen(false)} />}
-      {introOpen && <IntroScreen onDone={closeIntro} />}
-      {buildOpen && !introOpen && (
-        <BuildPlan
-          store={store}
-          onDone={() => {
-            markBuilt();
-            setBuildOpen(false);
-            showTips();
-          }}
-        />
-      )}
-      {daily && !introOpen && !buildOpen && !tipsOpen && (
-        <DailyPlanSheet
-          day={dayLabel}
-          blocks={daily.blocks}
-          onKeep={() => {
-            setDaily(null);
-            showTips();
-          }}
-          onTweak={() => {
-            setDaily(null);
-            goTab('plan');
-          }}
-          onRebuild={() => {
-            setDaily(null);
-            setBuildOpen(true);
-          }}
-          onClose={() => setDaily(null)}
-        />
-      )}
-      {tipsOpen && !introOpen && !buildOpen && !daily && (
-        <HandleTips
-          onDone={() => {
-            markTipsSeen();
-            setTipsOpen(false);
-          }}
-        />
-      )}
       <header className="topbar">
         <div className="brand">
           <div className="brand-text">
