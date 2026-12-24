@@ -75,7 +75,8 @@ function mirrorToDisk(list: Entry[]): void {
 
 export function logDiag(level: DiagLevel, message: string, detail?: unknown): void {
   const text =
-    message.slice(0, 120) + (detail == null || detail === '' ? '' : ` · ${String(detail).slice(0, 160)}`);
+    message.slice(0, 120) +
+    (detail == null || detail === '' ? '' : ` · ${String(detail).slice(0, 160)}`);
   const entry: Entry = { t: stamp(new Date()), lv: level, m: text };
   const list = [...read().slice(-(MAX - 1)), entry];
   try {

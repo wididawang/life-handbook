@@ -5,9 +5,7 @@ import type { ToastAction, ToastItem } from './Toast';
  * 一摞会自己消失的提示。原来计划、饮食、记录、更多四页各写一份「设提示 + 定时清掉」，
  * 这里统一成一处，并且保留最近两条：连删两个东西时，两次「撤销」都还在。
  */
-export function useFlash(
-  ms = 4000,
-): {
+export function useFlash(ms = 4000): {
   items: ToastItem[];
   say: (text: string, action?: ToastAction) => void;
 } {

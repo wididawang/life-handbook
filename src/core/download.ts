@@ -2,12 +2,21 @@
 import { Capacitor, registerPlugin } from '@capacitor/core';
 
 interface FileExportPlugin {
-  saveText(options: { fileName: string; text: string; mime: string }): Promise<{ name: string; path: string }>;
+  saveText(options: {
+    fileName: string;
+    text: string;
+    mime: string;
+  }): Promise<{ name: string; path: string }>;
 }
 
 const FileExport = registerPlugin<FileExportPlugin>('FileExport');
 
-export function downloadText(fileName: string, text: string, mime = 'text/plain', bom = false): void {
+export function downloadText(
+  fileName: string,
+  text: string,
+  mime = 'text/plain',
+  bom = false,
+): void {
   if (typeof document === 'undefined') return;
   const payload = bom ? `\ufeff${text}` : text;
 

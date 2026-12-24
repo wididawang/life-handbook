@@ -11,10 +11,14 @@ describe('resolveRemote', () => {
   });
 
   it('keeps local and snapshots remote when both have edits', () => {
-    expect(resolveRemote({ pending: true, localRaw: '{"a":2}', remoteRaw: '{"a":1}' })).toBe('keep-local');
+    expect(resolveRemote({ pending: true, localRaw: '{"a":2}', remoteRaw: '{"a":1}' })).toBe(
+      'keep-local',
+    );
   });
 
   it('adopts when the remote equals the pending edit', () => {
-    expect(resolveRemote({ pending: true, localRaw: '{"a":1}', remoteRaw: '{"a":1}' })).toBe('adopt');
+    expect(resolveRemote({ pending: true, localRaw: '{"a":1}', remoteRaw: '{"a":1}' })).toBe(
+      'adopt',
+    );
   });
 });

@@ -38,7 +38,12 @@ interface Props {
 }
 
 const MOOD_WORDS = ['', '很低', '偏低', '一般', '不错', '很好'];
-const STATUS_WORDS: Record<TaskStatus, string> = { done: '完成', min: '最低', skip: '跳过', auto: '待确认' };
+const STATUS_WORDS: Record<TaskStatus, string> = {
+  done: '完成',
+  min: '最低',
+  skip: '跳过',
+  auto: '待确认',
+};
 
 function openCapture(): void {
   window.dispatchEvent(new CustomEvent('lc-open-capture'));
@@ -107,10 +112,23 @@ function FocusWidget({ store }: { store: LifeStore }) {
 
   const focusTasks = useMemo(() => {
     const list = os.tasks
-      .filter((t) => t.status !== 'done' && (t.dueDate === today || t.scheduledDate === today || t.priority === 'high' || t.status === 'inbox'))
+      .filter(
+        (t) =>
+          t.status !== 'done' &&
+          (t.dueDate === today ||
+            t.scheduledDate === today ||
+            t.priority === 'high' ||
+            t.status === 'inbox'),
+      )
       .sort((a, b) => {
         const rank = (t: typeof a): number =>
-          t.dueDate && t.dueDate < today ? 0 : t.scheduledDate === today || t.dueDate === today ? 1 : t.priority === 'high' ? 2 : 3;
+          t.dueDate && t.dueDate < today
+            ? 0
+            : t.scheduledDate === today || t.dueDate === today
+              ? 1
+              : t.priority === 'high'
+                ? 2
+                : 3;
         return rank(a) - rank(b) || b.createdAt - a.createdAt;
       })
       .slice(0, 4);
@@ -196,7 +214,13 @@ function FocusWidget({ store }: { store: LifeStore }) {
                 <div className="os-item-main">
                   <p className="os-item-title">{t.title}</p>
                   <p className="os-item-meta">
-                    {overdue ? `已过期 · ${t.dueDate}` : dueToday ? '今天' : t.status === 'inbox' ? '收件箱' : '待安排'}
+                    {overdue
+                      ? `已过期 · ${t.dueDate}`
+                      : dueToday
+                        ? '今天'
+                        : t.status === 'inbox'
+                          ? '收件箱'
+                          : '待安排'}
                     {t.start ? ` · ${t.start}` : ''}
                     {t.priority === 'high' ? ' · 重要' : ''}
                   </p>
@@ -223,7 +247,9 @@ function TimelineWidget({ store }: { store: LifeStore }) {
   const today = useTodayKey();
   const date = parseKey(today);
   const items = useMemo(() => planFor(state, date), [state, today]);
-  const events = os.events.filter((e) => e.date === today).sort((a, b) => (a.start ?? '').localeCompare(b.start ?? ''));
+  const events = os.events
+    .filter((e) => e.date === today)
+    .sort((a, b) => (a.start ?? '').localeCompare(b.start ?? ''));
 
   const rows = items.map((item: PlanItem) => {
     const status: TaskStatus | undefined = statusOf(state, today, item.id);
@@ -273,7 +299,9 @@ function TimelineWidget({ store }: { store: LifeStore }) {
           ))}
         </ol>
       )}
-      {rows.length > 8 && <p className="cockpit-note">还有 {rows.length - 8} 项，在「计划」和「日历」里看全部。</p>}
+      {rows.length > 8 && (
+        <p className="cockpit-note">还有 {rows.length - 8} 项，在「计划」和「日历」里看全部。</p>
+      )}
     </section>
   );
 }
@@ -366,7 +394,9 @@ function HabitsWidget({ onGoPlan }: { onGoPlan?: () => void }) {
                     {h.freq === 'weekly' ? ` · 本周 ${habitCountInWeek(h, today)}/${h.target}` : ''}
                   </p>
                 </div>
-                <span className={`os-pill${done ? ' ok' : ''}`}>{done ? '已做到' : h.kind === 'reduce' ? '少做一次算' : '待打卡'}</span>
+                <span className={`os-pill${done ? ' ok' : ''}`}>
+                  {done ? '已做到' : h.kind === 'reduce' ? '少做一次算' : '待打卡'}
+                </span>
               </li>
             );
           })}
@@ -385,7 +415,12 @@ function LifeWidget({ onGoDiet }: { onGoDiet?: () => void }) {
   const { os, update } = useLifeOs();
   const today = useTodayKey();
   const log: LifeLog = os.logs[today] ?? {};
-  const anyOn = os.modules.mood || os.modules.sleep || os.modules.exercise || os.modules.study || os.modules.spend;
+  const anyOn =
+    os.modules.mood ||
+    os.modules.sleep ||
+    os.modules.exercise ||
+    os.modules.study ||
+    os.modules.spend;
   const dietOn = os.modules.diet;
   // 没开任何生活模块时整张卡收起，今天页只留真正会用到的内容。
   if (!anyOn && !dietOn) return null;
@@ -409,7 +444,9 @@ function LifeWidget({ onGoDiet }: { onGoDiet?: () => void }) {
       </div>
       {anyOn && (
         <>
-          <p className="hint cockpit-change">{change || '最近 7 天记录还不多，再记几天就能看到变化。'}</p>
+          <p className="hint cockpit-change">
+            {change || '最近 7 天记录还不多，再记几天就能看到变化。'}
+          </p>
           <div className="os-grid-2 cockpit-life-grid">
             {os.modules.mood && (
               <div className="os-stat">
@@ -448,14 +485,20 @@ function LifeWidget({ onGoDiet }: { onGoDiet?: () => void }) {
               <button
                 type="button"
                 className="btn btn-sm"
-                onClick={() => update((prev) => updateLog(prev, today, { waterMl: Math.min(20000, water + 250) }))}
+                onClick={() =>
+                  update((prev) =>
+                    updateLog(prev, today, { waterMl: Math.min(20000, water + 250) }),
+                  )
+                }
               >
                 +250 ml
               </button>
               <button
                 type="button"
                 className="btn btn-sm"
-                onClick={() => update((prev) => updateLog(prev, today, { waterMl: Math.max(0, water - 250) }))}
+                onClick={() =>
+                  update((prev) => updateLog(prev, today, { waterMl: Math.max(0, water - 250) }))
+                }
               >
                 −250 ml
               </button>
@@ -527,18 +570,30 @@ function ReviewWidget({ onGoReview }: { onGoReview?: () => void }) {
         </label>
         <label className="os-field">
           <span>卡在哪里？下次怎么绕过去</span>
-          <textarea rows={2} maxLength={500} value={block} onChange={(e) => setBlock(e.target.value)} />
+          <textarea
+            rows={2}
+            maxLength={500}
+            value={block}
+            onChange={(e) => setBlock(e.target.value)}
+          />
         </label>
         <label className="os-field">
           <span>明天醒来第一件事</span>
-          <textarea rows={2} maxLength={500} value={next} onChange={(e) => setNext(e.target.value)} />
+          <textarea
+            rows={2}
+            maxLength={500}
+            value={next}
+            onChange={(e) => setNext(e.target.value)}
+          />
         </label>
         <div className="os-actions">
           <button
             type="button"
             className="btn btn-primary"
             onClick={() => {
-              update((prev) => saveReview(prev, 'day', today, [win.trim(), block.trim(), next.trim()]));
+              update((prev) =>
+                saveReview(prev, 'day', today, [win.trim(), block.trim(), next.trim()]),
+              );
               setSaved(true);
               setOpen(false);
             }}
@@ -567,9 +622,7 @@ export default function Cockpit({ store, onGoTab }: Props) {
   return (
     <section className="cockpit" aria-label="今日驾驶舱">
       <div className="cockpit-bar">
-        <span className="cockpit-bar-title">
-          今日驾驶舱
-        </span>
+        <span className="cockpit-bar-title">今日驾驶舱</span>
         <button type="button" className="btn btn-sm" onClick={() => setLayoutOpen(true)}>
           调整首页
         </button>
@@ -648,4 +701,3 @@ export default function Cockpit({ store, onGoTab }: Props) {
     </section>
   );
 }
-

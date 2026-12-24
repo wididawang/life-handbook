@@ -1,0 +1,30 @@
+version: 2
+updates:
+  # 依赖：每周一检查一次，次版本/补丁合并成一个 PR，减少噪音。
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    groups:
+      minor-and-patch:
+        update-types:
+          - minor
+          - patch
+    ignore:
+      # Capacitor 主版本升级会联动 android/ 工程，升级时手动处理。
+      - dependency-name: '@capacitor/*'
+        update-types:
+          - version-update:semver-major
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      actions:
+        update-types:
+          - minor
+          - patch

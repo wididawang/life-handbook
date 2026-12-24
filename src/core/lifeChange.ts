@@ -24,7 +24,8 @@ function collect(logs: Record<string, LifeLog>, keys: DateKey[]): Period {
     if (typeof log.mood === 'number' && log.mood > 0) out.mood.push(log.mood);
     if (typeof log.exerciseMin === 'number' && log.exerciseMin > 0) out.exercise += log.exerciseMin;
     if (typeof log.studyMin === 'number' && log.studyMin > 0) out.study += log.studyMin;
-    if (Array.isArray(log.spend)) out.spend += log.spend.reduce((sum, item) => sum + (item.amount || 0), 0);
+    if (Array.isArray(log.spend))
+      out.spend += log.spend.reduce((sum, item) => sum + (item.amount || 0), 0);
   }
   return out;
 }
@@ -54,24 +55,34 @@ export function summarizeRecentChanges(
   if (modules.sleep && cur.sleep.length) {
     const now = avg(cur.sleep);
     const before = prev.sleep.length ? avg(prev.sleep) : now;
-    parts.push(`平均睡眠 ${one(now)} 小时，${prev.sleep.length ? diffText(now - before, '小时') : '开始有记录了'}`);
+    parts.push(
+      `平均睡眠 ${one(now)} 小时，${prev.sleep.length ? diffText(now - before, '小时') : '开始有记录了'}`,
+    );
   }
   if (modules.exercise && (cur.exercise || prev.exercise)) {
     const d = cur.exercise - prev.exercise;
-    parts.push(`运动 ${cur.exercise} 分钟，${prev.exercise ? diffText(d, '分钟') : cur.exercise ? '这周动起来了' : '比之前少了'}`);
+    parts.push(
+      `运动 ${cur.exercise} 分钟，${prev.exercise ? diffText(d, '分钟') : cur.exercise ? '这周动起来了' : '比之前少了'}`,
+    );
   }
   if (modules.mood && cur.mood.length) {
     const now = avg(cur.mood);
     const before = prev.mood.length ? avg(prev.mood) : now;
-    parts.push(`平均心情 ${one(now)} 分，${prev.mood.length ? diffText(now - before, '分', '高', '低') : '开始有记录了'}`);
+    parts.push(
+      `平均心情 ${one(now)} 分，${prev.mood.length ? diffText(now - before, '分', '高', '低') : '开始有记录了'}`,
+    );
   }
   if (modules.study && (cur.study || prev.study)) {
     const d = cur.study - prev.study;
-    parts.push(`学习 ${cur.study} 分钟，${prev.study ? diffText(d, '分钟') : cur.study ? '这周学起来了' : '比之前少了'}`);
+    parts.push(
+      `学习 ${cur.study} 分钟，${prev.study ? diffText(d, '分钟') : cur.study ? '这周学起来了' : '比之前少了'}`,
+    );
   }
   if (modules.spend && (cur.spend || prev.spend)) {
     const d = cur.spend - prev.spend;
-    parts.push(`记录支出 ${Math.round(cur.spend)} 元，${prev.spend ? diffText(d, '元') : cur.spend ? '开始记账了' : '比之前少了'}`);
+    parts.push(
+      `记录支出 ${Math.round(cur.spend)} 元，${prev.spend ? diffText(d, '元') : cur.spend ? '开始记账了' : '比之前少了'}`,
+    );
   }
 
   return parts.slice(0, 2).join('；');

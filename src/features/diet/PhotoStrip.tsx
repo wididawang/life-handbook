@@ -94,9 +94,18 @@ export default function PhotoStrip({
       {ids.map((id) => (
         <div key={id} className="photo-thumb">
           <button type="button" className="photo-open" onClick={() => setZoomed(urls[id] ?? null)}>
-            {urls[id] ? <img src={urls[id]} alt={label} /> : <span className="photo-loading">…</span>}
+            {urls[id] ? (
+              <img src={urls[id]} alt={label} />
+            ) : (
+              <span className="photo-loading">…</span>
+            )}
           </button>
-          <button type="button" className="photo-del" aria-label="删掉这张" onClick={() => void drop(id)}>
+          <button
+            type="button"
+            className="photo-del"
+            aria-label="删掉这张"
+            onClick={() => void drop(id)}
+          >
             ×
           </button>
         </div>
@@ -145,7 +154,12 @@ export default function PhotoStrip({
       )}
 
       {zoomed && (
-        <div className="photo-zoom" role="dialog" aria-label="看大图" onClick={() => setZoomed(null)}>
+        <div
+          className="photo-zoom"
+          role="dialog"
+          aria-label="看大图"
+          onClick={() => setZoomed(null)}
+        >
           <img src={zoomed} alt={label} />
         </div>
       )}

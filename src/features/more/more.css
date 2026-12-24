@@ -24,8 +24,8 @@
   min-height: 38px;
   flex: 1;
   transition:
-  border-color 0.16s ease,
-  box-shadow 0.16s ease;
+    border-color 0.16s ease,
+    box-shadow 0.16s ease;
 }
 
 .form-row input:focus,
@@ -194,7 +194,6 @@
   }
 }
 
-
 /* 意见框：同配色，能多写几行。 */
 .idea-box {
   display: block;
@@ -211,8 +210,8 @@
   resize: vertical;
   min-height: 96px;
   transition:
-  border-color 0.16s ease,
-  box-shadow 0.16s ease;
+    border-color 0.16s ease,
+    box-shadow 0.16s ease;
 }
 
 .idea-box:focus {
@@ -221,46 +220,45 @@
   box-shadow: 0 0 0 3px rgb(var(--accent-rgb) / 0.1);
 }
 
-html[data-theme="dark"] .idea-box {
-    background: var(--surface-2);
-    border-color: var(--border);
-    color: var(--ink);
-  }
+html[data-theme='dark'] .idea-box {
+  background: var(--surface-2);
+  border-color: var(--border);
+  color: var(--ink);
+}
 
-html[data-theme="dark"] .idea-box:focus {
-    border-color: var(--accent);
-    box-shadow: 0 0 0 3px rgb(var(--accent-rgb) / 0.16);
-  }
+html[data-theme='dark'] .idea-box:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgb(var(--accent-rgb) / 0.16);
+}
 
+html[data-theme='dark'] .form-row input[type='text'],
+html[data-theme='dark'] .form-row input[type='date'],
+html[data-theme='dark'] .form-row input[type='month'],
+html[data-theme='dark'] .quit-method input,
+html[data-theme='dark'] .data-actions input[type='month'] {
+  background: var(--surface-2);
+  border-color: var(--border);
+  color: var(--ink);
+}
 
-html[data-theme="dark"] .form-row input[type='text'],
-html[data-theme="dark"] .form-row input[type='date'],
-html[data-theme="dark"] .form-row input[type='month'],
-html[data-theme="dark"] .quit-method input,
-html[data-theme="dark"] .data-actions input[type='month'] {
-    background: var(--surface-2);
-    border-color: var(--border);
-    color: var(--ink);
-  }
+html[data-theme='dark'] .form-row input:focus,
+html[data-theme='dark'] .quit-method input:focus,
+html[data-theme='dark'] .data-actions input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgb(var(--accent-rgb) / 0.16);
+}
 
-html[data-theme="dark"] .form-row input:focus,
-html[data-theme="dark"] .quit-method input:focus,
-html[data-theme="dark"] .data-actions input:focus {
-    border-color: var(--accent);
-    box-shadow: 0 0 0 3px rgb(var(--accent-rgb) / 0.16);
-  }
+html[data-theme='dark'] .anni-item,
+html[data-theme='dark'] .quit-card {
+  background: linear-gradient(180deg, var(--surface), var(--surface));
+  border-color: var(--line);
+}
 
-html[data-theme="dark"] .anni-item,
-html[data-theme="dark"] .quit-card {
-    background: linear-gradient(180deg, var(--surface), var(--surface));
-    border-color: var(--line);
-  }
-
-html[data-theme="dark"] .btn-on {
-    background: linear-gradient(180deg, var(--accent), var(--accent-strong));
-    border-color: var(--accent-strong);
-    color: var(--surface);
-  }/* 页顶目录条：五张卡一屏放不下，给一条能点的跳转。 */
+html[data-theme='dark'] .btn-on {
+  background: linear-gradient(180deg, var(--accent), var(--accent-strong));
+  border-color: var(--accent-strong);
+  color: var(--surface);
+} /* 页顶目录条：五张卡一屏放不下，给一条能点的跳转。 */
 .jump-bar {
   display: flex;
   flex-wrap: wrap;
@@ -312,4 +310,6 @@ html[data-theme="dark"] .btn-on {
   align-items: flex-start;
 }
 
-.remind-tools .btn { align-self: flex-start; }
+.remind-tools .btn {
+  align-self: flex-start;
+}

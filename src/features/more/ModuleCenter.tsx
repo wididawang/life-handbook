@@ -51,7 +51,11 @@ export default function ModuleCenter() {
             );
           })}
         </div>
-        {note && <p className="hint role-note" role="status">{note}</p>}
+        {note && (
+          <p className="hint role-note" role="status">
+            {note}
+          </p>
+        )}
       </section>
 
       <section className="card" id="sec-modules" aria-label="模块中心">
@@ -60,7 +64,9 @@ export default function ModuleCenter() {
             <h3>功能模块</h3>
             <p className="hint">默认只开核心功能。需要哪个开哪个；关掉不删数据，随时能再开。</p>
           </div>
-          <span className="os-pill">{onCount} / {OPTIONAL_MODULES.length} 已开启</span>
+          <span className="os-pill">
+            {onCount} / {OPTIONAL_MODULES.length} 已开启
+          </span>
         </div>
         <ul className="module-list">
           {OPTIONAL_MODULES.map((m) => {

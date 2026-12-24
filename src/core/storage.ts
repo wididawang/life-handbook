@@ -4,7 +4,14 @@ import { checksumText } from './checksum';
 import { importLifeOs, loadLifeOs, type LifeOs } from './lifeos';
 import { collectPreferences, parsePreferences, type Preferences } from './preferences';
 import type { StateMeta } from './restore';
-import { emptyState, isObj, isValidPhotoId, normalizeState, parseStateText, type NormalizeResult } from './schema';
+import {
+  emptyState,
+  isObj,
+  isValidPhotoId,
+  normalizeState,
+  parseStateText,
+  type NormalizeResult,
+} from './schema';
 import { STORAGE_KEYS, type LifeState } from './types';
 
 /** 上次成功保存的元数据：只用来判断两份副本哪份更新，不参与业务逻辑。 */
@@ -102,7 +109,8 @@ export function loadState(): LoadResult {
   }
 
   const parsed = parseStateText(raw);
-  if (parsed.ok) return { ...normalizeState(JSON.parse(raw)), warnings: parsed.warnings, existed: true };
+  if (parsed.ok)
+    return { ...normalizeState(JSON.parse(raw)), warnings: parsed.warnings, existed: true };
   return {
     state: emptyState(),
     warnings: ['本地数据无法解析，已从空数据开始。原数据仍在浏览器里，先不要备份覆盖。'],
@@ -150,7 +158,7 @@ export function checkWebStateHealth(): { ok: boolean; existed: boolean } {
   if (IS_NATIVE) return { ok: true, existed: false };
   const store = safeStorage();
   if (!store) return { ok: true, existed: false };
-  let raw: string | null = null;
+  let raw: string | null;
   try {
     raw = store.getItem(STORAGE_KEYS.life);
   } catch {
@@ -159,7 +167,10 @@ export function checkWebStateHealth(): { ok: boolean; existed: boolean } {
   if (raw == null) return { ok: true, existed: false };
   if (parseStateText(raw).ok) return { ok: true, existed: true };
   try {
-    store.setItem('lc_corrupt_snapshot_v1', JSON.stringify({ at: new Date().toISOString(), local: raw }));
+    store.setItem(
+      'lc_corrupt_snapshot_v1',
+      JSON.stringify({ at: new Date().toISOString(), local: raw }),
+    );
   } catch {
     // 快照存不下也得停下来，原 raw 仍在原键里。
   }
@@ -214,7 +225,10 @@ export function backupPhotoIds(state: LifeState): string[] {
 }
 
 /** 带照片的备份：一个 JSON，图片按 dataURL 塞在 photos 里。照片多时文件会比较大。 */
-export async function exportBackupWithPhotos(state: LifeState, lifeOs: LifeOs = loadLifeOs()): Promise<string> {
+export async function exportBackupWithPhotos(
+  state: LifeState,
+  lifeOs: LifeOs = loadLifeOs(),
+): Promise<string> {
   const photos: Record<string, string> = {};
   for (const id of backupPhotoIds(state)) {
     const src = await readPhoto(id);
@@ -255,12 +269,15 @@ export type ImportResult =
   | { ok: false; error: string };
 
 /** 校验备份主体：旧备份直接铺字段，新备份包在 state 里。 */
-function validateBackupBody(parsed: Record<string, unknown>): { body: Record<string, unknown> } | { error: string } {
+function validateBackupBody(
+  parsed: Record<string, unknown>,
+): { body: Record<string, unknown> } | { error: string } {
   const wrapped = 'state' in parsed;
   const body = wrapped ? parsed.state : parsed;
   if (!isObj(body)) return { error: '备份内容应该是一个对象。' };
   for (const key of REQUIRED_FIELDS) {
-    if (!(key in body)) return { error: '备份缺少必要内容（打卡、任务或记录），先确认文件对不对。' };
+    if (!(key in body))
+      return { error: '备份缺少必要内容（打卡、任务或记录），先确认文件对不对。' };
   }
   if (!isObj(body.days) || !Array.isArray(body.tasks) || !isObj(body.notes)) {
     return { error: '备份的核心字段类型不对，可能文件损坏了。' };
@@ -296,7 +313,7 @@ export function precheckMainStateCapacity(state: LifeState): string | null {
   } catch {
     return '导入的数据无法序列化保存，已取消导入。';
   }
-  let oldChars = 0;
+  let oldChars: number;
   try {
     oldChars = store.getItem(STORAGE_KEYS.life)?.length ?? 0;
   } catch {
@@ -305,7 +322,7 @@ export function precheckMainStateCapacity(state: LifeState): string | null {
   // 覆盖写入时只占用「比原来多出来的那部分」空间，存量大小可以抵消。
   const delta = json.length - oldChars;
   if (delta <= 0) return null;
-  const mb = (json.length * 2 / 1048576).toFixed(1);
+  const mb = ((json.length * 2) / 1048576).toFixed(1);
   const probe = '__lc_import_capacity_probe__';
   try {
     store.setItem(probe, 'x'.repeat(delta));
@@ -322,7 +339,8 @@ export function precheckMainStateCapacity(state: LifeState): string | null {
 }
 
 export function importBackup(text: string): ImportResult {
-  const bytes = typeof TextEncoder !== 'undefined' ? new TextEncoder().encode(text).length : text.length;
+  const bytes =
+    typeof TextEncoder !== 'undefined' ? new TextEncoder().encode(text).length : text.length;
   if (bytes > MAX_IMPORT_BYTES) {
     return { ok: false, error: '这个文件超过 64 MB，多半不是手帐备份，先确认选对了文件。' };
   }
@@ -330,7 +348,10 @@ export function importBackup(text: string): ImportResult {
   try {
     parsed = JSON.parse(text);
   } catch {
-    return { ok: false, error: '文件内容不是有效的备份（JSON 解析失败），可能选错了文件或文件已损坏。' };
+    return {
+      ok: false,
+      error: '文件内容不是有效的备份（JSON 解析失败），可能选错了文件或文件已损坏。',
+    };
   }
   if (!isObj(parsed)) return { ok: false, error: '备份内容应该是一个对象。' };
   const checked = validateBackupBody(parsed);
@@ -341,7 +362,11 @@ export function importBackup(text: string): ImportResult {
   if (isObj(parsed.photos)) {
     let badPhotos = 0;
     for (const [id, src] of Object.entries(parsed.photos)) {
-      if (!isValidPhotoId(id) || typeof src !== 'string' || !/^data:image\/(jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(src)) {
+      if (
+        !isValidPhotoId(id) ||
+        typeof src !== 'string' ||
+        !/^data:image\/(jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(src)
+      ) {
         badPhotos += 1;
         continue;
       }
@@ -351,7 +376,11 @@ export function importBackup(text: string): ImportResult {
   }
   const normalized = normalizeState(checked.body);
   warnings.push(...normalized.warnings);
-  const rawLifeOs = isObj(parsed.lifeOs) ? parsed.lifeOs : isObj(checked.body.lifeOs) ? checked.body.lifeOs : null;
+  const rawLifeOs = isObj(parsed.lifeOs)
+    ? parsed.lifeOs
+    : isObj(checked.body.lifeOs)
+      ? checked.body.lifeOs
+      : null;
   const lifeOs = rawLifeOs ? importLifeOs(rawLifeOs) : undefined;
   const rawPrefs = isObj(parsed.preferences)
     ? parsed.preferences

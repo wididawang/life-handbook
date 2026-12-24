@@ -59,7 +59,7 @@ export function useLifeState(): LifeStore {
     pending.current = null;
     if (!next) return;
     writing.current = true;
-    let text = '';
+    let text: string;
     try {
       text = JSON.stringify(next);
     } catch {

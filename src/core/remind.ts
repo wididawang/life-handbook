@@ -24,7 +24,13 @@ export interface QuietRule {
   to: Clock;
 }
 
-export const QUIET_DEFAULT: QuietRule = { sat: true, sun: true, night: true, from: '22:00', to: '06:30' };
+export const QUIET_DEFAULT: QuietRule = {
+  sat: true,
+  sun: true,
+  night: true,
+  from: '22:00',
+  to: '06:30',
+};
 
 export function quietRule(): QuietRule {
   try {
@@ -81,7 +87,11 @@ export function quietAt(day: Date, atMin: number): boolean {
 }
 
 /** 静音只挡「没说要不要响」的块；用户在块上亲手开的闹钟，静音也让路。 */
-export function shouldRing(item: { remind?: 0 | 1; k?: string }, day: Date, atMin: number): boolean {
+export function shouldRing(
+  item: { remind?: 0 | 1; k?: string },
+  day: Date,
+  atMin: number,
+): boolean {
   if (!remindOn(item)) return false;
   if (item.remind === 1) return true;
   return !quietAt(day, atMin);
@@ -278,7 +288,7 @@ export function planNativeReminders(state: LifeState, base: Date = new Date()): 
   for (const day of days) {
     const dayKey = keyOf(day);
     const statuses = state.days[dayKey]?.st ?? {};
-    let items: ReturnType<typeof planFor> = [];
+    let items: ReturnType<typeof planFor>;
     try {
       items = planFor(state, day);
     } catch {
@@ -302,7 +312,10 @@ export function planNativeReminders(state: LifeState, base: Date = new Date()): 
   const items = all.slice(0, MAX_REMINDERS);
   const omitted = all.length - items.length;
   if (omitted > 0) {
-    logDiag('warn', `未来 7 天共 ${all.length} 条提醒，超过 ${MAX_REMINDERS} 条上限，${omitted} 条已截断`);
+    logDiag(
+      'warn',
+      `未来 7 天共 ${all.length} 条提醒，超过 ${MAX_REMINDERS} 条上限，${omitted} 条已截断`,
+    );
   }
   return { items, total: all.length, omitted };
 }

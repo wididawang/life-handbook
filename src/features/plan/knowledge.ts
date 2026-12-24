@@ -123,7 +123,10 @@ export async function refreshKnowledge(
   } catch {
     return {
       ...current,
-      message: current.source === 'offline' ? '没有网络，正在用离线知识包' : '没连上，继续用上次同步的版本',
+      message:
+        current.source === 'offline'
+          ? '没有网络，正在用离线知识包'
+          : '没连上，继续用上次同步的版本',
     };
   } finally {
     clearTimeout(timer);

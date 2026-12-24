@@ -96,9 +96,7 @@ export function TaskCard({
         <span className={`tag tag-${item.k}`}>{KIND[item.k]}</span>
         {item.cu && <span className="tag tag-custom">自定义</span>}
         {!live && <span className="tag tag-off">今天不排</span>}
-        {status && (
-          <span className={`tag tag-state tag-state-${status}`}>{ST[status]}</span>
-        )}
+        {status && <span className={`tag tag-state tag-state-${status}`}>{ST[status]}</span>}
         {running && !status && <span className="tag tag-now">正在进行</span>}
       </div>
 
@@ -135,7 +133,12 @@ export function TaskCard({
       </div>
 
       <div className="task-card-nav">
-        <button type="button" className="card-nav-btn" disabled={!canPrev || leaving} onClick={onPrev}>
+        <button
+          type="button"
+          className="card-nav-btn"
+          disabled={!canPrev || leaving}
+          onClick={onPrev}
+        >
           ‹ 上一张
         </button>
         <span className="task-card-hint">
@@ -145,7 +148,12 @@ export function TaskCard({
               ? '这张已定，可继续回看'
               : '定了才翻下一张'}
         </span>
-        <button type="button" className="card-nav-btn" disabled={!canNext || leaving} onClick={onNext}>
+        <button
+          type="button"
+          className="card-nav-btn"
+          disabled={!canNext || leaving}
+          onClick={onNext}
+        >
           下一张 ›
         </button>
       </div>

@@ -3,7 +3,13 @@ import { detachTask, setMin } from '../../core/mutations';
 import type { LifeStore } from '../../core/store';
 import { useTodayKey } from '../../core/useToday';
 import type { ToastAction } from '../../ui/Toast';
-import { checkedAtMs, loadKnowledge, onKnowledgeChange, refreshKnowledge, type KnowledgeState } from './knowledge';
+import {
+  checkedAtMs,
+  loadKnowledge,
+  onKnowledgeChange,
+  refreshKnowledge,
+  type KnowledgeState,
+} from './knowledge';
 import { analyzeWeek, applyAdvice, buildAdvice, summaryOf, type Advice } from './planner';
 import './plan.css';
 
@@ -112,7 +118,12 @@ export function AiPlanner({ store, onNotice }: Props) {
           <h2>这周哪里可以调</h2>
         </div>
         <div className="ai-tools">
-          <button type="button" className="btn btn-sm" onClick={() => void sync()} disabled={syncing}>
+          <button
+            type="button"
+            className="btn btn-sm"
+            onClick={() => void sync()}
+            disabled={syncing}
+          >
             {syncing ? '同步中…' : '更新知识包'}
           </button>
           <button
@@ -132,52 +143,52 @@ export function AiPlanner({ store, onNotice }: Props) {
       <div className="ai-body" id="ai-body" hidden={!open}>
         <p className="ai-summary">{summaryOf(stats)}</p>
 
-      <div className="ai-kpis">
-        <span>必做 {stats.mustPct}%</span>
-        <span>跳过 {stats.skipCount} 次</span>
-        <span>健身 {stats.workoutDays}/7</span>
-        <span>崩溃日 {stats.crashDays}</span>
-      </div>
+        <div className="ai-kpis">
+          <span>必做 {stats.mustPct}%</span>
+          <span>跳过 {stats.skipCount} 次</span>
+          <span>健身 {stats.workoutDays}/7</span>
+          <span>崩溃日 {stats.crashDays}</span>
+        </div>
 
-      <ul className="ai-list">
-        {advice.map((item) => {
-          const done = applied.includes(item.id);
-          return (
-            <li key={item.id} className={`ai-item ai-${item.tone}`}>
-              <div className="ai-item-head">
-                <h3>{item.title}</h3>
-                {done && <span className="ai-applied">已应用</span>}
-              </div>
-              <p className="ai-reason">{item.reason}</p>
-              <p className="ai-effect">{item.effect}</p>
-              {item.action && (
-                <div className="ai-actions">
-                  <button
-                    type="button"
-                    className="btn btn-sm btn-primary"
-                    disabled={done}
-                    onClick={() => use(item)}
-                  >
-                    {done ? '已写进计划' : '应用到计划'}
-                  </button>
+        <ul className="ai-list">
+          {advice.map((item) => {
+            const done = applied.includes(item.id);
+            return (
+              <li key={item.id} className={`ai-item ai-${item.tone}`}>
+                <div className="ai-item-head">
+                  <h3>{item.title}</h3>
+                  {done && <span className="ai-applied">已应用</span>}
                 </div>
-              )}
-            </li>
-          );
-        })}
-      </ul>
+                <p className="ai-reason">{item.reason}</p>
+                <p className="ai-effect">{item.effect}</p>
+                {item.action && (
+                  <div className="ai-actions">
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-primary"
+                      disabled={done}
+                      onClick={() => use(item)}
+                    >
+                      {done ? '已写进计划' : '应用到计划'}
+                    </button>
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
 
-      <p className="ai-foot">
-        知识包 v{kb.pack.version} · {sourceLabel}
-        {kb.checkedAt && (
-          <>
-            <br />
-            <span className="nowrap">上次同步 {kb.checkedAt}</span>
-          </>
-        )}
-        <br />
-        建议由本地规则引擎根据你的真实打卡算出，断网也能用。
-      </p>
+        <p className="ai-foot">
+          知识包 v{kb.pack.version} · {sourceLabel}
+          {kb.checkedAt && (
+            <>
+              <br />
+              <span className="nowrap">上次同步 {kb.checkedAt}</span>
+            </>
+          )}
+          <br />
+          建议由本地规则引擎根据你的真实打卡算出，断网也能用。
+        </p>
       </div>
     </section>
   );

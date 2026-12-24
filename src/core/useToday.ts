@@ -14,11 +14,14 @@ export function useTodayKey(): string {
     function schedule(): void {
       const now = new Date();
       const nextMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
-      timer = window.setTimeout(() => {
-        const next = keyOf(new Date());
-        setKey((prev) => (prev === next ? prev : next));
-        schedule();
-      }, nextMidnight.getTime() - now.getTime() + 1000);
+      timer = window.setTimeout(
+        () => {
+          const next = keyOf(new Date());
+          setKey((prev) => (prev === next ? prev : next));
+          schedule();
+        },
+        nextMidnight.getTime() - now.getTime() + 1000,
+      );
     }
 
     schedule();

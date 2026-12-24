@@ -130,21 +130,25 @@ export default function NotesPage({ store }: { store: LifeStore }) {
   const groups = useMemo(() => {
     const keyword = query.trim().toLowerCase();
     const start = spanStart(today, span);
-    return Object.keys(state.notes)
-      .filter((key) => state.notes[key].length)
-      // 日期键就是 YYYY-MM-DD，字符串比大小等于比日期，不用造 Date。
-      .filter((key) => !start || key >= start)
-      .sort((a, b) => b.localeCompare(a))
-      .map((key) => ({
-        key,
-        notes: [...state.notes[key]].reverse().filter((note) => {
-          if (favOnly && !os.favNotes.includes(note.id)) return false;
-          if (filterTag && note.tag !== filterTag) return false;
-          if (!keyword) return true;
-          return note.text.toLowerCase().includes(keyword) || note.tag.toLowerCase().includes(keyword);
-        }),
-      }))
-      .filter((group) => group.notes.length);
+    return (
+      Object.keys(state.notes)
+        .filter((key) => state.notes[key].length)
+        // 日期键就是 YYYY-MM-DD，字符串比大小等于比日期，不用造 Date。
+        .filter((key) => !start || key >= start)
+        .sort((a, b) => b.localeCompare(a))
+        .map((key) => ({
+          key,
+          notes: [...state.notes[key]].reverse().filter((note) => {
+            if (favOnly && !os.favNotes.includes(note.id)) return false;
+            if (filterTag && note.tag !== filterTag) return false;
+            if (!keyword) return true;
+            return (
+              note.text.toLowerCase().includes(keyword) || note.tag.toLowerCase().includes(keyword)
+            );
+          }),
+        }))
+        .filter((group) => group.notes.length)
+    );
   }, [state.notes, query, filterTag, span, today, favOnly, os.favNotes]);
 
   const total = groups.reduce((sum, group) => sum + group.notes.length, 0);
@@ -166,7 +170,9 @@ export default function NotesPage({ store }: { store: LifeStore }) {
       setNotice('先写一句');
       return;
     }
-    update((prev) => addNote(prev, today, value.slice(0, MAX_NOTE), tag, nowClock(), pic ?? undefined));
+    update((prev) =>
+      addNote(prev, today, value.slice(0, MAX_NOTE), tag, nowClock(), pic ?? undefined),
+    );
     setText('');
     setTag('');
     setPic(null);
@@ -229,7 +235,9 @@ export default function NotesPage({ store }: { store: LifeStore }) {
               className="chip"
               onClick={() => {
                 setTag(tpl.tag);
-                setText((prev) => (prev.trim() ? `${prev.trimEnd()}\n${tpl.scaffold}` : tpl.scaffold));
+                setText((prev) =>
+                  prev.trim() ? `${prev.trimEnd()}\n${tpl.scaffold}` : tpl.scaffold,
+                );
               }}
             >
               {tpl.title}
@@ -369,10 +377,10 @@ export default function NotesPage({ store }: { store: LifeStore }) {
           {favOnly
             ? '还没有收藏的记录，点记录旁边的星星就能收进来。'
             : query.trim()
-            ? '没有符合条件的记录，换个词试试。'
-            : span !== 'all'
-              ? '这段时间还没有记录，换成「全部」看看。'
-              : '还没有记录，写下第一句试试。'}
+              ? '没有符合条件的记录，换个词试试。'
+              : span !== 'all'
+                ? '这段时间还没有记录，换成「全部」看看。'
+                : '还没有记录，写下第一句试试。'}
         </p>
       )}
 
@@ -422,7 +430,11 @@ export default function NotesPage({ store }: { store: LifeStore }) {
                         >
                           保存
                         </button>
-                        <button type="button" className="btn btn-sm" onClick={() => setEditing(null)}>
+                        <button
+                          type="button"
+                          className="btn btn-sm"
+                          onClick={() => setEditing(null)}
+                        >
                           取消
                         </button>
                       </div>
@@ -439,7 +451,11 @@ export default function NotesPage({ store }: { store: LifeStore }) {
                       <button
                         type="button"
                         className="btn btn-sm"
-                        aria-label={os.favNotes.includes(note.id) ? `取消收藏 ${note.hm} 的记录` : `收藏 ${note.hm} 的记录`}
+                        aria-label={
+                          os.favNotes.includes(note.id)
+                            ? `取消收藏 ${note.hm} 的记录`
+                            : `收藏 ${note.hm} 的记录`
+                        }
                         aria-pressed={os.favNotes.includes(note.id)}
                         onClick={() => updateLife((prev) => toggleFavNote(prev, note.id))}
                       >
@@ -478,7 +494,11 @@ export default function NotesPage({ store }: { store: LifeStore }) {
 
       {groups.length > visible.length && (
         <div className="form-actions">
-          <button type="button" className="btn" onClick={() => setShownDays((days) => days + PAGE_DAYS)}>
+          <button
+            type="button"
+            className="btn"
+            onClick={() => setShownDays((days) => days + PAGE_DAYS)}
+          >
             加载更早的记录（还有 {groups.length - visible.length} 天）
           </button>
         </div>

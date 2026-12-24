@@ -40,7 +40,14 @@ describe('lifeos defaults & layout', () => {
     const os = emptyLifeOs();
     expect(os.modules).toEqual(DEFAULT_MODULES);
     expect(Object.values(os.modules).every((v) => v === false)).toBe(true);
-    expect(os.layout.widgets.map((w) => w.id)).toEqual(['focus', 'goals', 'habits', 'life', 'review', 'timeline']);
+    expect(os.layout.widgets.map((w) => w.id)).toEqual([
+      'focus',
+      'goals',
+      'habits',
+      'life',
+      'review',
+      'timeline',
+    ]);
     expect(os.layout.widgets.every((w) => w.visible)).toBe(true);
   });
 
@@ -71,16 +78,31 @@ describe('lifeos defaults & layout', () => {
     os = setWidgetVisible(os, 'habits', false);
     expect(os.layout.widgets.find((w) => w.id === 'habits')?.visible).toBe(false);
     os = resetWidgets(os);
-    expect(os.layout.widgets.map((w) => w.id)).toEqual(['focus', 'goals', 'habits', 'life', 'review', 'timeline']);
+    expect(os.layout.widgets.map((w) => w.id)).toEqual([
+      'focus',
+      'goals',
+      'habits',
+      'life',
+      'review',
+      'timeline',
+    ]);
     expect(os.layout.widgets.every((w) => w.visible)).toBe(true);
   });
 
   it('normalizes broken raw data back to safe defaults', () => {
     const os = normalizeLifeOs({
       modules: { mood: true, spend: 'yes' },
-      layout: { widgets: [{ id: 'goalz', visible: true }, { id: 'goals', visible: false }] },
+      layout: {
+        widgets: [
+          { id: 'goalz', visible: true },
+          { id: 'goals', visible: false },
+        ],
+      },
       tasks: [{ title: '' }, { id: 't1', title: '保留', status: 'weird' }],
-      logs: { '2026-12-18': { mood: 99, spend: [{ amount: -1 }, { amount: 12, category: '吃饭' }] }, bad: {} },
+      logs: {
+        '2026-12-18': { mood: 99, spend: [{ amount: -1 }, { amount: 12, category: '吃饭' }] },
+        bad: {},
+      },
     });
     expect(os.modules.mood).toBe(true);
     expect(os.modules.spend).toBe(false);
@@ -118,7 +140,11 @@ describe('lifeos tasks, goals & projects', () => {
   });
 
   it('computes goal progress from milestones and linked tasks', () => {
-    let os = addOsGoal(emptyLifeOs(), { title: '减脂 5 公斤', startDate: '2026-12-01', milestones: ['戒奶茶', '每周跑三次'] });
+    let os = addOsGoal(emptyLifeOs(), {
+      title: '减脂 5 公斤',
+      startDate: '2026-12-01',
+      milestones: ['戒奶茶', '每周跑三次'],
+    });
     const goal = os.goals[0];
     os = toggleGoalMilestone(os, goal.id, goal.milestones[0].id);
     os = addOsTask(os, { title: '跑步', goalId: goal.id });

@@ -43,7 +43,9 @@ function Scale({
           </button>
         ))}
       </div>
-      <span className="hint lifepanel-scale-word">{value ? (words ? words[value] : `${value} / 5`) : '还没选'}</span>
+      <span className="hint lifepanel-scale-word">
+        {value ? (words ? words[value] : `${value} / 5`) : '还没选'}
+      </span>
     </div>
   );
 }
@@ -163,7 +165,12 @@ export default function LifePanel() {
         <section className="card lifepanel-card">
           <h3>现在的状态</h3>
           <p className="hint">凭感觉选，没有对错；只存在这台设备里。</p>
-          <Scale label="心情" value={log.mood} words={MOOD_WORDS} onChange={(v) => set({ mood: v })} />
+          <Scale
+            label="心情"
+            value={log.mood}
+            words={MOOD_WORDS}
+            onChange={(v) => set({ mood: v })}
+          />
           <Scale label="精力" value={log.energy} onChange={(v) => set({ energy: v })} />
           <Scale label="压力" value={log.stress} onChange={(v) => set({ stress: v })} />
         </section>
@@ -173,9 +180,20 @@ export default function LifePanel() {
         <section className="card lifepanel-card">
           <h3>睡眠</h3>
           <div className="os-row">
-            <NumberField label="睡了多久" value={log.sleepHours} unit="小时" step={0.5} max={24} onChange={(v) => set({ sleepHours: v })} />
+            <NumberField
+              label="睡了多久"
+              value={log.sleepHours}
+              unit="小时"
+              step={0.5}
+              max={24}
+              onChange={(v) => set({ sleepHours: v })}
+            />
           </div>
-          <Scale label="睡醒感受" value={log.sleepQuality} onChange={(v) => set({ sleepQuality: v })} />
+          <Scale
+            label="睡醒感受"
+            value={log.sleepQuality}
+            onChange={(v) => set({ sleepQuality: v })}
+          />
         </section>
       )}
 
@@ -188,14 +206,24 @@ export default function LifePanel() {
                 key={m}
                 type="button"
                 className="os-chip"
-                onClick={() => set({ exerciseMin: (log.exerciseMin ?? 0) + m, exerciseType: log.exerciseType || '走路' })}
+                onClick={() =>
+                  set({
+                    exerciseMin: (log.exerciseMin ?? 0) + m,
+                    exerciseType: log.exerciseType || '走路',
+                  })
+                }
               >
                 +{m} 分钟
               </button>
             ))}
           </div>
           <div className="os-row">
-            <NumberField label="今天运动" value={log.exerciseMin} unit="分钟" onChange={(v) => set({ exerciseMin: v })} />
+            <NumberField
+              label="今天运动"
+              value={log.exerciseMin}
+              unit="分钟"
+              onChange={(v) => set({ exerciseMin: v })}
+            />
             <label className="os-field">
               <span>做了什么</span>
               <input
@@ -213,8 +241,19 @@ export default function LifePanel() {
         <section className="card lifepanel-card">
           <h3>学习与阅读</h3>
           <div className="os-row">
-            <NumberField label="学习" value={log.studyMin} unit="分钟" onChange={(v) => set({ studyMin: v })} />
-            <NumberField label="阅读" value={log.readingPages} unit="页" max={5000} onChange={(v) => set({ readingPages: v })} />
+            <NumberField
+              label="学习"
+              value={log.studyMin}
+              unit="分钟"
+              onChange={(v) => set({ studyMin: v })}
+            />
+            <NumberField
+              label="阅读"
+              value={log.readingPages}
+              unit="页"
+              max={5000}
+              onChange={(v) => set({ readingPages: v })}
+            />
           </div>
         </section>
       )}
@@ -276,7 +315,11 @@ export default function LifePanel() {
             </div>
             <label className="os-field">
               <span>备注（选填）</span>
-              <input maxLength={100} value={spendNote} onChange={(e) => setSpendNote(e.target.value)} />
+              <input
+                maxLength={100}
+                value={spendNote}
+                onChange={(e) => setSpendNote(e.target.value)}
+              />
             </label>
             <button type="submit" className="btn btn-primary" disabled={!(Number(amount) > 0)}>
               记一笔
@@ -309,7 +352,9 @@ export default function LifePanel() {
         </section>
       )}
 
-      <p className="hint lifepanel-note">生活记录只做自我观察，不作医疗建议；模块随时可在「更多 → 模块中心」关闭。</p>
+      <p className="hint lifepanel-note">
+        生活记录只做自我观察，不作医疗建议；模块随时可在「更多 → 模块中心」关闭。
+      </p>
     </div>
   );
 }

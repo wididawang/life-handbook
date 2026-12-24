@@ -14,8 +14,7 @@ import type {
 } from './types';
 import { hm, toMin, weekdayOf } from './time';
 
-export const baseTable = (table: PlanTable): ScheduleItem[] =>
-  table === 'rest' ? RS : WK;
+export const baseTable = (table: PlanTable): ScheduleItem[] => (table === 'rest' ? RS : WK);
 
 /** 哪几天算休息日由用户定：单休的人只留周日，周六就按工作日表走。 */
 export const tableFor = (d: Date, restDays: Weekday[] = [0, 6]): PlanTable =>
@@ -44,15 +43,13 @@ export function partOf(clock: Clock): DayPart {
   return 'night';
 }
 
-export const isMust = (item: { k?: TaskKind }): boolean =>
-  item.k === 'core' || item.k === 'hard';
+export const isMust = (item: { k?: TaskKind }): boolean => item.k === 'core' || item.k === 'hard';
 
-const byStart = (a: { s: string }, b: { s: string }): number =>
-  toMin(a.s) - toMin(b.s);
+const byStart = (a: { s: string }, b: { s: string }): number => toMin(a.s) - toMin(b.s);
 
 /** [start, start+duration) 是否压到这一块上；跨零点的块按「接着排到次日」算。 */
 const overlaps = (item: { s: string; e: string }, start: number, duration: number): boolean => {
-  let a = toMin(item.s);
+  const a = toMin(item.s);
   let b = toMin(item.e);
   if (b < a) b += 1440;
   return start < b && a < start + duration;
@@ -106,8 +103,7 @@ export function planFor(state: LifeState, d: Date): PlanItem[] {
   return list.sort(byStart);
 }
 
-export const recordOf = (state: LifeState, key: string): DayRecord =>
-  state.days[key] ?? {};
+export const recordOf = (state: LifeState, key: string): DayRecord => state.days[key] ?? {};
 
 export const statusOf = (state: LifeState, key: string, id: string): TaskStatus | undefined =>
   state.days[key]?.st?.[id];

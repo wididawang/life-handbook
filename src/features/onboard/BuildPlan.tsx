@@ -47,7 +47,8 @@ function Row({
     if (start !== item.s) patch.s = start;
     if (end !== item.e) patch.e = end;
     if (kind !== item.k) patch.k = kind;
-    if (Object.keys(patch).length) store.update((prev) => updatePlanEdit(prev, table, item.id, patch));
+    if (Object.keys(patch).length)
+      store.update((prev) => updatePlanEdit(prev, table, item.id, patch));
     onClose();
   };
 
@@ -85,7 +86,11 @@ function Row({
       <div className="wb-times">
         <TimeField value={start} title="开始时间" onChange={setStart} />
         <TimeField value={end} title="结束时间" onChange={setEnd} />
-        <select value={kind} onChange={(e) => setKind(e.target.value as TaskKind)} aria-label="性质">
+        <select
+          value={kind}
+          onChange={(e) => setKind(e.target.value as TaskKind)}
+          aria-label="性质"
+        >
           {KIND_KEYS.map((k) => (
             <option key={k} value={k}>
               {KIND[k]}
@@ -199,9 +204,7 @@ export default function BuildPlan({ store, onDone }: Props) {
   const toggleHabit = (id: HabitId): void =>
     setAnswers((prev) => ({
       ...prev,
-      habits: prev.habits.includes(id)
-        ? prev.habits.filter((x) => x !== id)
-        : [...prev.habits, id],
+      habits: prev.habits.includes(id) ? prev.habits.filter((x) => x !== id) : [...prev.habits, id],
     }));
 
   /** 进第四屏时先按答案长出一张表，后面的改动都只是在这张表上微调。 */
@@ -318,7 +321,9 @@ export default function BuildPlan({ store, onDone }: Props) {
                 </button>
               ))}
             </div>
-            <p className="hint">哪块不对就点「改」；缺什么就「再加一块」。以后在「计划」页也能随时改。</p>
+            <p className="hint">
+              哪块不对就点「改」；缺什么就「再加一块」。以后在「计划」页也能随时改。
+            </p>
             <BlockListEditor store={store} table={table} />
           </div>
         )}

@@ -62,7 +62,13 @@ function PhotoWall({ items }: { items: WallItem[] }) {
         })}
       </div>
       {big && (
-        <div className="photo-mask" data-cat-cover onClick={() => setBig(null)} role="dialog" aria-label="看大图">
+        <div
+          className="photo-mask"
+          data-cat-cover
+          onClick={() => setBig(null)}
+          role="dialog"
+          aria-label="看大图"
+        >
           <img src={big} alt="" />
         </div>
       )}
@@ -89,8 +95,7 @@ export default function ReviewPage({ store }: { store: LifeStore }) {
   const weekStart = startOfWeek(reference);
   const weekEnd = addDays(weekStart, 6);
   // 往后翻没有意义：本周已经是最后一页，所以「›」到顶就停，并允许一键回到本周。
-  const weekTitle =
-    offset === 0 ? '这一周' : offset === -1 ? '上一周' : `${-offset} 周前`;
+  const weekTitle = offset === 0 ? '这一周' : offset === -1 ? '上一周' : `${-offset} 周前`;
   const { totalMust, doneMust, modules, days } = review;
   const best = modules[0];
   const worst = modules[modules.length - 1];
@@ -141,11 +146,7 @@ export default function ReviewPage({ store }: { store: LifeStore }) {
             </h3>
           </div>
           <div className="date-nav">
-            <button
-              type="button"
-              aria-label="上一周"
-              onClick={() => setOffset((prev) => prev - 1)}
-            >
+            <button type="button" aria-label="上一周" onClick={() => setOffset((prev) => prev - 1)}>
               ‹
             </button>
             <button
@@ -198,7 +199,9 @@ export default function ReviewPage({ store }: { store: LifeStore }) {
               : compare.delta > 0
                 ? `高 ${compare.delta} 个百分点`
                 : `低 ${-compare.delta} 个百分点`}
-            {compare.days < 7 && <span className="review-compare-note">（都只算前 {compare.days} 天）</span>}
+            {compare.days < 7 && (
+              <span className="review-compare-note">（都只算前 {compare.days} 天）</span>
+            )}
           </p>
         )}
         {(streak >= 2 || (skipped && skipped.n >= 2)) && (
@@ -252,7 +255,10 @@ export default function ReviewPage({ store }: { store: LifeStore }) {
                     </span>
                   </div>
                   <div className="progress">
-                    <div className={`progress-fill progress-${tone}`} style={{ width: `${pctValue}%` }} />
+                    <div
+                      className={`progress-fill progress-${tone}`}
+                      style={{ width: `${pctValue}%` }}
+                    />
                   </div>
                 </div>
               );

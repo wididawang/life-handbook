@@ -17,7 +17,7 @@ export default function TemplateCenter() {
 
   const list = useMemo(() => templatesByPack(pack), [pack]);
 
-  const useTemplate = (id: string): void => {
+  const applyTemplate = (id: string): void => {
     const tpl = LIFE_TEMPLATES.find((t) => t.id === id);
     if (!tpl) return;
     update((prev) =>
@@ -80,7 +80,7 @@ export default function TemplateCenter() {
                     {tpl.scene} · {tpl.minutes} 分钟 · {packTitle(tpl.pack)}
                   </span>
                 </button>
-                <button type="button" className="btn btn-sm" onClick={() => useTemplate(tpl.id)}>
+                <button type="button" className="btn btn-sm" onClick={() => applyTemplate(tpl.id)}>
                   用这个
                 </button>
               </div>
@@ -141,13 +141,28 @@ export default function TemplateCenter() {
         <div className="template-create">
           <label className="os-field">
             <span>模板名字</span>
-            <input maxLength={80} value={title} placeholder="例如：我的周日整理" onChange={(e) => setTitle(e.target.value)} />
+            <input
+              maxLength={80}
+              value={title}
+              placeholder="例如：我的周日整理"
+              onChange={(e) => setTitle(e.target.value)}
+            />
           </label>
           <label className="os-field">
             <span>内容（会放进任务备注）</span>
-            <textarea rows={3} maxLength={2000} value={body} onChange={(e) => setBody(e.target.value)} />
+            <textarea
+              rows={3}
+              maxLength={2000}
+              value={body}
+              onChange={(e) => setBody(e.target.value)}
+            />
           </label>
-          <button type="button" className="btn btn-sm" disabled={!title.trim() || !body.trim()} onClick={saveOwn}>
+          <button
+            type="button"
+            className="btn btn-sm"
+            disabled={!title.trim() || !body.trim()}
+            onClick={saveOwn}
+          >
             保存为模板
           </button>
         </div>

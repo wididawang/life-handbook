@@ -77,7 +77,9 @@ function check(name, ok, detail = '') {
 
 async function openTab(page, url) {
   await page.goto(url, { waitUntil: 'load' });
-  await page.waitForFunction(() => document.getElementById('boot') === null, null, { timeout: 20000 });
+  await page.waitForFunction(() => document.getElementById('boot') === null, null, {
+    timeout: 20000,
+  });
   await page.waitForLoadState('networkidle').catch(() => {});
 }
 
@@ -94,7 +96,10 @@ async function main() {
   });
 
   try {
-    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'zh-CN' });
+    const context = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      locale: 'zh-CN',
+    });
     const page = await context.newPage();
     // 离线缓存会让人看到上一版资源，这里直接掐掉，测的是 dist 本身
     await page.route('**/sw.js', (route) => route.abort());
@@ -120,10 +125,10 @@ async function main() {
     await page.locator('textarea').first().fill(TEXT);
     await page.getByRole('button', { name: '记下来' }).click();
     await page.waitForTimeout(400);
-    check('刚写的记录出现在列表里', await page.getByText(TEXT, { exact: true }).count() > 0);
+    check('刚写的记录出现在列表里', (await page.getByText(TEXT, { exact: true }).count()) > 0);
 
     await openTab(page, `${base}/?tab=note`);
-    check('刷新后记录还在', await page.getByText(TEXT, { exact: true }).count() > 0);
+    check('刷新后记录还在', (await page.getByText(TEXT, { exact: true }).count()) > 0);
 
     // 2. 收起一张卡 → 刷新 → 还是收着的
     await openTab(page, `${base}/?tab=more`);
@@ -133,7 +138,10 @@ async function main() {
     await foldButton.click();
     await page.waitForTimeout(300);
     const after = await remindCard.getAttribute('class');
-    check('点一下能收起卡片', Boolean(before?.includes('is-folded')) !== Boolean(after?.includes('is-folded')));
+    check(
+      '点一下能收起卡片',
+      Boolean(before?.includes('is-folded')) !== Boolean(after?.includes('is-folded')),
+    );
 
     await openTab(page, `${base}/?tab=more`);
     const reloaded = await page.locator('#sec-remind').getAttribute('class');
@@ -151,13 +159,20 @@ async function main() {
     const okBox = await page.locator('.tw-ok').boundingBox();
     const vh = page.viewportSize()?.height ?? 0;
     const okBottom = okBox ? okBox.y + okBox.height : -1;
-    check('时间滚轮的确定键在屏幕内', okBottom > 0 && okBottom <= vh, `底边 ${Math.round(okBottom)} / 屏高 ${vh}`);
+    check(
+      '时间滚轮的确定键在屏幕内',
+      okBottom > 0 && okBottom <= vh,
+      `底边 ${Math.round(okBottom)} / 屏高 ${vh}`,
+    );
     await page.locator('.tw-ok').click();
     await page.waitForTimeout(300);
     check('点确定后滚轮关掉', (await page.locator('.tw-mask').count()) === 0);
 
     // 建表向导里点时间也要弹出来：滚轮当初被弹层盖住，点了没反应
-    const wizard = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'zh-CN' });
+    const wizard = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      locale: 'zh-CN',
+    });
     const wp = await wizard.newPage();
     await wp.route('**/sw.js', (route) => route.abort());
     await wp.addInitScript(() => {
@@ -175,8 +190,15 @@ async function main() {
     await wp.waitForTimeout(200);
     await wp.locator('.tf-btn').first().click();
     await wp.waitForTimeout(300);
-    const wz = await wp.locator('.tw-mask').evaluate((el) => Number(getComputedStyle(el).zIndex)).catch(() => 0);
-    check('向导里点时间弹得出来', (await wp.locator('.tw-mask').count()) === 1 && wz >= 60, `层级 ${wz}`);
+    const wz = await wp
+      .locator('.tw-mask')
+      .evaluate((el) => Number(getComputedStyle(el).zIndex))
+      .catch(() => 0);
+    check(
+      '向导里点时间弹得出来',
+      (await wp.locator('.tw-mask').count()) === 1 && wz >= 60,
+      `层级 ${wz}`,
+    );
     await wizard.close();
 
     // 4. 饮食页点菜名就能改这一餐，不用滚回顶部找「编辑」
@@ -219,7 +241,10 @@ async function main() {
     await context.close();
 
     // 4. 安卓 WebView 里没有 Notification 这个对象，到这里必须照样能打开
-    const bare = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'zh-CN' });
+    const bare = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      locale: 'zh-CN',
+    });
     const barePage = await bare.newPage();
     await barePage.route('**/sw.js', (route) => route.abort());
     await barePage.addInitScript(() => {
@@ -249,7 +274,10 @@ async function main() {
     await bare.close();
 
     // 5. 每天都该主动问一句「今天的表」：首日给「排一张」，次日照昨天的来
-    const fresh = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'zh-CN' });
+    const fresh = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      locale: 'zh-CN',
+    });
     const freshPage = await fresh.newPage();
     await freshPage.route('**/sw.js', (route) => route.abort());
     await freshPage.addInitScript(() => {
@@ -300,7 +328,9 @@ async function main() {
     await freshPage.waitForTimeout(400);
     check(
       '今天页没有猫元素',
-      (await freshPage.locator('.cat-bowl, .cat-face, .cat-companion, .cat-crew, .brand-cat, .cat-deco').count()) === 0,
+      (await freshPage
+        .locator('.cat-bowl, .cat-face, .cat-companion, .cat-crew, .brand-cat, .cat-deco')
+        .count()) === 0,
     );
     check('今天页有必做进度环', (await freshPage.locator('.hero-ring').count()) === 1);
     check('五个页签都是普通线性图标', (await freshPage.locator('.tab svg.tab-ico').count()) === 5);
@@ -310,12 +340,14 @@ async function main() {
     await freshPage.waitForTimeout(300);
     check('更多里能重看上手', (await freshPage.locator('.tips-card').count()) === 1);
 
-
     await fresh.close();
 
     // 6. PWA 安装条件 + 离线烟测：注册 SW → 激活接管 → 断网 → 重开
     // 前面几段把 sw.js 掐掉了（测 dist 本身），这一段反过来，专门测「装了 SW 之后断网还能不能用」。
-    const installCtx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'zh-CN' });
+    const installCtx = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      locale: 'zh-CN',
+    });
     const installPage = await installCtx.newPage();
     await installPage.addInitScript(() => {
       try {
@@ -342,7 +374,9 @@ async function main() {
       const data = await res.json();
       const iconResults = [];
       for (const icon of data.icons ?? []) {
-        const r = await fetch(new URL(icon.src, new URL(href, location.href)), { cache: 'no-store' });
+        const r = await fetch(new URL(icon.src, new URL(href, location.href)), {
+          cache: 'no-store',
+        });
         iconResults.push({ src: icon.src, status: r.status });
       }
       return { ok: true, data, iconResults };
@@ -352,7 +386,9 @@ async function main() {
       const d = installInfo.data;
       check(
         'manifest 有 name / start_url / display',
-        Boolean(d.name && d.start_url && ['standalone', 'fullscreen', 'minimal-ui'].includes(d.display)),
+        Boolean(
+          d.name && d.start_url && ['standalone', 'fullscreen', 'minimal-ui'].includes(d.display),
+        ),
         `${d.name} · ${d.display}`,
       );
       const icons = installInfo.iconResults;
@@ -370,13 +406,15 @@ async function main() {
     // 6b. 注册 SW → 激活并接管页面
     const swState = await installPage
       .evaluate(async () => {
-        if (!('serviceWorker' in navigator)) return { ok: false, active: false, keys: [], cached: 0, reason: '没有 serviceWorker' };
+        if (!('serviceWorker' in navigator))
+          return { ok: false, active: false, keys: [], cached: 0, reason: '没有 serviceWorker' };
         const reg = await Promise.race([
           navigator.serviceWorker.ready,
           new Promise((resolve) => setTimeout(() => resolve(null), 20000)),
         ]);
         if (!reg) return { ok: false, active: false, keys: [], cached: 0, reason: 'SW ready 超时' };
-        if (!navigator.serviceWorker.controller && reg.waiting) reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+        if (!navigator.serviceWorker.controller && reg.waiting)
+          reg.waiting.postMessage({ type: 'SKIP_WAITING' });
         for (let i = 0; i < 60 && !navigator.serviceWorker.controller; i += 1) {
           await new Promise((r) => setTimeout(r, 250));
         }
@@ -386,7 +424,12 @@ async function main() {
           const cache = await caches.open(keys[keys.length - 1]);
           cached = (await cache.keys()).length;
         }
-        return { ok: Boolean(navigator.serviceWorker.controller), active: Boolean(reg.active), keys, cached };
+        return {
+          ok: Boolean(navigator.serviceWorker.controller),
+          active: Boolean(reg.active),
+          keys,
+          cached,
+        };
       })
       .catch((error) => ({ ok: false, active: false, keys: [], cached: 0, reason: String(error) }));
     check(
@@ -398,7 +441,9 @@ async function main() {
     // 6c. 清单里的分包必须全部进了缓存（有幽灵 chunk / 404，这一步或上一步会红）
     const cachedInfo = await installPage
       .evaluate(async () => {
-        const manifest = await fetch('./precache-manifest.json', { cache: 'no-store' }).then((r) => r.json());
+        const manifest = await fetch('./precache-manifest.json', { cache: 'no-store' }).then((r) =>
+          r.json(),
+        );
         const keys = (await caches.keys()).filter((key) => key.startsWith('life-handbook-'));
         if (!keys.length) return { total: 0, missing: ['没有缓存'] };
         const cache = await caches.open(keys[keys.length - 1]);
@@ -423,7 +468,9 @@ async function main() {
     let offlineAsset = 0;
     try {
       await installPage.reload({ waitUntil: 'load', timeout: 15000 });
-      await installPage.waitForFunction(() => document.getElementById('boot') === null, null, { timeout: 15000 });
+      await installPage.waitForFunction(() => document.getElementById('boot') === null, null, {
+        timeout: 15000,
+      });
       offlineTabs = await installPage.locator('.tab').count();
       offlineOpened = (await installPage.locator('.today-brief').count()) === 1;
       const scriptSrc = await installPage.evaluate(() => {
@@ -458,6 +505,3 @@ async function main() {
 }
 
 await main();
-
-
-

@@ -158,9 +158,15 @@ function restEdits(a: PlanAnswers): Record<string, PlanEdit> {
     rn1: range(sleep - 50, sleep - 10, '洗漱', 'core'),
     rn2: range(sleep - 10, sleep, '睡觉', 'hard'),
   };
-  edits.rg1 = a.habits.includes('exercise') ? range(10 * 60 + 30, 11 * 60, '运动', 'flex') : deleted;
-  edits.re1 = a.habits.includes('english') ? range(15 * 60, 15 * 60 + 30, '英语 30min', 'flex') : deleted;
-  edits.rx1 = a.habits.includes('writing') ? range(15 * 60 + 30, 15 * 60 + 40, '练字 10min', 'flex') : deleted;
+  edits.rg1 = a.habits.includes('exercise')
+    ? range(10 * 60 + 30, 11 * 60, '运动', 'flex')
+    : deleted;
+  edits.re1 = a.habits.includes('english')
+    ? range(15 * 60, 15 * 60 + 30, '英语 30min', 'flex')
+    : deleted;
+  edits.rx1 = a.habits.includes('writing')
+    ? range(15 * 60 + 30, 15 * 60 + 40, '练字 10min', 'flex')
+    : deleted;
   edits.rr1 = a.habits.includes('read') ? range(19 * 60, 20 * 60, '阅读', 'flex') : deleted;
   return edits;
 }

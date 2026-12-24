@@ -24,9 +24,7 @@ export interface ImportTransactionDeps {
   savePersistedRaw?: (raw: string) => boolean;
 }
 
-export type ImportCommitResult =
-  | { ok: true; warnings: string[] }
-  | { ok: false; error: string };
+export type ImportCommitResult = { ok: true; warnings: string[] } | { ok: false; error: string };
 
 async function restorePhotos(
   deps: ImportTransactionDeps,
@@ -130,7 +128,7 @@ export async function commitImport(
   // 5. 生活 OS 独立存储：备份里有就一起替换，失败则连主状态一起回滚。
   if (result.lifeOs && deps.saveLifeOs) {
     const prevOs = deps.readLifeOs ? deps.readLifeOs() : loadLifeOs();
-    let ok = false;
+    let ok: boolean;
     try {
       ok = deps.saveLifeOs(result.lifeOs);
     } catch {

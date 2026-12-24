@@ -43,9 +43,9 @@
     radial-gradient(120% 80% at 100% 0%, rgba(255, 255, 255, 0.85), transparent 55%),
     linear-gradient(168deg, var(--surface) 0%, var(--surface) 62%, var(--surface-2) 100%);
   box-shadow:
-  0 18px 34px rgb(var(--ink-rgb) / 0.13),
-  0 2px 0 rgba(255, 255, 255, 0.7) inset,
-  inset 0 1px 0 #fff;
+    0 18px 34px rgb(var(--ink-rgb) / 0.13),
+    0 2px 0 rgba(255, 255, 255, 0.7) inset,
+    inset 0 1px 0 #fff;
   transform-origin: left center;
   transform-style: preserve-3d;
   backface-visibility: hidden;
@@ -192,7 +192,11 @@
   margin: 14px 0 16px;
   padding: 10px 12px;
   border-radius: 11px;
-  background: linear-gradient(180deg, rgb(var(--surface-rgb) / 0.92), rgb(var(--surface-rgb) / 0.72));
+  background: linear-gradient(
+    180deg,
+    rgb(var(--surface-rgb) / 0.92),
+    rgb(var(--surface-rgb) / 0.72)
+  );
   border: 1px dashed rgb(var(--border-rgb) / 0.6);
   font-size: 12.5px;
   line-height: 1.4;
@@ -224,13 +228,13 @@
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.88), rgb(var(--surface-rgb) / 0.7));
   color: var(--text-muted);
   box-shadow:
-  0 1px 2px rgb(var(--ink-rgb) / 0.05),
-  inset 0 1px 0 #fff;
+    0 1px 2px rgb(var(--ink-rgb) / 0.05),
+    inset 0 1px 0 #fff;
   transition:
-  transform 0.16s ease,
-  background 0.16s ease,
-  border-color 0.16s ease,
-  box-shadow 0.16s ease;
+    transform 0.16s ease,
+    background 0.16s ease,
+    border-color 0.16s ease,
+    box-shadow 0.16s ease;
 }
 
 .card-btn:hover {
@@ -262,7 +266,11 @@
 }
 
 .card-btn-done.is-on {
-  background: linear-gradient(180deg, rgb(var(--success-rgb) / 0.16), rgb(var(--success-rgb) / 0.1));
+  background: linear-gradient(
+    180deg,
+    rgb(var(--success-rgb) / 0.16),
+    rgb(var(--success-rgb) / 0.1)
+  );
   border-color: rgb(var(--accent-rgb) / 0.5);
   color: var(--success);
 }
@@ -306,8 +314,8 @@
   letter-spacing: 0.04em;
   color: var(--text-faint);
   transition:
-  background 0.16s ease,
-  color 0.16s ease;
+    background 0.16s ease,
+    color 0.16s ease;
 }
 
 .card-nav-btn:hover:not(:disabled) {
@@ -529,8 +537,8 @@
 
 .ring-water {
   transition:
-  height 0.8s ease,
-  y 0.8s ease;
+    height 0.8s ease,
+    y 0.8s ease;
 }
 
 .ring-wave {
@@ -589,8 +597,8 @@
     radial-gradient(140% 110% at 100% 0%, rgba(255, 255, 255, 0.9), transparent 58%),
     linear-gradient(160deg, var(--surface), var(--surface));
   box-shadow:
-  0 10px 24px rgb(var(--ink-rgb) / 0.07),
-  inset 0 1px 0 #fff;
+    0 10px 24px rgb(var(--ink-rgb) / 0.07),
+    inset 0 1px 0 #fff;
   overflow: hidden;
 }
 
@@ -648,195 +656,197 @@
   touch-action: pan-y;
 }
 
-html[data-theme="dark"] .deck-sheet {
-    border-color: rgba(255, 255, 255, 0.08);
-    box-shadow: 0 10px 20px rgba(0, 0, 0, 0.4);
-  }
+html[data-theme='dark'] .deck-sheet {
+  border-color: rgba(255, 255, 255, 0.08);
+  box-shadow: 0 10px 20px rgba(0, 0, 0, 0.4);
+}
 
-html[data-theme="dark"] .deck-sheet-1 {
-    background: var(--surface);
-  }
+html[data-theme='dark'] .deck-sheet-1 {
+  background: var(--surface);
+}
 
-html[data-theme="dark"] .deck-sheet-2 {
-    background: var(--surface);
-  }
+html[data-theme='dark'] .deck-sheet-2 {
+  background: var(--surface);
+}
 
-html[data-theme="dark"] .task-card {
-    border-color: var(--border);
-    background:
-      radial-gradient(120% 80% at 100% 0%, rgba(255, 255, 255, 0.07), transparent 55%),
-      linear-gradient(168deg, var(--surface) 0%, var(--surface) 62%, var(--surface) 100%);
-    box-shadow:
-      0 18px 34px rgba(0, 0, 0, 0.45),
-      inset 0 1px 0 rgba(255, 255, 255, 0.07);
-  }
+html[data-theme='dark'] .task-card {
+  border-color: var(--border);
+  background:
+    radial-gradient(120% 80% at 100% 0%, rgba(255, 255, 255, 0.07), transparent 55%),
+    linear-gradient(168deg, var(--surface) 0%, var(--surface) 62%, var(--surface) 100%);
+  box-shadow:
+    0 18px 34px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.07);
+}
 
-html[data-theme="dark"] .task-card-time {
-    color: var(--text-muted);
-  }
+html[data-theme='dark'] .task-card-time {
+  color: var(--text-muted);
+}
 
-html[data-theme="dark"] .task-card-title {
-    color: var(--ink);
-  }
+html[data-theme='dark'] .task-card-title {
+  color: var(--ink);
+}
 
-html[data-theme="dark"] .task-card-min {
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.02));
-    border-color: rgba(255, 255, 255, 0.16);
-    color: var(--text-muted);
-  }
+html[data-theme='dark'] .task-card-min {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.02));
+  border-color: rgba(255, 255, 255, 0.16);
+  color: var(--text-muted);
+}
 
-html[data-theme="dark"] .task-card-min span {
-    color: var(--text-faint);
-  }
+html[data-theme='dark'] .task-card-min span {
+  color: var(--text-faint);
+}
 
-html[data-theme="dark"] .card-btn {
-    border-color: var(--border);
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.02));
-    color: var(--text-muted);
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.06);
-  }
+html[data-theme='dark'] .card-btn {
+  border-color: var(--border);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.02));
+  color: var(--text-muted);
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.3),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
 
-html[data-theme="dark"] .card-btn:hover {
-    background: rgba(255, 255, 255, 0.1);
-    border-color: var(--border-strong);
-  }
+html[data-theme='dark'] .card-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: var(--border-strong);
+}
 
-html[data-theme="dark"] .card-btn .card-btn-mark {
-    background: rgba(255, 255, 255, 0.08);
-  }
+html[data-theme='dark'] .card-btn .card-btn-mark {
+  background: rgba(255, 255, 255, 0.08);
+}
 
-html[data-theme="dark"] .card-btn-done.is-on {
-    background: linear-gradient(180deg, rgb(var(--accent-rgb) / 0.24), rgb(var(--accent-rgb) / 0.14));
-    border-color: rgb(var(--accent-rgb) / 0.45);
-    color: var(--success);
-  }
+html[data-theme='dark'] .card-btn-done.is-on {
+  background: linear-gradient(180deg, rgb(var(--accent-rgb) / 0.24), rgb(var(--accent-rgb) / 0.14));
+  border-color: rgb(var(--accent-rgb) / 0.45);
+  color: var(--success);
+}
 
-html[data-theme="dark"] .card-btn-done.is-on .card-btn-mark {
-    background: rgb(var(--accent-rgb) / 0.22);
-  }
+html[data-theme='dark'] .card-btn-done.is-on .card-btn-mark {
+  background: rgb(var(--accent-rgb) / 0.22);
+}
 
-html[data-theme="dark"] .card-btn-min.is-on {
-    background: linear-gradient(180deg, rgb(var(--warm-rgb) / 0.24), rgb(var(--warm-rgb) / 0.14));
-    border-color: rgb(var(--warm-rgb) / 0.45);
-    color: var(--warm);
-  }
+html[data-theme='dark'] .card-btn-min.is-on {
+  background: linear-gradient(180deg, rgb(var(--warm-rgb) / 0.24), rgb(var(--warm-rgb) / 0.14));
+  border-color: rgb(var(--warm-rgb) / 0.45);
+  color: var(--warm);
+}
 
-html[data-theme="dark"] .card-btn-min.is-on .card-btn-mark {
-    background: rgb(var(--warm-rgb) / 0.2);
-  }
+html[data-theme='dark'] .card-btn-min.is-on .card-btn-mark {
+  background: rgb(var(--warm-rgb) / 0.2);
+}
 
-html[data-theme="dark"] .card-btn-skip.is-on {
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.05));
-    border-color: rgba(255, 255, 255, 0.22);
-    color: var(--text-faint);
-  }
+html[data-theme='dark'] .card-btn-skip.is-on {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.05));
+  border-color: rgba(255, 255, 255, 0.22);
+  color: var(--text-faint);
+}
 
-html[data-theme="dark"] .task-card-nav {
-    border-top-color: rgba(255, 255, 255, 0.12);
-  }
+html[data-theme='dark'] .task-card-nav {
+  border-top-color: rgba(255, 255, 255, 0.12);
+}
 
-html[data-theme="dark"] .card-nav-btn {
-    color: var(--text-faint);
-  }
+html[data-theme='dark'] .card-nav-btn {
+  color: var(--text-faint);
+}
 
-html[data-theme="dark"] .card-nav-btn:hover:not(:disabled) {
-    background: rgba(255, 255, 255, 0.08);
-    color: var(--text-muted);
-  }
+html[data-theme='dark'] .card-nav-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text-muted);
+}
 
-html[data-theme="dark"] .task-card-hint {
-    color: var(--text-faint);
-  }
+html[data-theme='dark'] .task-card-hint {
+  color: var(--text-faint);
+}
 
-html[data-theme="dark"] .deck-done {
-    color: var(--success);
-  }
+html[data-theme='dark'] .deck-done {
+  color: var(--success);
+}
 
-html[data-theme="dark"] .deck-done span {
-    background: rgb(var(--accent-rgb) / 0.1);
-    border-color: rgb(var(--accent-rgb) / 0.2);
-  }
+html[data-theme='dark'] .deck-done span {
+  background: rgb(var(--accent-rgb) / 0.1);
+  border-color: rgb(var(--accent-rgb) / 0.2);
+}
 
-html[data-theme="dark"] .tag-off {
-    background: rgba(255, 255, 255, 0.06);
-    border-color: rgba(255, 255, 255, 0.12);
-    color: var(--text-faint);
-  }
+html[data-theme='dark'] .tag-off {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.12);
+  color: var(--text-faint);
+}
 
-html[data-theme="dark"] .tag-state {
-    background: rgb(var(--accent-rgb) / 0.12);
-    border-color: rgb(var(--accent-rgb) / 0.24);
-    color: var(--success);
-  }
+html[data-theme='dark'] .tag-state {
+  background: rgb(var(--accent-rgb) / 0.12);
+  border-color: rgb(var(--accent-rgb) / 0.24);
+  color: var(--success);
+}
 
-html[data-theme="dark"] .tag-state-min {
-    background: rgb(var(--warm-rgb) / 0.14);
-    border-color: rgb(var(--warm-rgb) / 0.24);
-    color: var(--warm);
-  }
+html[data-theme='dark'] .tag-state-min {
+  background: rgb(var(--warm-rgb) / 0.14);
+  border-color: rgb(var(--warm-rgb) / 0.24);
+  color: var(--warm);
+}
 
-html[data-theme="dark"] .tag-state-skip {
-    background: rgba(255, 255, 255, 0.08);
-    border-color: rgba(255, 255, 255, 0.16);
-    color: var(--text-faint);
-  }
+html[data-theme='dark'] .tag-state-skip {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.16);
+  color: var(--text-faint);
+}
 
-html[data-theme="dark"] .tag-state-auto {
-    background: rgb(var(--warm-rgb) / 0.14);
-    border-color: rgb(var(--warm-rgb) / 0.26);
-    color: var(--warm);
-  }
+html[data-theme='dark'] .tag-state-auto {
+  background: rgb(var(--warm-rgb) / 0.14);
+  border-color: rgb(var(--warm-rgb) / 0.26);
+  color: var(--warm);
+}
 
-html[data-theme="dark"] .task-card-auto {
-    border-color: rgb(var(--warm-rgb) / 0.22);
-    background: rgb(var(--warm-rgb) / 0.1);
-    color: var(--warm);
-  }
+html[data-theme='dark'] .task-card-auto {
+  border-color: rgb(var(--warm-rgb) / 0.22);
+  background: rgb(var(--warm-rgb) / 0.1);
+  color: var(--warm);
+}
 
-html[data-theme="dark"] .tag-now {
-    background: rgb(var(--accent-rgb) / 0.12);
-    border-color: rgb(var(--accent-rgb) / 0.24);
-    color: var(--success);
-  }
+html[data-theme='dark'] .tag-now {
+  background: rgb(var(--accent-rgb) / 0.12);
+  border-color: rgb(var(--accent-rgb) / 0.24);
+  color: var(--success);
+}
 
-html[data-theme="dark"] .auto-bar {
-    border-color: rgb(var(--warm-rgb) / 0.3);
-    background: rgb(var(--warm-rgb) / 0.08);
-  }
+html[data-theme='dark'] .auto-bar {
+  border-color: rgb(var(--warm-rgb) / 0.3);
+  background: rgb(var(--warm-rgb) / 0.08);
+}
 
-html[data-theme="dark"] .auto-bar-text {
-    color: var(--warm);
-  }
+html[data-theme='dark'] .auto-bar-text {
+  color: var(--warm);
+}
 
-html[data-theme="dark"] .auto-count {
-    color: var(--warm);
-  }
+html[data-theme='dark'] .auto-count {
+  color: var(--warm);
+}
 
-html[data-theme="dark"] .ring-track {
-    stroke: rgba(255, 255, 255, 0.18);
-  }
+html[data-theme='dark'] .ring-track {
+  stroke: rgba(255, 255, 255, 0.18);
+}
 
-html[data-theme="dark"] .ring-center {
-    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
-  }
+html[data-theme='dark'] .ring-center {
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+}
 
-html[data-theme="dark"] .quote-card {
-    border-color: var(--border);
-    background:
-      radial-gradient(140% 110% at 100% 0%, rgba(255, 255, 255, 0.07), transparent 58%),
-      linear-gradient(160deg, var(--surface), var(--surface));
-    box-shadow:
-      0 10px 24px rgba(0, 0, 0, 0.35),
-      inset 0 1px 0 rgba(255, 255, 255, 0.06);
-  }
+html[data-theme='dark'] .quote-card {
+  border-color: var(--border);
+  background:
+    radial-gradient(140% 110% at 100% 0%, rgba(255, 255, 255, 0.07), transparent 58%),
+    linear-gradient(160deg, var(--surface), var(--surface));
+  box-shadow:
+    0 10px 24px rgba(0, 0, 0, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
 
-html[data-theme="dark"] .quote-text {
-    color: var(--text-muted);
-  }
+html[data-theme='dark'] .quote-text {
+  color: var(--text-muted);
+}
 
-html[data-theme="dark"] .quote-mark {
-    color: rgb(var(--warm-rgb) / 0.5);
-  }
+html[data-theme='dark'] .quote-mark {
+  color: rgb(var(--warm-rgb) / 0.5);
+}
 
 @media (max-width: 400px) {
   .hero-ring {
@@ -882,10 +892,10 @@ html[data-theme="dark"] .quote-mark {
   }
 }
 
-html[data-theme="dark"] .ring-glass {
-    fill: rgba(255, 255, 255, 0.06);
-    stroke: rgba(255, 255, 255, 0.4);
-  }
+html[data-theme='dark'] .ring-glass {
+  fill: rgba(255, 255, 255, 0.06);
+  stroke: rgba(255, 255, 255, 0.4);
+}
 
 .today-brief {
   display: flex;

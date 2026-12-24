@@ -15,7 +15,8 @@ const PRESET_KEY = 'lc_theme_preset_v1';
 const REMIND_KEY = 'lc_remind_v1';
 const QUIET_KEY = 'lc_remind_quiet_v1';
 
-const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+const isObj = (v: unknown): v is Record<string, unknown> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v);
 const isClock = (v: unknown): v is string => typeof v === 'string' && /^\d{2}:\d{2}$/.test(v);
 
 function storeOrNull(): Storage | null {
@@ -75,7 +76,11 @@ export function parsePreferences(raw: unknown): Partial<Preferences> | undefined
   if (!isObj(raw)) return undefined;
   const out: Partial<Preferences> = {};
   if (raw.theme === 'auto' || raw.theme === 'light' || raw.theme === 'dark') out.theme = raw.theme;
-  if (raw.themePreset === 'aurora' || raw.themePreset === 'nebula' || raw.themePreset === 'daylight') {
+  if (
+    raw.themePreset === 'aurora' ||
+    raw.themePreset === 'nebula' ||
+    raw.themePreset === 'daylight'
+  ) {
     out.themePreset = raw.themePreset;
   }
   if (typeof raw.remindOn === 'boolean') out.remindOn = raw.remindOn;
@@ -104,7 +109,8 @@ export function applyPreferences(prefs: Partial<Preferences> | undefined): strin
 
   if (prefs.theme) write(THEME_KEY, prefs.theme, '外观设置');
   if (prefs.themePreset) write(PRESET_KEY, prefs.themePreset, '配色预设');
-  if (typeof prefs.remindOn === 'boolean') write(REMIND_KEY, prefs.remindOn ? '1' : '0', '提醒开关');
+  if (typeof prefs.remindOn === 'boolean')
+    write(REMIND_KEY, prefs.remindOn ? '1' : '0', '提醒开关');
   if (prefs.quiet) write(QUIET_KEY, JSON.stringify(prefs.quiet), '静音规则');
   return warnings;
 }

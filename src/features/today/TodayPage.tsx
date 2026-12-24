@@ -91,9 +91,7 @@ export default function TodayPage({
   const index = useMemo(() => {
     const fallback = resolveIndex(statuses, peek);
     if (peek !== null || dateKey !== today) return fallback;
-    const pending = statuses
-      .map((status, i) => (isPending(status) ? i : -1))
-      .filter((i) => i >= 0);
+    const pending = statuses.map((status, i) => (isPending(status) ? i : -1)).filter((i) => i >= 0);
     if (!pending.length) return fallback;
     const at = pending.find((i) => toMin(items[i].e || items[i].s) >= nowMin);
     return at ?? pending[pending.length - 1];
@@ -142,16 +140,11 @@ export default function TodayPage({
     if (!ids.length) return;
     update((prev) => markMany(prev, dateKey, ids, status));
     setPeek(null);
-    setNotice(
-      status === 'done'
-        ? `${ids.length} 块已确认完成`
-        : `${ids.length} 块已改为跳过`,
-      {
-        label: '撤销',
-        // 只回退这批里没再改过的块。
-        run: () => update((prev) => undoBulkMark(prev, dateKey, ids, status)),
-      },
-    );
+    setNotice(status === 'done' ? `${ids.length} 块已确认完成` : `${ids.length} 块已改为跳过`, {
+      label: '撤销',
+      // 只回退这批里没再改过的块。
+      run: () => update((prev) => undoBulkMark(prev, dateKey, ids, status)),
+    });
   };
 
   const goTo = (key: string) => {
@@ -188,11 +181,16 @@ export default function TodayPage({
   const briefParts: string[] = [];
   if (isToday) {
     briefParts.push(
-      progress.mustTotal && mustRemain === 0 ? '今天的必做都定完了' : `今天还有 ${mustRemain} 件必做`,
+      progress.mustTotal && mustRemain === 0
+        ? '今天的必做都定完了'
+        : `今天还有 ${mustRemain} 件必做`,
     );
     if (nextItem) briefParts.push(`下一件 ${nextItem.s} ${nextItem.t}`);
     if (inboxCount > 0) briefParts.push(`收件箱 ${inboxCount} 件还没排期`);
-    if (upcoming) briefParts.push(`${upcoming.item.title}${upcoming.days === 0 ? '就是今天' : `还有 ${upcoming.days} 天`}`);
+    if (upcoming)
+      briefParts.push(
+        `${upcoming.item.title}${upcoming.days === 0 ? '就是今天' : `还有 ${upcoming.days} 天`}`,
+      );
   } else {
     briefParts.push(`${dayWord} ${items.length} 个时间块`);
   }
@@ -279,10 +277,7 @@ export default function TodayPage({
                 </span>
               </div>
               <div className="progress">
-                <div
-                  className="progress-fill progress-flex"
-                  style={{ width: `${flexPct}%` }}
-                />
+                <div className="progress-fill progress-flex" style={{ width: `${flexPct}%` }} />
               </div>
             </div>
           </div>
@@ -319,7 +314,11 @@ export default function TodayPage({
             <span className="auto-count">共 {autoIds.length} 张</span>
           </div>
           <div className="auto-actions">
-            <button type="button" className="btn btn-sm btn-primary" onClick={() => bulkAuto('done')}>
+            <button
+              type="button"
+              className="btn btn-sm btn-primary"
+              onClick={() => bulkAuto('done')}
+            >
               这些都做了
             </button>
             <button type="button" className="btn btn-sm" onClick={() => bulkAuto('skip')}>
@@ -351,18 +350,32 @@ export default function TodayPage({
                 return (
                   <li key={it.id} className={settled ? 'is-settled' : ''}>
                     <div>
-                      <b>{it.s} {it.t}</b>
+                      <b>
+                        {it.s} {it.t}
+                      </b>
                       <span className="hint">{settled ? '已处理' : '只做最关键的那一步'}</span>
                     </div>
                     {!settled && (
                       <div className="os-row">
-                        <button type="button" className="btn btn-sm btn-primary" onClick={() => setStatus(dateKey, it.id, 'done')}>
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-primary"
+                          onClick={() => setStatus(dateKey, it.id, 'done')}
+                        >
                           完成
                         </button>
-                        <button type="button" className="btn btn-sm" onClick={() => setStatus(dateKey, it.id, 'min')}>
+                        <button
+                          type="button"
+                          className="btn btn-sm"
+                          onClick={() => setStatus(dateKey, it.id, 'min')}
+                        >
                           只做最低
                         </button>
-                        <button type="button" className="btn btn-sm" onClick={() => setStatus(dateKey, it.id, 'skip')}>
+                        <button
+                          type="button"
+                          className="btn btn-sm"
+                          onClick={() => setStatus(dateKey, it.id, 'skip')}
+                        >
                           跳过
                         </button>
                       </div>
@@ -379,7 +392,9 @@ export default function TodayPage({
             <div>
               <b>{allDone ? '今天的牌都定了' : `还有 ${pendingCount} 块待处理`}</b>
               <p className="hint">
-                {allDone ? '想看可以展开回看，不用再逐张翻。' : '首页先看上面的重点，需要时再展开逐项处理。'}
+                {allDone
+                  ? '想看可以展开回看，不用再逐张翻。'
+                  : '首页先看上面的重点，需要时再展开逐项处理。'}
               </p>
             </div>
             <button
@@ -393,62 +408,58 @@ export default function TodayPage({
           </div>
           {deckOpen && (
             <section className="task-deck" aria-label="时间块卡片">
-          <div className="deck-stack" aria-hidden="true">
-            <span className="deck-sheet deck-sheet-2" />
-            <span className="deck-sheet deck-sheet-1" />
-          </div>
+              <div className="deck-stack" aria-hidden="true">
+                <span className="deck-sheet deck-sheet-2" />
+                <span className="deck-sheet deck-sheet-1" />
+              </div>
 
-          {leaving && (
-            <TaskCard
-              key={`leave-${leaving.item.id}-${leaving.index}`}
-              item={leaving.item}
-              status={leaving.status}
-              minimum={minOf(state, leaving.item)}
-              live={isLive(leaving.item, date)}
-              index={leaving.index}
-              total={items.length}
-              leaving
-              direction={leaving.direction}
-              canPrev={false}
-              canNext={false}
-            />
-          )}
+              {leaving && (
+                <TaskCard
+                  key={`leave-${leaving.item.id}-${leaving.index}`}
+                  item={leaving.item}
+                  status={leaving.status}
+                  minimum={minOf(state, leaving.item)}
+                  live={isLive(leaving.item, date)}
+                  index={leaving.index}
+                  total={items.length}
+                  leaving
+                  direction={leaving.direction}
+                  canPrev={false}
+                  canNext={false}
+                />
+              )}
 
-          <TaskCard
-            key={`${item.id}-${index}`}
-            item={item}
-            status={statuses[index]}
-            minimum={minOf(state, item)}
-            live={isLive(item, date)}
-            index={index}
-            total={items.length}
-            now={isToday ? nowMin : undefined}
-            canPrev={index > 0}
-            canNext={index < items.length - 1 && Boolean(statuses[index])}
-            onStatus={handleStatus}
-            onPrev={() => flipTo(index - 1)}
-            onNext={() => flipTo(index + 1)}
-            onEdge={onSwipePage}
-          />
+              <TaskCard
+                key={`${item.id}-${index}`}
+                item={item}
+                status={statuses[index]}
+                minimum={minOf(state, item)}
+                live={isLive(item, date)}
+                index={index}
+                total={items.length}
+                now={isToday ? nowMin : undefined}
+                canPrev={index > 0}
+                canNext={index < items.length - 1 && Boolean(statuses[index])}
+                onStatus={handleStatus}
+                onPrev={() => flipTo(index - 1)}
+                onNext={() => flipTo(index + 1)}
+                onEdge={onSwipePage}
+              />
 
-          {allDone && (
-            <p className="deck-done">
-              <span>
-                {dayWord} {items.length} 张都定完了。
-              </span>
-            </p>
-          )}
+              {allDone && (
+                <p className="deck-done">
+                  <span>
+                    {dayWord} {items.length} 张都定完了。
+                  </span>
+                </p>
+              )}
             </section>
           )}
         </>
       ) : (
         <section className="card empty-deck">
           <p className="empty-deck-title">{isToday ? '今天还没有时间块' : '这天没有排时间块'}</p>
-          <p className="hint">
-            {isToday
-              ? '去计划里排几块。'
-              : '翻回今天，或去计划调表。'}
-          </p>
+          <p className="hint">{isToday ? '去计划里排几块。' : '翻回今天，或去计划调表。'}</p>
           {isToday && (
             <button type="button" className="btn btn-primary" onClick={onGoPlan}>
               去计划里排
@@ -477,11 +488,7 @@ export default function TodayPage({
             type="button"
             className="foot-backup"
             onClick={() => {
-              downloadText(
-                `生活手帐备份-${today}.json`,
-                exportBackup(state),
-                'application/json',
-              );
+              downloadText(`生活手帐备份-${today}.json`, exportBackup(state), 'application/json');
               markBackupDone();
             }}
           >

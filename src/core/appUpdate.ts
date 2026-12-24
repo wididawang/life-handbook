@@ -31,7 +31,12 @@ interface FastDownloadPlugin {
   sha256(options: { path: string }): Promise<{ hash: string; size: number }>;
   addListener(
     event: 'progress',
-    listener: (data: { bytes: number; contentLength: number; percent: number; speed: number }) => void,
+    listener: (data: {
+      bytes: number;
+      contentLength: number;
+      percent: number;
+      speed: number;
+    }) => void,
   ): Promise<{ remove: () => Promise<void> }>;
 }
 
@@ -66,7 +71,10 @@ interface ManifestJson {
 /** 清单里的哈希统一成大写、去掉 `sha256:` 前缀，方便直接比。 */
 export function normalizeHash(value: string | undefined | null): string | undefined {
   if (!value) return undefined;
-  const hex = value.replace(/^sha256:/i, '').trim().toUpperCase();
+  const hex = value
+    .replace(/^sha256:/i, '')
+    .trim()
+    .toUpperCase();
   return /^[0-9A-F]{64}$/.test(hex) ? hex : undefined;
 }
 
@@ -77,7 +85,9 @@ interface ParsedVersion {
 
 function parseVersion(raw: string): ParsedVersion | null {
   const text = typeof raw === 'string' ? raw.trim() : '';
-  const match = /^v?(\d+)(?:\.(\d+))?(?:\.(\d+))?(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$/.exec(text);
+  const match = /^v?(\d+)(?:\.(\d+))?(?:\.(\d+))?(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$/.exec(
+    text,
+  );
   if (!match) return null;
   return {
     core: [Number(match[1]), Number(match[2] ?? 0), Number(match[3] ?? 0)],
@@ -236,7 +246,10 @@ export async function pickFastest(urls: string[]): Promise<{ order: string[]; pr
     .sort((a, b) => a.ms - b.ms)
     .map((item) => `${Math.round(item.ms)}ms`)
     .join('/');
-  return { order: [...sorted, ...rest], probe: `可用 ${sorted.length}/${urls.length} 个源（${times}）` };
+  return {
+    order: [...sorted, ...rest],
+    probe: `可用 ${sorted.length}/${urls.length} 个源（${times}）`,
+  };
 }
 
 export type DownloadStage = 'downloading' | 'checking' | 'verifying';

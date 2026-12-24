@@ -4,8 +4,7 @@
 html[data-theme='dark'] body {
   background:
     radial-gradient(1200px 700px at 15% -10%, rgba(99, 215, 245, 0.14), transparent 60%),
-    radial-gradient(900px 600px at 95% 5%, rgba(156, 145, 255, 0.14), transparent 55%),
-    #050b14;
+    radial-gradient(900px 600px at 95% 5%, rgba(156, 145, 255, 0.14), transparent 55%), #050b14;
 }
 
 html[data-theme='dark'] body::before {
@@ -48,7 +47,9 @@ html[data-theme='dark'] .tabs {
 
 html[data-theme='dark'] .tab {
   border-radius: 12px;
-  transition: background var(--dur) var(--ease), box-shadow var(--dur) var(--ease);
+  transition:
+    background var(--dur) var(--ease),
+    box-shadow var(--dur) var(--ease);
 }
 
 html[data-theme='dark'] .tab.on {
@@ -88,7 +89,9 @@ html[data-theme='dark'] .btn {
 }
 
 html[data-theme='dark'] .topbar-dot {
-  box-shadow: 0 0 10px var(--success), 0 0 4px var(--success);
+  box-shadow:
+    0 0 10px var(--success),
+    0 0 4px var(--success);
 }
 
 /* 数字对齐，让仪表盘/统计不跳动 */

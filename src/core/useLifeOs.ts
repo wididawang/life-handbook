@@ -1,9 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import {
-  loadLifeOs,
-  LIFEOS_KEY,
-  type LifeOs,
-} from './lifeos';
+import { loadLifeOs, LIFEOS_KEY, type LifeOs } from './lifeos';
 import { saveLifeOsPersisted } from './lifeosPersist';
 
 const EVENT = 'lc-lifeos';

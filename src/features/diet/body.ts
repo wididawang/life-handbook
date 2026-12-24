@@ -33,7 +33,9 @@ export function targetsOf(b: BodyProfile): Targets {
   const diff = b.w - b.tw;
   // 每周掉 0.6 kg ≈ 每天 660 kcal；上下限掐在 250–500，免得饿到掉肌肉。
   const lose = Math.min(500, Math.max(250, (diff * 7700) / 84));
-  const kcal = Math.round(diff > 1 ? tdee - lose : diff < -1 ? tdee + Math.min(400, lose * 0.6) : tdee);
+  const kcal = Math.round(
+    diff > 1 ? tdee - lose : diff < -1 ? tdee + Math.min(400, lose * 0.6) : tdee,
+  );
   const p = Math.round(b.tw * (diff > 1 ? 1.6 : diff < -1 ? 1.8 : 1.2));
   const fat = Math.round((kcal * 0.28) / 9);
   const carb = Math.max(80, Math.round((kcal - p * 4 - fat * 9) / 4));

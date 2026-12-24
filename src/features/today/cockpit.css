@@ -228,7 +228,9 @@
 
 @media (min-width: 900px) and (prefers-reduced-motion: no-preference) {
   .cockpit-card {
-    transition: transform 0.22s var(--ease), box-shadow 0.22s var(--ease);
+    transition:
+      transform 0.22s var(--ease),
+      box-shadow 0.22s var(--ease);
   }
   .cockpit-card:hover {
     transform: translateY(-1px);

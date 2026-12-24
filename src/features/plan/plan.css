@@ -7,8 +7,7 @@
   border-radius: var(--r-xl);
   border: 1px solid var(--border);
   background:
-    radial-gradient(120% 100% at 100% 0%, var(--glow-accent), transparent 55%),
-    var(--surface);
+    radial-gradient(120% 100% at 100% 0%, var(--glow-accent), transparent 55%), var(--surface);
   box-shadow: var(--shadow-sm);
   overflow: hidden;
 }
@@ -164,8 +163,6 @@
   }
 }
 
-
-
 /* 时间表分上午/下午/晚上，段标题可折。 */
 .plan-part {
   margin-top: 10px;
@@ -298,4 +295,3 @@ html[data-theme='dark'] .ai-fold {
   align-items: center;
   gap: 8px;
 }
-

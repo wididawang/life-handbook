@@ -58,22 +58,40 @@ export function coachReport(state: LifeState, diet: DietDay): CoachReport | null
   ];
 
   const lines: string[] = [];
-  if (toGoal > 1) lines.push(`离目标还差 ${toGoal} kg，按每天 ${targets.kcal} kcal 吃，大约 ${Math.max(1, Math.round(toGoal / 0.6))} 周能到。`);
-  else if (toGoal < -1) lines.push(`离目标还差 ${round1(-toGoal)} kg 要增，按每天 ${targets.kcal} kcal 吃，大约 ${Math.max(1, Math.round(-toGoal / 0.4))} 周能到。`);
+  if (toGoal > 1)
+    lines.push(
+      `离目标还差 ${toGoal} kg，按每天 ${targets.kcal} kcal 吃，大约 ${Math.max(1, Math.round(toGoal / 0.6))} 周能到。`,
+    );
+  else if (toGoal < -1)
+    lines.push(
+      `离目标还差 ${round1(-toGoal)} kg 要增，按每天 ${targets.kcal} kcal 吃，大约 ${Math.max(1, Math.round(-toGoal / 0.4))} 周能到。`,
+    );
   else lines.push('体重已经在目标附近，接下来以稳住为主，别继续减。');
 
   if (trend === null) {
-    lines.push(points.length ? '再记两天体重，就能看出每周的变化。' : '每天起床记一次体重，两周后能看出趋势。');
+    lines.push(
+      points.length
+        ? '再记两天体重，就能看出每周的变化。'
+        : '每天起床记一次体重，两周后能看出趋势。',
+    );
   } else if (toGoal > 1 && trend > -0.15) {
-    lines.push(`最近每周 ${trend > 0 ? '+' : ''}${round1(trend)} kg，掉得偏慢：每天主食减半碗、快走 20 分钟，或把蛋白补到 ${targets.p} g。`);
+    lines.push(
+      `最近每周 ${trend > 0 ? '+' : ''}${round1(trend)} kg，掉得偏慢：每天主食减半碗、快走 20 分钟，或把蛋白补到 ${targets.p} g。`,
+    );
   } else if (toGoal > 1 && trend < -1) {
-    lines.push(`最近每周掉 ${round1(-trend)} kg，太快了，容易掉肌肉：每天加 200 kcal（一杯奶 + 一个鸡蛋）。`);
+    lines.push(
+      `最近每周掉 ${round1(-trend)} kg，太快了，容易掉肌肉：每天加 200 kcal（一杯奶 + 一个鸡蛋）。`,
+    );
   } else if (toGoal < -1 && trend < 0.15) {
-    lines.push(`最近每周 ${trend > 0 ? '+' : ''}${round1(trend)} kg，涨得偏慢：每天加一碗主食或一杯牛奶。`);
+    lines.push(
+      `最近每周 ${trend > 0 ? '+' : ''}${round1(trend)} kg，涨得偏慢：每天加一碗主食或一杯牛奶。`,
+    );
   } else if (Math.abs(trend) < 0.2) {
     lines.push('体重很稳，保持现在的吃法就好。');
   } else {
-    lines.push(`最近每周 ${trend > 0 ? '+' : ''}${round1(trend)} kg，趋势符合预期，继续照这个节奏。`);
+    lines.push(
+      `最近每周 ${trend > 0 ? '+' : ''}${round1(trend)} kg，趋势符合预期，继续照这个节奏。`,
+    );
   }
 
   const kcalGap = total.kcal - targets.kcal;
@@ -82,5 +100,16 @@ export function coachReport(state: LifeState, diet: DietDay): CoachReport | null
 
   lines.push('这些是参考值，不代替医生或营养师的建议。');
 
-  return { body, targets, intake: total, gaps, bmi, weight, trend, toGoal, lines, samples: points.length };
+  return {
+    body,
+    targets,
+    intake: total,
+    gaps,
+    bmi,
+    weight,
+    trend,
+    toGoal,
+    lines,
+    samples: points.length,
+  };
 }

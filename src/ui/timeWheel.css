@@ -24,7 +24,7 @@
   color: var(--ink-faint);
 }
 
-html[data-theme="dark"] .tf-btn {
+html[data-theme='dark'] .tf-btn {
   background: var(--surface-2);
   border-color: var(--border);
 }
@@ -43,8 +43,12 @@ html[data-theme="dark"] .tf-btn {
 }
 
 @keyframes tw-in {
-  from { opacity: 0; }
-  to { opacity: 1; }
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
 
 .tw-sheet {
@@ -58,8 +62,14 @@ html[data-theme="dark"] .tf-btn {
 }
 
 @keyframes tw-rise {
-  from { transform: translateY(14px); opacity: 0.6; }
-  to { transform: none; opacity: 1; }
+  from {
+    transform: translateY(14px);
+    opacity: 0.6;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
 }
 
 .tw-title {
@@ -123,7 +133,9 @@ html[data-theme="dark"] .tf-btn {
   );
 }
 
-.tw-wheel::-webkit-scrollbar { display: none; }
+.tw-wheel::-webkit-scrollbar {
+  display: none;
+}
 
 .tw-pad {
   height: 80px;
@@ -140,7 +152,9 @@ html[data-theme="dark"] .tf-btn {
   font-size: 22px;
   font-variant-numeric: tabular-nums;
   scroll-snap-align: center;
-  transition: color 0.15s ease, transform 0.15s ease;
+  transition:
+    color 0.15s ease,
+    transform 0.15s ease;
 }
 
 .tw-item.on {

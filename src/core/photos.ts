@@ -49,10 +49,15 @@ async function loadBitmap(file: Blob): Promise<ImageBitmap | HTMLImageElement> {
 }
 
 const sizeOf = (img: ImageBitmap | HTMLImageElement): { w: number; h: number } =>
-  img instanceof HTMLImageElement ? { w: img.naturalWidth, h: img.naturalHeight } : { w: img.width, h: img.height };
+  img instanceof HTMLImageElement
+    ? { w: img.naturalWidth, h: img.naturalHeight }
+    : { w: img.width, h: img.height };
 
 /** 缩放 + 美化，返回 JPEG dataURL。整个过程在本地完成，不上传。 */
-export async function preparePhoto(file: Blob, preset: Preset): Promise<{ id: string; dataUrl: string }> {
+export async function preparePhoto(
+  file: Blob,
+  preset: Preset,
+): Promise<{ id: string; dataUrl: string }> {
   const img = await loadBitmap(file);
   const { w, h } = sizeOf(img);
   const scale = Math.min(1, MAX_SIDE / Math.max(w, h));
@@ -193,7 +198,12 @@ export async function savePhoto(id: string, dataUrl: string): Promise<void> {
     await Filesystem.writeFile({ path: tmp, directory: Directory.Data, data: base64Of(dataUrl) });
     const stat = await Filesystem.stat({ path: tmp, directory: Directory.Data });
     if (!stat.size) throw new Error('照片没写进去');
-    await Filesystem.rename({ from: tmp, to: final, directory: Directory.Data, toDirectory: Directory.Data });
+    await Filesystem.rename({
+      from: tmp,
+      to: final,
+      directory: Directory.Data,
+      toDirectory: Directory.Data,
+    });
     cachePut(id, dataUrl);
     return;
   }
@@ -204,9 +214,13 @@ export async function savePhoto(id: string, dataUrl: string): Promise<void> {
 async function readNativeExt(id: string): Promise<string | null> {
   for (const ext of ['jpg', 'png'] as const) {
     try {
-      const file = await Filesystem.readFile({ path: `${DIR}/${id}.${ext}`, directory: Directory.Data });
+      const file = await Filesystem.readFile({
+        path: `${DIR}/${id}.${ext}`,
+        directory: Directory.Data,
+      });
       const mime = ext === 'png' ? 'image/png' : 'image/jpeg';
-      if (typeof file.data === 'string' && file.data.length > 0) return `data:${mime};base64,${file.data}`;
+      if (typeof file.data === 'string' && file.data.length > 0)
+        return `data:${mime};base64,${file.data}`;
     } catch {
       // 换下一个扩展名。
     }
@@ -221,7 +235,7 @@ export async function readPhoto(id: string): Promise<string | null> {
     cachePut(id, hit);
     return hit;
   }
-  let dataUrl: string | null = null;
+  let dataUrl: string | null;
   if (IS_NATIVE) {
     dataUrl = await readNativeExt(id);
   } else {
@@ -282,7 +296,10 @@ export async function findOrphanPhotos(referenced: Iterable<string>): Promise<st
 }
 
 /** 清理孤立照片：只删传进来的 id，且再核对一遍不在引用集合里。 */
-export async function cleanupOrphanPhotos(referenced: Iterable<string>, candidates: Iterable<string>): Promise<number> {
+export async function cleanupOrphanPhotos(
+  referenced: Iterable<string>,
+  candidates: Iterable<string>,
+): Promise<number> {
   const keep = new Set(referenced);
   let removed = 0;
   for (const id of new Set(candidates)) {

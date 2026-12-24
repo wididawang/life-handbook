@@ -12,7 +12,10 @@ interface Memory {
   osRaw: string;
 }
 
-function makeDeps(mem: Memory, overrides: Partial<ImportTransactionDeps> = {}): ImportTransactionDeps {
+function makeDeps(
+  mem: Memory,
+  overrides: Partial<ImportTransactionDeps> = {},
+): ImportTransactionDeps {
   const beforeState = mem.stateRaw ? (JSON.parse(mem.stateRaw) as LifeState) : emptyState();
   return {
     beforeState,
@@ -37,7 +40,10 @@ function makeDeps(mem: Memory, overrides: Partial<ImportTransactionDeps> = {}): 
   };
 }
 
-function resultWith(photos: Record<string, string>, lifeOs?: LifeOs): Extract<ImportResult, { ok: true }> {
+function resultWith(
+  photos: Record<string, string>,
+  lifeOs?: LifeOs,
+): Extract<ImportResult, { ok: true }> {
   const state = emptyState();
   state.notes['2026-12-18'] = [{ id: 'n1', hm: '10:00', tag: '记录', text: '导入' }];
   const raw = exportBackup(state, lifeOs ?? emptyLifeOs());
@@ -81,7 +87,11 @@ describe('commitImport transaction', () => {
   });
 
   it('rolls back photos and leaves state untouched when a photo write fails', async () => {
-    const mem: Memory = { stateRaw: null, photos: new Map([['p_abcdef1', 'old']]), osRaw: JSON.stringify(emptyLifeOs()) };
+    const mem: Memory = {
+      stateRaw: null,
+      photos: new Map([['p_abcdef1', 'old']]),
+      osRaw: JSON.stringify(emptyLifeOs()),
+    };
     const result = await commitImport(
       resultWith({ p_abcdef1: photoA, p_abcdef2: photoB }),
       makeDeps(mem, {
@@ -109,7 +119,11 @@ describe('commitImport transaction', () => {
   });
 
   it('restores the prior state and photos when read-back verification mismatches', async () => {
-    const mem: Memory = { stateRaw: null, photos: new Map([['p_abcdef1', 'old']]), osRaw: JSON.stringify(emptyLifeOs()) };
+    const mem: Memory = {
+      stateRaw: null,
+      photos: new Map([['p_abcdef1', 'old']]),
+      osRaw: JSON.stringify(emptyLifeOs()),
+    };
     const deps = makeDeps(mem, {
       readPersistedState: () => JSON.stringify(emptyState()),
     });
@@ -121,7 +135,11 @@ describe('commitImport transaction', () => {
 
   it('rolls back state, photos and lifeOs when lifeOs save fails', async () => {
     const previousOs = setModuleEnabled(emptyLifeOs(), 'mood', true);
-    const mem: Memory = { stateRaw: JSON.stringify(emptyState()), photos: new Map([['p_abcdef1', 'old']]), osRaw: JSON.stringify(previousOs) };
+    const mem: Memory = {
+      stateRaw: JSON.stringify(emptyState()),
+      photos: new Map([['p_abcdef1', 'old']]),
+      osRaw: JSON.stringify(previousOs),
+    };
     const nextOs = addOsTask(previousOs, { title: '新任务' });
     const result = await commitImport(
       resultWith({ p_abcdef1: photoA }, nextOs),
@@ -135,13 +153,19 @@ describe('commitImport transaction', () => {
     );
     expect(result.ok).toBe(false);
     expect(mem.photos.get('p_abcdef1')).toBe('old');
-expect(JSON.parse(mem.stateRaw ?? 'null')).toEqual(emptyState());
+    expect(JSON.parse(mem.stateRaw ?? 'null')).toEqual(emptyState());
     expect(JSON.parse(mem.osRaw)).toEqual(previousOs);
     expect(STORAGE_KEYS.life).toBe('lc_life_v1');
   });
 
   it('imports a backup carrying old cat fields without error and leaves old cat keys untouched', async () => {
-    const oldCat = { version: 1, enabled: false, soundEnabled: true, volume: 80, updatedAt: 1700000000000 };
+    const oldCat = {
+      version: 1,
+      enabled: false,
+      soundEnabled: true,
+      volume: 80,
+      updatedAt: 1700000000000,
+    };
     const raw = JSON.parse(exportBackup(emptyState(), emptyLifeOs())) as Record<string, unknown>;
     raw.preferences = { theme: 'dark', catCompanion: oldCat, catLastGreetDay: '2026-12-19' };
     const parsed = importBackup(JSON.stringify(raw));
@@ -160,7 +184,11 @@ expect(JSON.parse(mem.stateRaw ?? 'null')).toEqual(emptyState());
     const base = emptyState();
     base.notes['2026-12-18'] = [{ id: 'n0', hm: '09:00', tag: '记录', text: '原始' }];
     const originalRaw = JSON.stringify(base);
-    const mem: Memory = { stateRaw: originalRaw, photos: new Map(), osRaw: JSON.stringify(emptyLifeOs()) };
+    const mem: Memory = {
+      stateRaw: originalRaw,
+      photos: new Map(),
+      osRaw: JSON.stringify(emptyLifeOs()),
+    };
     const deps = makeDeps(mem, {
       beforeRaw: originalRaw,
       savePersistedRaw: (raw) => {
@@ -179,7 +207,11 @@ expect(JSON.parse(mem.stateRaw ?? 'null')).toEqual(emptyState());
     const base = emptyState();
     base.notes['2026-12-18'] = [{ id: 'n0', hm: '09:00', tag: '记录', text: '原始' }];
     const originalRaw = JSON.stringify(base);
-    const mem: Memory = { stateRaw: originalRaw, photos: new Map(), osRaw: JSON.stringify(emptyLifeOs()) };
+    const mem: Memory = {
+      stateRaw: originalRaw,
+      photos: new Map(),
+      osRaw: JSON.stringify(emptyLifeOs()),
+    };
     const deps = makeDeps(mem, {
       beforeRaw: originalRaw,
       savePersistedRaw: () => false,
@@ -194,7 +226,11 @@ expect(JSON.parse(mem.stateRaw ?? 'null')).toEqual(emptyState());
     const base = emptyState();
     base.notes['2026-12-18'] = [{ id: 'n0', hm: '09:00', tag: '记录', text: '原始' }];
     const originalRaw = JSON.stringify(base);
-    const mem: Memory = { stateRaw: originalRaw, photos: new Map(), osRaw: JSON.stringify(emptyLifeOs()) };
+    const mem: Memory = {
+      stateRaw: originalRaw,
+      photos: new Map(),
+      osRaw: JSON.stringify(emptyLifeOs()),
+    };
     let writes = 0;
     const deps = makeDeps(mem, {
       beforeRaw: originalRaw,

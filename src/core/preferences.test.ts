@@ -24,7 +24,13 @@ describe('preferences backup', () => {
       lc_theme_v1: 'dark',
       lc_theme_preset_v1: 'nebula',
       lc_remind_v1: '1',
-      lc_remind_quiet_v1: JSON.stringify({ sat: false, sun: true, night: false, from: '23:00', to: '07:00' }),
+      lc_remind_quiet_v1: JSON.stringify({
+        sat: false,
+        sun: true,
+        night: false,
+        from: '23:00',
+        to: '07:00',
+      }),
       lc_cat_settings_v1: JSON.stringify({ volume: 10 }),
     });
     const prefs = collectPreferences();
@@ -92,7 +98,9 @@ describe('preferences backup', () => {
 
   it('drops missing or wrong-typed fields from old or bad backups', () => {
     expect(parsePreferences(undefined)).toBeUndefined();
-    expect(parsePreferences({ theme: 'neon', remindOn: 'yes', quiet: { sat: 'no' } })).toBeUndefined();
+    expect(
+      parsePreferences({ theme: 'neon', remindOn: 'yes', quiet: { sat: 'no' } }),
+    ).toBeUndefined();
     expect(parsePreferences({ theme: 'dark', quiet: { night: false, from: 'bad' } })).toEqual({
       theme: 'dark',
       quiet: { sat: true, sun: true, night: false, from: '22:00', to: '06:30' },

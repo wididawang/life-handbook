@@ -95,7 +95,13 @@ export default function NotifyPreview({ onClose }: Props) {
   const exact = status?.exact;
 
   return (
-    <div className="np-mask" role="dialog" aria-modal="true" aria-label="应用通知预览" onClick={onClose}>
+    <div
+      className="np-mask"
+      role="dialog"
+      aria-modal="true"
+      aria-label="应用通知预览"
+      onClick={onClose}
+    >
       <div className="np-sheet" ref={sheetRef} onClick={(e) => e.stopPropagation()}>
         <p className="np-kicker">到点提醒 · 应用通知</p>
         <div className="np-phone" aria-hidden="true">
@@ -116,7 +122,11 @@ export default function NotifyPreview({ onClose }: Props) {
               <span className="np-label">通知权限</span>
               <span className="np-value">{ok ? '已允许' : '未允许'}</span>
               {!ok && (
-                <button type="button" className="np-fix" onClick={() => openReminderSettings('notifications')}>
+                <button
+                  type="button"
+                  className="np-fix"
+                  onClick={() => openReminderSettings('notifications')}
+                >
                   去开启
                 </button>
               )}
@@ -131,7 +141,11 @@ export default function NotifyPreview({ onClose }: Props) {
               <span className="np-label">精确闹钟</span>
               <span className="np-value">{exact ? '已授权' : '未授权，可能晚几分钟'}</span>
               {!exact && (
-                <button type="button" className="np-fix" onClick={() => openReminderSettings('exact')}>
+                <button
+                  type="button"
+                  className="np-fix"
+                  onClick={() => openReminderSettings('exact')}
+                >
                   去开启
                 </button>
               )}
@@ -145,7 +159,9 @@ export default function NotifyPreview({ onClose }: Props) {
             </div>
           </div>
         ) : (
-          <p className="np-note">网页版只在页面开着时弹通知，关掉就没有了；装成 App 才会排进系统闹钟。</p>
+          <p className="np-note">
+            网页版只在页面开着时弹通知，关掉就没有了；装成 App 才会排进系统闹钟。
+          </p>
         )}
 
         <div className="np-actions">

@@ -6,11 +6,33 @@
 
 ## 当前进度
 
-当前版本：**0.14.1**。版本号唯一来源是 `src/core/version.ts` 的 `APP_VERSION`；`package.json` 的 `version` 与 `android/app/build.gradle` 的 `versionName` 必须与它一致（`src/core/version.test.ts` 在 `npm test` 里校验，不一致直接红）。版本号约定：升版本必须升 `versionCode`；同版本热修复（`versionName` 不变、只升 `versionCode` 重发）也必须升 `versionCode`；`docs/last-version.json` 记录最近一次发布的版本与 `versionCode`，每次发版后更新为实际发布值。测试规则是「版本号不能低于已发布记录；同版本号时 `versionCode` ≥ 已发布值（相等 = 刚发完版，更高 = 热修）；升了版本号则必须大于已发布值」。升版本时改三处版本号 + `versionCode` 递增 + 更新 `APP_BUILD`。`android.yml` 发版时还会校验 tag 必须等于 `v${APP_VERSION}`。
+当前版本：**0.14.6**。版本号唯一来源是 `src/core/version.ts` 的 `APP_VERSION`；`package.json` 的 `version` 与 `android/app/build.gradle` 的 `versionName` 必须与它一致（`src/core/version.test.ts` 在 `npm test` 里校验，不一致直接红）。版本号约定：升版本必须升 `versionCode`；同版本热修复（`versionName` 不变、只升 `versionCode` 重发）也必须升 `versionCode`；`docs/last-version.json` 记录最近一次发布的版本与 `versionCode`，每次发版后更新为实际发布值。测试规则是「版本号不能低于已发布记录；同版本号时 `versionCode` ≥ 已发布值（相等 = 刚发完版，更高 = 热修）；升了版本号则必须大于已发布值」。升版本时改三处版本号 + `versionCode` 递增 + 更新 `APP_BUILD`。`android.yml` 发版时还会校验 tag 必须等于 `v${APP_VERSION}`。
 
-验证基线（2026-12-21，v0.14.1）：`tsc` 0 error / 单测 32 文件 236 用例 / `check:precache` 通过（清单 21 项 + 入口 6 项全 HEAD 200）/ e2e 35 项（smoke 35，cat.mjs 已删除）/ 视觉截图 51 用例 0 处待处理；各段历史轮次里出现的测试数字都是当时的历史快照。当前版本的变化见下方版本记录，更早的「稳定性加固」「界面回归」等章节按主题归档。
+验证基线（2026-12-23，v0.14.6）：`tsc` 0 error / 单测 33 文件 239 用例 / `npm run build` 通过 / `check:precache` 通过（清单 21 项 + 入口 6 项全 HEAD 200）/ e2e 35 项通过（本机复跑）/ 视觉截图 51 用例（未复跑）。各段历史轮次里出现的测试数字都是当时的历史快照。当前版本的变化见下方版本记录，更早的「稳定性加固」「界面回归」等章节按主题归档。
 
-CI 门禁状态（2026-12-19）：发布门在 `.github/workflows/deploy.yml`，顺序为 `npm test` → `npm run build` → `node scripts/check-precache.mjs`（阻断：清单和 index.html 引用的每个本地资源必须 HEAD 200）→ `smoke.mjs`（阻断，含 PWA 安装条件 + 注册 SW → 激活 → 断网 → 重开 烟测）→ 才上传部署。`.github/workflows/e2e.yml` 另外保留一份观察模式的全量 e2e（现在只有 smoke）。Visual check 不挡发布，`visual/baseline/` 已对应 0.14.0 的无猫界面。注意：workflow 文件需要 token 带 `workflow` scope 才能推送上远端。
+CI 门禁状态（2026-12-23 更新）：发布门在 `.github/workflows/deploy.yml`，顺序为 `npm test` → `npm run build` → `node scripts/check-precache.mjs`（阻断：清单和 index.html 引用的每个本地资源必须 HEAD 200）→ `smoke.mjs`（阻断，含 PWA 安装条件 + 注册 SW → 激活 → 断网 → 重开 烟测）→ 才上传部署。`.github/workflows/e2e.yml` 的独立 e2e（smoke 35 项）也已于 2026-12-23 从观察模式转为阻断，并修复了管道里 `tee` 吞掉退出码的问题（`set -o pipefail`）。Visual check 不挡发布，`visual/baseline/` 已对应 0.14.0 的无猫界面。注意：workflow 文件需要 token 带 `workflow` scope 才能推送上远端。
+
+### 0.14.6 内容精简 + 英雄大气版式
+
+- 新增 `src/app/content.css`（仅深色）：移除两条低信息密度的提示（英雄副文、自动补卡横条），加大英雄与区块留白。versionCode 47。
+
+### 0.14.5 简洁干净皮肤
+
+- 新增 `src/app/simple.css`（仅深色，加载在 future.css 之后）：去掉星空/网格/光晕/悬浮/动画，改成扁平、低对比边框、多留白。versionCode 46。
+
+### 0.14.4 科技未来感整体皮肤
+
+- 新增 `src/app/future.css`（仅深色/星云主题）：背景、玻璃面板、霓虹按钮/输入/标签、卡片悬浮。versionCode 45。
+
+### 0.14.3 回前台补提醒
+
+- `src/core/remind.ts`：常规 60 秒 tick 仍只补 5 分钟内的块；回到前台时允许补最多 2 小时，避免挂起或后台整段漏提醒。versionCode 44。
+
+### 0.14.2 去重、配额提示与科技感 UI
+
+- **加载时去重并告警**：`normalizeState` 对重复的任务 id、记录 id 保留第一条并写告警，时间不合法（结束不晚于开始）也给告警；新增 `src/core/schema.dedupe.test.ts`。
+- **存储接近上限时提示**：写盘前统计序列化长度，超过 2,200,000 字符时顶部出现「数据约 x MB…建议先导出备份」横幅，带导出备份按钮；`saveState` 可接收已序列化文本，避免重复 `JSON.stringify`。
+- **默认配色改为星云**，并新增 `src/app/tech-theme.css` 深色科技感皮肤（网格、玻璃、光晕、等宽数字）。versionCode 43。
 
 ### 0.14.1 补丁：多标签冲突提示与导入回滚加固
 
@@ -18,7 +40,7 @@ CI 门禁状态（2026-12-19）：发布门在 `.github/workflows/deploy.yml`，
 
 - **多标签冲突不静默丢弃**：另一个标签写入时，如果本标签还有没落盘的改动，不再直接忽略远程更新；先把远程原始快照写到 `lc_conflict_v1`，界面顶部出现冲突横幅，可「采用另一个 / 保留我的 / 导出另一个」。无本地待写改动时仍自动采纳远程；远程键被删仍按原逻辑清空。纯决策逻辑在 `src/core/tabConflict.ts`，新增 4 个单测。
 - **导入/恢复失败回滚到原始字符串**：导入前记下原始落盘字符串，回读校验或生活 OS 写入失败时优先逐字写回原数据；原始写也失败时回落 `beforeState`；两写都失败时明确返回「回滚失败…请立即导出/检查」，不再假称已回滚；失败时自动导出 `生活手帐-导入前原始数据-<日期>.json`。新增 3 个单测。
-- **版本与文档**：版本升到 0.14.1 / versionCode 42；补丁说明放在 `docs/p0-1-多标签冲突-实现与验证.md`、`docs/p0-2-实现与验证.md`。
+- **版本与文档**：版本升到 0.14.1 / versionCode 42；仓库里没有单独的补丁说明文档，实现与验证见 `src/core/tabConflict.ts`、`src/core/importTransaction.test.ts` 与提交记录。
 
 验证：`typecheck` 0 错；`npm test` 32 文件 236 用例全过；`npm run build` 成功；`npm run check:precache` 清单 21 项 + 入口 6 项全 200；`smoke.mjs` 35 项全过；视觉 51 用例 0 处待处理。
 
@@ -40,7 +62,7 @@ CI 门禁状态（2026-12-19）：发布门在 `.github/workflows/deploy.yml`，
 - **开场页**：换成一只玩线团的小猫实拍循环视频（298 KB，首帧 WebP 占位）。空状态打盹猫用年糕的实拍头像。
 - **省电与降级**：滚出屏幕或切到后台时视频自动暂停；系统开「减少动效」时只显示静态实拍图、不加载视频；视频加载失败退回静态实拍猫；断网时视频与图片走离线缓存照常播放。
 - **音效不变**：三支 Mixkit 音效（轻喵 / 呼噜 / 短铃）与默认静音、防叠音、每日问候、完成反馈开关都沿用 0.12.0。
-- **删掉的东西**：`lottie-web` 依赖、四支 Lottie 动画、旧的白猫/纸箱猫图、`src/types/lottie-light.d.ts`；e2e、预缓存清单与许可登记表同步改成 15 项新素材（`docs/assets/cat-assets.md`）。
+- **删掉的东西**：`lottie-web` 依赖、四支 Lottie 动画、旧的白猫/纸箱猫图、`src/types/lottie-light.d.ts`；e2e、预缓存清单与许可登记表同步改成 15 项新素材（`docs/assets/cat-assets.md`，已随 0.14.0 删除）。
 
 ### 0.13.1 修复：预缓存幽灵 chunk、启动图 404、发布门加 e2e
 
@@ -58,7 +80,7 @@ CI 门禁状态（2026-12-19）：发布门在 `.github/workflows/deploy.yml`，
 - 音效默认关闭、绝不自动播放。想听声要到「更多 → 设置与数据 → 猫咪陪伴」里手动开：轻喵/呼噜/短铃三支短音，可调音量（0–100）和「每日问候」「完成反馈」开关。声音只在真实操作时响（点猫、点完成等），有全局冷却 2.5 秒、同一音效 7 秒的防叠音；音量调到 0 时设置卡会写明「听不见」。
 - 同一张设置卡里还能预览 7 种动作、把猫咪切成小号/标准、把互动频率调到「低频」（只回应被摸、专注收工和全部做完）。
 - 设置独立存 `lc_cat_settings_v1`，旧版「猫元素」里的猫叫开关会自动迁移过来；原来的「猫元素」小档案、值班室和五只 SVG 猫保持不变。
-- 四个 Lottie 动画和三支音效已加进离线预缓存（`public/cat/`），断网也能动、也能叫；离线缓存缺这些文件时只跳过猫咪素材，不影响整个应用安装。许可与来源记在 `docs/assets/cat-assets.md`。
+- 四个 Lottie 动画和三支音效已加进离线预缓存（`public/cat/`），断网也能动、也能叫；离线缓存缺这些文件时只跳过猫咪素材，不影响整个应用安装。许可与来源当时记在 `docs/assets/cat-assets.md`（已随 0.14.0 删除）。
 
 ### 0.11.0 猫咪值班室：多猫同框 + 每只猫自己的嗓音
 
@@ -396,12 +418,17 @@ npm run dev
 # 类型检查（strict，要求 0 error）
 npm run typecheck
 
+# 代码检查（ESLint，当前 0 error / 7 warning）
+npm run lint
+
+# 格式化（Prettier，按 .prettierrc.json；2026-12-23 已全量统一，新改动随手跑即可）
+npm run format
+
 # 运行测试
 npm test
 
 # 端到端测试（先构建，再跑 smoke；需要 Chromium：npx playwright install chromium）
-# 发布门（deploy.yml）里 smoke 是阻断项（含 PWA 安装条件与 SW 离线重开烟测）
-# .github/workflows/e2e.yml 保留一份观察模式的 e2e
+# 发布门（deploy.yml）与 e2e.yml 里 smoke 都是阻断项（含 PWA 安装条件与 SW 离线重开烟测）
 npm run e2e
 
 # 预缓存检查（需要先 build）：清单和 index.html 引用的每个资源必须 HEAD 200，任何 404 阻断部署
@@ -455,17 +482,17 @@ src/
 
 ### 改一个界面，只动一个文件夹
 
-| 想改的东西 | 去哪 |
-| --- | --- |
-| 今天页的卡片、水环、文案卡、翻页 | `src/features/today/` |
-| 计划表、AI 规划师、加任务/改任务 | `src/features/plan/` |
-| 随手记 | `src/features/notes/` |
-| 饮食页与营养估算 | `src/features/diet/` |
-| 周复盘、30 天热力图 | `src/features/review/` |
-| 纪念日、戒习惯、备份与 CSV | `src/features/more/` |
-| 顶部标签、开场、安装提示 | `src/app/` |
-| 按钮/卡片/表单这类通用样式 | `src/app/base.css` |
-| 数据结构或存储 | `src/core/`（改完记得补测试） |
+| 想改的东西                       | 去哪                          |
+| -------------------------------- | ----------------------------- |
+| 今天页的卡片、水环、文案卡、翻页 | `src/features/today/`         |
+| 计划表、AI 规划师、加任务/改任务 | `src/features/plan/`          |
+| 随手记                           | `src/features/notes/`         |
+| 饮食页与营养估算                 | `src/features/diet/`          |
+| 周复盘、30 天热力图              | `src/features/review/`        |
+| 纪念日、戒习惯、备份与 CSV       | `src/features/more/`          |
+| 顶部标签、开场、安装提示         | `src/app/`                    |
+| 按钮/卡片/表单这类通用样式       | `src/app/base.css`            |
+| 数据结构或存储                   | `src/core/`（改完记得补测试） |
 
 每个页面的样式就放在自己文件夹里，由页面自己 `import './xxx.css'`，构建时按页拆成独立 CSS，改一屏不会碰到别的屏。`core/` 只放跨屏共用的纯逻辑，任何界面都能删掉而不影响其他界面编译。
 
@@ -477,7 +504,6 @@ src/
 4. 知识包：`loadKnowledge` 先读 `lc_kn_v2` 缓存，`refreshKnowledge` 再拉 `plan-kb.json`；断网时直接用内置 `OFFLINE_KB`，完全不影响出建议。
 
 > 这一版是「本地规则引擎 + 知识包」，不调用远端大模型，所以离线可用、响应即时、不花钱；代价是话术不如大模型灵活。
-
 
 ## 数据迁移约定
 
@@ -527,8 +553,3 @@ npm run preview
 
 按这个顺序读代码：`core/types.ts` → `data/builtin.ts` → `core/plan.ts` → `core/storage.ts` → `core/schema.ts` → `app/App.tsx` → `features/today/`。
 先弄清「数据长什么样」，再看「怎么算」，最后看「怎么显示」。
-
-
-
-
-

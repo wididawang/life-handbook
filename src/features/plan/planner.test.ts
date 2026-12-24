@@ -9,7 +9,12 @@ import { addDays, keyOf, parseKey } from '../../core/time';
 const END: DateKey = '2026-12-04';
 
 /** 给某一天的全部必做项打 done，返回新状态。 */
-function markDay(state: LifeState, key: DateKey, status: 'done' | 'min' | 'skip', onlyMust = false): LifeState {
+function markDay(
+  state: LifeState,
+  key: DateKey,
+  status: 'done' | 'min' | 'skip',
+  onlyMust = false,
+): LifeState {
   const date = parseKey(key);
   const st: Record<string, 'done' | 'min' | 'skip'> = {};
   for (const item of planFor(state, date)) {

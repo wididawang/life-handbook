@@ -87,7 +87,10 @@ export function evaluateUpdate(onlineHtml: string | null, local: string[]): Upda
 /** 当前页面自己引用的资源名，用来和线上入口文件比对。 */
 function localAssets(): string[] {
   return [...document.querySelectorAll('script[src], link[href]')]
-    .map((element) => (element.getAttribute('src') ?? element.getAttribute('href') ?? '').split('/').pop() ?? '')
+    .map(
+      (element) =>
+        (element.getAttribute('src') ?? element.getAttribute('href') ?? '').split('/').pop() ?? '',
+    )
     .filter(Boolean);
 }
 

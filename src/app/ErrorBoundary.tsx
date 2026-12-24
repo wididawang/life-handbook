@@ -26,11 +26,7 @@ export class ErrorBoundary extends Component<Props, State> {
     return (
       <div className="banner banner-warn" role="alert">
         这一页出错了，刷新试试。
-        <button
-          type="button"
-          className="btn btn-sm"
-          onClick={() => window.location.reload()}
-        >
+        <button type="button" className="btn btn-sm" onClick={() => window.location.reload()}>
           刷新试试
         </button>
       </div>

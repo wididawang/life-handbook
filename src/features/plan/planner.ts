@@ -41,8 +41,7 @@ export interface WeekStats {
 }
 
 export type AdviceAction =
-  | { type: 'setMin'; itemId: string; min: string }
-  | { type: 'addTask'; task: Task };
+  { type: 'setMin'; itemId: string; min: string } | { type: 'addTask'; task: Task };
 
 export interface Advice {
   id: string;
@@ -214,7 +213,9 @@ export function buildAdvice(stats: WeekStats, pack: KnowledgePack = OFFLINE_KB):
   }
 
   if (stats.sleepTotal > 0 && stats.sleepDone / stats.sleepTotal < 0.7) {
-    const bedItem = stats.items.find((item) => item.module === MODULE_SLEEP && /关灯|睡/.test(item.title));
+    const bedItem = stats.items.find(
+      (item) => item.module === MODULE_SLEEP && /关灯|睡/.test(item.title),
+    );
     advice.push({
       id: 'sleep-first',
       title: '睡眠这块先别加任务，往前挪 15 分钟',

@@ -6,7 +6,8 @@ export interface OsMirror {
   savedAt: number;
 }
 
-const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+const isObj = (v: unknown): v is Record<string, unknown> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v);
 
 const OS_KEYS = [
   'version',
@@ -47,7 +48,8 @@ export function unpackOsMirror(text: string | null | undefined): OsMirror | null
 
   if ('lifeOs' in parsed) {
     if (!isObj(parsed.lifeOs)) return null;
-    const savedAt = typeof parsed.savedAt === 'number' && Number.isFinite(parsed.savedAt) ? parsed.savedAt : 0;
+    const savedAt =
+      typeof parsed.savedAt === 'number' && Number.isFinite(parsed.savedAt) ? parsed.savedAt : 0;
     return { lifeOs: normalizeLifeOs(parsed.lifeOs), savedAt };
   }
 

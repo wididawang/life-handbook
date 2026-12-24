@@ -116,23 +116,23 @@
   box-shadow: 0 0 0 3px rgb(var(--accent-rgb) / 0.1);
 }
 
-html[data-theme="dark"] .note-filter input,
-html[data-theme="dark"] .note-edit textarea,
-html[data-theme="dark"] .note-edit-meta input {
-    background: var(--surface-2);
-    border-color: var(--border);
-  }
+html[data-theme='dark'] .note-filter input,
+html[data-theme='dark'] .note-edit textarea,
+html[data-theme='dark'] .note-edit-meta input {
+  background: var(--surface-2);
+  border-color: var(--border);
+}
 
-html[data-theme="dark"] .note-filter input:focus,
-html[data-theme="dark"] .note-edit textarea:focus,
-html[data-theme="dark"] .note-edit-meta input:focus {
-    border-color: var(--accent);
-    box-shadow: 0 0 0 3px rgb(var(--accent-rgb) / 0.16);
-  }
+html[data-theme='dark'] .note-filter input:focus,
+html[data-theme='dark'] .note-edit textarea:focus,
+html[data-theme='dark'] .note-edit-meta input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgb(var(--accent-rgb) / 0.16);
+}
 
-html[data-theme="dark"] .note-count-near {
-    color: var(--warm);
-  }
+html[data-theme='dark'] .note-count-near {
+  color: var(--warm);
+}
 
 /* 时间筛选放搜索框下。 */
 .span-switch {

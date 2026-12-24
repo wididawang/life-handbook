@@ -15,7 +15,11 @@ function compareSemver(a: string, b: string): number {
   return 0;
 }
 // docs/last-version.json 记最近一次已发布的版本与 versionCode（每次发版后更新为该次发布值）。
-function checkVersionRecord(last: { version?: string; versionCode?: number }, appVersion: string, code: number) {
+function checkVersionRecord(
+  last: { version?: string; versionCode?: number },
+  appVersion: string,
+  code: number,
+) {
   expect(last.version).toMatch(/^\d+\.\d+\.\d+$/);
   expect(Number.isInteger(last.versionCode) && (last.versionCode as number) > 0).toBe(true);
   const cmp = compareSemver(appVersion, last.version as string);

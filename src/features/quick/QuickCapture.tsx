@@ -82,7 +82,12 @@ export default function QuickCapture({ store }: { store: LifeStore }) {
       setNotice('已加到日历');
     } else {
       updateLife((prev) =>
-        addOsHabit(prev, { title: text, freq, target: freq === 'weekly' ? 3 : 1, minimum: minimum || '做了就算' }),
+        addOsHabit(prev, {
+          title: text,
+          freq,
+          target: freq === 'weekly' ? 3 : 1,
+          minimum: minimum || '做了就算',
+        }),
       );
       setNotice('习惯建好了');
     }
@@ -203,7 +208,11 @@ export default function QuickCapture({ store }: { store: LifeStore }) {
                 )}
               </div>
               <label className="cockpit-layout-check quick-check">
-                <input type="checkbox" checked={allDay} onChange={(e) => setAllDay(e.target.checked)} />
+                <input
+                  type="checkbox"
+                  checked={allDay}
+                  onChange={(e) => setAllDay(e.target.checked)}
+                />
                 <span>全天</span>
               </label>
             </>

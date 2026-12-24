@@ -12,7 +12,13 @@ const TIPS = [
 
 export default function HandleTips({ onDone }: Props) {
   return (
-    <div className="tips-mask" role="dialog" aria-modal="true" aria-label="上手说明" onClick={onDone}>
+    <div
+      className="tips-mask"
+      role="dialog"
+      aria-modal="true"
+      aria-label="上手说明"
+      onClick={onDone}
+    >
       <div className="tips-card" onClick={(e) => e.stopPropagation()}>
         <p className="tips-kicker">上手三步</p>
         <ol className="tips-list">

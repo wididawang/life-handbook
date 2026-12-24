@@ -115,14 +115,25 @@ function DayReviewPanel({ store }: { store: LifeStore }) {
                   <li key={it.id}>
                     <span className="hint">{it.s}</span>
                     <span>{it.t}</span>
-                    <span className="os-pill">{st === 'done' ? '完成' : st === 'min' ? '最低' : st === 'skip' ? '跳过' : '未定'}</span>
+                    <span className="os-pill">
+                      {st === 'done'
+                        ? '完成'
+                        : st === 'min'
+                          ? '最低'
+                          : st === 'skip'
+                            ? '跳过'
+                            : '未定'}
+                    </span>
                   </li>
                 );
               })}
             </ul>
           </details>
         )}
-        {(log.mood || log.sleepHours !== undefined || log.exerciseMin !== undefined || log.studyMin !== undefined) && (
+        {(log.mood ||
+          log.sleepHours !== undefined ||
+          log.exerciseMin !== undefined ||
+          log.studyMin !== undefined) && (
           <p className="hint insight-log-line">
             {log.mood ? `心情${MOOD_WORDS[log.mood]} ` : ''}
             {log.sleepHours !== undefined ? `睡了 ${log.sleepHours} 小时 ` : ''}
@@ -131,7 +142,10 @@ function DayReviewPanel({ store }: { store: LifeStore }) {
           </p>
         )}
         {notes.length > 0 && (
-          <blockquote className="insight-quote">「{notes[0].text.slice(0, 80)}{notes[0].text.length > 80 ? '…' : ''}」</blockquote>
+          <blockquote className="insight-quote">
+            「{notes[0].text.slice(0, 80)}
+            {notes[0].text.length > 80 ? '…' : ''}」
+          </blockquote>
         )}
       </section>
 
@@ -183,7 +197,11 @@ interface Metric {
   hint: string;
 }
 
-function avgField(logs: Record<string, LifeLog>, days: string[], field: keyof LifeLog): { avg: number; n: number } {
+function avgField(
+  logs: Record<string, LifeLog>,
+  days: string[],
+  field: keyof LifeLog,
+): { avg: number; n: number } {
   let sum = 0;
   let n = 0;
   for (const day of days) {
@@ -248,12 +266,21 @@ function TrendPanel() {
         label: '心情',
         unit: '/5',
         value: fmtNum(moodAll.avg),
-        delta: moodNow.n && moodPrev.n ? deltaText(moodNow.avg, moodPrev.avg, '') : '记录还不够两周',
+        delta:
+          moodNow.n && moodPrev.n ? deltaText(moodNow.avg, moodPrev.avg, '') : '记录还不够两周',
         hint: `${moodAll.n} 天有记录`,
       });
     }
     const energyAll = avgField(os.logs, allDays, 'energy');
-    if (energyAll.n > 0) list.push({ id: 'energy', label: '精力', unit: '/5', value: fmtNum(energyAll.avg), delta: '只做自我观察', hint: `${energyAll.n} 天有记录` });
+    if (energyAll.n > 0)
+      list.push({
+        id: 'energy',
+        label: '精力',
+        unit: '/5',
+        value: fmtNum(energyAll.avg),
+        delta: '只做自我观察',
+        hint: `${energyAll.n} 天有记录`,
+      });
     const sleepAll = avgField(os.logs, allDays, 'sleepHours');
     const sleepNow = avgField(os.logs, recent, 'sleepHours');
     const sleepPrev = avgField(os.logs, previous, 'sleepHours');
@@ -263,16 +290,35 @@ function TrendPanel() {
         label: '睡眠',
         unit: '小时',
         value: fmtNum(sleepAll.avg),
-        delta: sleepNow.n && sleepPrev.n ? deltaText(sleepNow.avg, sleepPrev.avg, ' 小时') : '记录还不够两周',
+        delta:
+          sleepNow.n && sleepPrev.n
+            ? deltaText(sleepNow.avg, sleepPrev.avg, ' 小时')
+            : '记录还不够两周',
         hint: `${sleepAll.n} 天有记录`,
       });
     }
     const exAll = sumField(os.logs, allDays, 'exerciseMin');
     const exNow = sumField(os.logs, recent, 'exerciseMin');
     const exPrev = sumField(os.logs, previous, 'exerciseMin');
-    if (exAll > 0) list.push({ id: 'exercise', label: '运动', unit: '分钟', value: String(Math.round(exAll)), delta: deltaText(exNow, exPrev, ' 分钟'), hint: '合计' });
+    if (exAll > 0)
+      list.push({
+        id: 'exercise',
+        label: '运动',
+        unit: '分钟',
+        value: String(Math.round(exAll)),
+        delta: deltaText(exNow, exPrev, ' 分钟'),
+        hint: '合计',
+      });
     const focusAll = sumField(os.logs, allDays, 'studyMin');
-    if (focusAll > 0) list.push({ id: 'study', label: '学习', unit: '分钟', value: String(Math.round(focusAll)), delta: '只做自我观察', hint: '合计' });
+    if (focusAll > 0)
+      list.push({
+        id: 'study',
+        label: '学习',
+        unit: '分钟',
+        value: String(Math.round(focusAll)),
+        delta: '只做自我观察',
+        hint: '合计',
+      });
     const spendAll = spendSum(os.logs, allDays);
     if (spendAll > 0) {
       const spendNow = spendSum(os.logs, recent);
@@ -282,15 +328,25 @@ function TrendPanel() {
         label: '记录到的消费',
         unit: '元',
         value: `¥${fmtNum(spendAll, 0)}`,
-        delta: spendNow || spendPrev ? deltaText(spendNow, spendPrev, ' 元', true) : '记录还不够两周',
+        delta:
+          spendNow || spendPrev ? deltaText(spendNow, spendPrev, ' 元', true) : '记录还不够两周',
         hint: '只包含记下的几笔',
       });
     }
-    const focusAllMin = os.focusSessions.filter((s) => parseKey(keyOf(new Date(s.endedAt))) >= parseKey(allDays[0])).reduce((s, x) => s + x.minutes, 0);
-    if (focusAllMin > 0) list.push({ id: 'focus', label: '专注', unit: '分钟', value: String(focusAllMin), delta: '来自专注计时', hint: '合计' });
+    const focusAllMin = os.focusSessions
+      .filter((s) => parseKey(keyOf(new Date(s.endedAt))) >= parseKey(allDays[0]))
+      .reduce((s, x) => s + x.minutes, 0);
+    if (focusAllMin > 0)
+      list.push({
+        id: 'focus',
+        label: '专注',
+        unit: '分钟',
+        value: String(focusAllMin),
+        delta: '来自专注计时',
+        hint: '合计',
+      });
     return list;
     // os.focusSessions 参与计算；os.logs 变化时重算。
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [os.logs, os.focusSessions, allDays, recent, previous]);
 
   const habitsOnDays = os.habits.length
@@ -304,7 +360,8 @@ function TrendPanel() {
   const doneTasks = os.tasks.filter((t) => t.status === 'done').length;
   const activeGoals = os.goals.filter((g) => g.status === 'active').length;
 
-  const hasAnyData = metrics.length > 0 || os.habits.length > 0 || os.tasks.length > 0 || os.goals.length > 0;
+  const hasAnyData =
+    metrics.length > 0 || os.habits.length > 0 || os.tasks.length > 0 || os.goals.length > 0;
 
   const periodKey = reviewTab === 'month' ? today.slice(0, 7) : today.slice(0, 4);
   const entry = os.reviews[`${reviewTab}:${periodKey}`];

@@ -91,18 +91,14 @@
 
 /* 未来的日子画斜纹。 */
 .week-future {
-  background: repeating-linear-gradient(
-  135deg,
-  var(--border) 0 3px,
-  transparent 3px 8px
-  );
+  background: repeating-linear-gradient(135deg, var(--border) 0 3px, transparent 3px 8px);
   box-shadow: none;
 }
 
 .week-col.is-today .week-track {
   box-shadow:
-  inset 0 1px 2px rgb(var(--ink-rgb) / 0.06),
-  0 0 0 1px var(--accent);
+    inset 0 1px 2px rgb(var(--ink-rgb) / 0.06),
+    0 0 0 1px var(--accent);
 }
 
 .week-label {
@@ -230,7 +226,6 @@
   }
 }
 
-
 /* 给一个回到本周的入口。 */
 .week-back-row {
   margin: -4px 0 10px;
@@ -263,48 +258,48 @@
   color: var(--ink-faint);
 }
 
-html[data-theme="dark"] .review-week h3,
-html[data-theme="dark"] .module-head b {
-    color: var(--ink);
-  }
+html[data-theme='dark'] .review-week h3,
+html[data-theme='dark'] .module-head b {
+  color: var(--ink);
+}
 
-html[data-theme="dark"] .week-col.is-today {
-    background: var(--accent-soft);
-  }
+html[data-theme='dark'] .week-col.is-today {
+  background: var(--accent-soft);
+}
 
-html[data-theme="dark"] .week-track {
-    background: rgba(255, 255, 255, 0.09);
-    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35);
-  }
+html[data-theme='dark'] .week-track {
+  background: rgba(255, 255, 255, 0.09);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35);
+}
 
-html[data-theme="dark"] .week-future {
-    background: repeating-linear-gradient(
-      135deg,
-      rgba(255, 255, 255, 0.12) 0 3px,
-      rgba(255, 255, 255, 0.02) 3px 8px
-    );
-  }
+html[data-theme='dark'] .week-future {
+  background: repeating-linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.12) 0 3px,
+    rgba(255, 255, 255, 0.02) 3px 8px
+  );
+}
 
-html[data-theme="dark"] .heat {
-    background: rgba(255, 255, 255, 0.08);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
-  }
+html[data-theme='dark'] .heat {
+  background: rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
 
-html[data-theme="dark"] .heat-1 {
-    background: var(--border);
-  }
+html[data-theme='dark'] .heat-1 {
+  background: var(--border);
+}
 
-html[data-theme="dark"] .heat-2 {
-    background: var(--text-muted);
-  }
+html[data-theme='dark'] .heat-2 {
+  background: var(--text-muted);
+}
 
-html[data-theme="dark"] .heat-3 {
-    background: var(--accent);
-  }
+html[data-theme='dark'] .heat-3 {
+  background: var(--accent);
+}
 
-html[data-theme="dark"] .heat-4 {
-    background: linear-gradient(160deg, var(--accent), var(--accent));
-  }
+html[data-theme='dark'] .heat-4 {
+  background: linear-gradient(160deg, var(--accent), var(--accent));
+}
 /* 本周照片墙：一行三张，日期压在下面 */
 .photo-wall {
   display: grid;

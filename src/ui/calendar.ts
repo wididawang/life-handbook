@@ -21,7 +21,11 @@ export function monthCells(year: number, month: number): DayCell[] {
 }
 
 /** 前后翻月，跨年自动进位。 */
-export function shiftMonth(year: number, month: number, delta: number): { year: number; month: number } {
+export function shiftMonth(
+  year: number,
+  month: number,
+  delta: number,
+): { year: number; month: number } {
   const d = new Date(year, month - 1 + delta, 1);
   return { year: d.getFullYear(), month: d.getMonth() + 1 };
 }

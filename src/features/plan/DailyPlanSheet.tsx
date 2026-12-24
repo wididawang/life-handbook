@@ -14,7 +14,14 @@ interface Props {
   onClose: () => void;
 }
 
-export default function DailyPlanSheet({ day, blocks, onKeep, onTweak, onRebuild, onClose }: Props) {
+export default function DailyPlanSheet({
+  day,
+  blocks,
+  onKeep,
+  onTweak,
+  onRebuild,
+  onClose,
+}: Props) {
   const hasYday = blocks > 0;
   const confirm = (next: () => void) => (): void => {
     markPlanMade(blocks);
@@ -22,7 +29,13 @@ export default function DailyPlanSheet({ day, blocks, onKeep, onTweak, onRebuild
   };
 
   return (
-    <div className="ys-mask" role="dialog" aria-modal="true" aria-label="今天的计划表" onClick={confirm(onClose)}>
+    <div
+      className="ys-mask"
+      role="dialog"
+      aria-modal="true"
+      aria-label="今天的计划表"
+      onClick={confirm(onClose)}
+    >
       <div className="ys-sheet" onClick={(e) => e.stopPropagation()}>
         <p className="ys-day">{day}</p>
         <h2 className="ys-title">{hasYday ? '今天照昨天来？' : '先排一张今天的表'}</h2>

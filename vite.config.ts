@@ -68,7 +68,8 @@ function precacheManifest(): Plugin {
       const broken = [...refs].filter((ref) => !existsSync(resolve(dist, ref.slice(2))));
       if (broken.length) this.error(`index.html 引用的资源不存在：${broken.join('、')}`);
       for (const asset of listed) {
-        if (!existsSync(resolve(dist, asset.slice(2)))) this.error(`预缓存清单里的资源不存在：${asset}`);
+        if (!existsSync(resolve(dist, asset.slice(2))))
+          this.error(`预缓存清单里的资源不存在：${asset}`);
       }
 
       const buildId = createHash('sha256')
@@ -76,14 +77,22 @@ function precacheManifest(): Plugin {
         .update(String(Date.now()))
         .digest('hex')
         .slice(0, 12);
-      writeFileSync(resolve(dist, 'precache-manifest.json'), JSON.stringify({ version: buildId, assets: listed }, null, 2), 'utf8');
+      writeFileSync(
+        resolve(dist, 'precache-manifest.json'),
+        JSON.stringify({ version: buildId, assets: listed }, null, 2),
+        'utf8',
+      );
 
       try {
         const swPath = resolve(dist, 'sw.js');
         const source = readFileSync(swPath, 'utf8');
         if (!source.includes('__BUILD_CACHE_VERSION__')) return;
         // 每次构建注入唯一缓存名：安装失败只清本次新缓存，旧版本缓存保持可用。
-        writeFileSync(swPath, source.replace('__BUILD_CACHE_VERSION__', `life-handbook-${buildId}`), 'utf8');
+        writeFileSync(
+          swPath,
+          source.replace('__BUILD_CACHE_VERSION__', `life-handbook-${buildId}`),
+          'utf8',
+        );
       } catch (error) {
         this.error(`写入 sw.js 缓存版本失败：${String(error)}`);
       }

@@ -159,8 +159,8 @@ function BodyCard({
       {!open &&
         (body && targets ? (
           <p className="body-line">
-            每天大约 <b>{targets.kcal}</b> kcal · 蛋白 <b>{targets.p}</b> g · 蔬菜 <b>{targets.veg}</b> g · 碳水{' '}
-            <b>{targets.carb}</b> g
+            每天大约 <b>{targets.kcal}</b> kcal · 蛋白 <b>{targets.p}</b> g · 蔬菜{' '}
+            <b>{targets.veg}</b> g · 碳水 <b>{targets.carb}</b> g
           </p>
         ) : (
           <p className="hint">填了才知道一天该吃多少克。</p>
@@ -170,8 +170,8 @@ function BodyCard({
         <>
           {body && targets && (
             <p className="body-line">
-              每天大约 <b>{targets.kcal}</b> kcal · 蛋白 <b>{targets.p}</b> g · 蔬菜 <b>{targets.veg}</b> g · 碳水{' '}
-              <b>{targets.carb}</b> g
+              每天大约 <b>{targets.kcal}</b> kcal · 蛋白 <b>{targets.p}</b> g · 蔬菜{' '}
+              <b>{targets.veg}</b> g · 碳水 <b>{targets.carb}</b> g
             </p>
           )}
           {body && (
@@ -222,23 +222,48 @@ function BodyCard({
           </div>
           <label className="field">
             <span>年龄</span>
-            <input type="number" inputMode="numeric" value={age} onChange={(e) => setAge(e.target.value)} />
+            <input
+              type="number"
+              inputMode="numeric"
+              value={age}
+              onChange={(e) => setAge(e.target.value)}
+            />
           </label>
           <label className="field">
             <span>身高（cm）</span>
-            <input type="number" inputMode="decimal" value={h} onChange={(e) => setH(e.target.value)} />
+            <input
+              type="number"
+              inputMode="decimal"
+              value={h}
+              onChange={(e) => setH(e.target.value)}
+            />
           </label>
           <label className="field">
             <span>现在体重（kg）</span>
-            <input type="number" inputMode="decimal" step="0.1" value={w} onChange={(e) => setW(e.target.value)} />
+            <input
+              type="number"
+              inputMode="decimal"
+              step="0.1"
+              value={w}
+              onChange={(e) => setW(e.target.value)}
+            />
           </label>
           <label className="field">
             <span>期望体重（kg）</span>
-            <input type="number" inputMode="decimal" step="0.1" value={tw} onChange={(e) => setTw(e.target.value)} />
+            <input
+              type="number"
+              inputMode="decimal"
+              step="0.1"
+              value={tw}
+              onChange={(e) => setTw(e.target.value)}
+            />
           </label>
           <label className="field field-wide">
             <span>活动量</span>
-            <select value={act} onChange={(e) => setAct(Number(e.target.value) as BodyProfile['act'])}>
+            <select
+              value={act}
+              onChange={(e) => setAct(Number(e.target.value) as BodyProfile['act'])}
+            >
               {([1, 2, 3, 4] as const).map((key) => (
                 <option key={key} value={key}>
                   {ACT_LABELS[key]}
@@ -277,7 +302,12 @@ function MealSheet({
   const [value, setValue] = useState(text);
   return (
     <div className="meal-mask" data-cat-cover onClick={onClose}>
-      <div className="meal-sheet" onClick={(e) => e.stopPropagation()} role="dialog" aria-label={`改${MEAL_LABELS[index]}`}>
+      <div
+        className="meal-sheet"
+        onClick={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-label={`改${MEAL_LABELS[index]}`}
+      >
         <p className="meal-sheet-title">改{MEAL_LABELS[index]}</p>
         <textarea
           className="meal-sheet-input"
@@ -345,7 +375,11 @@ export default function DietPage({ store }: { store: LifeStore }) {
           value: `${total.st} / ${targets.carb} g`,
           bad: total.st < targets.carb * 0.7,
         },
-        { label: '热量', value: `${total.kcal} / ${targets.kcal}`, bad: total.kcal > targets.kcal * 1.1 },
+        {
+          label: '热量',
+          value: `${total.kcal} / ${targets.kcal}`,
+          bad: total.kcal > targets.kcal * 1.1,
+        },
       ]
     : [
         {
@@ -452,220 +486,228 @@ export default function DietPage({ store }: { store: LifeStore }) {
 
       {view === 'diet' && (
         <>
-      <BodyCard
-        body={body}
-        weight={latestWeight}
-        onSave={(next) => {
-          update((prev) => setBody(prev, next));
-          setNotice('身体数据已保存，下面的建议按它来算');
-        }}
-        onWeight={(kg) => {
-          update((prev) => logWeight(prev, todayKey(), kg));
-          setNotice(`记下了 ${kg} kg`);
-        }}
-        onClear={() => {
-          update((prev) => setBody(prev, null));
-          setNotice('已清掉身体数据，回到定性建议');
-        }}
-      />
+          <BodyCard
+            body={body}
+            weight={latestWeight}
+            onSave={(next) => {
+              update((prev) => setBody(prev, next));
+              setNotice('身体数据已保存，下面的建议按它来算');
+            }}
+            onWeight={(kg) => {
+              update((prev) => logWeight(prev, todayKey(), kg));
+              setNotice(`记下了 ${kg} kg`);
+            }}
+            onClear={() => {
+              update((prev) => setBody(prev, null));
+              setNotice('已清掉身体数据，回到定性建议');
+            }}
+          />
 
-      <section className="hero diet-hero">
-        <div className="day-chips chips-even weekday-chips">
-          {WEEK_ORDER.map((d) => (
-            <button
-              key={d}
-              type="button"
-              className={`chip${weekday === d ? ' on' : ''}`}
-              aria-pressed={weekday === d}
-              onClick={() => {
-                setPicked(d);
-                setEditing(false);
-              }}
-            >
-              {WEEKDAY_LABELS[d]}
-            </button>
-          ))}
-        </div>
-        <p className="hero-kicker">
-          {isToday ? '今天的吃法' : `${WEEKDAY_LABELS[weekday]}的吃法`}
-        </p>
-        <div className="stat-row">
-          {stats.map((stat) => (
-            <span key={stat.label} className={`stat${stat.bad ? ' stat-bad' : ''}`}>
-              {stat.label} {stat.value}
-            </span>
-          ))}
-        </div>
-        <div className="tip-list">
-          {tips.map((tip) => (
-            <p key={tip.x}>· {tip.x}</p>
-          ))}
-        </div>
-        <div className="form-actions">
-          <button type="button" className="btn btn-primary" onClick={adjust}>
-            帮我微调
-          </button>
-          <button type="button" className="btn" onClick={() => setEditing((v) => !v)}>
-            {editing ? '收起编辑' : '编辑'}
-          </button>
-        </div>
-      </section>
-
-      {coach && (
-        <section className="card coach-card">
-          <div className="section-head coach-head" onClick={() => setCoachOpen((v) => !v)}>
-            <div>
-              <h3>饮食分析师</h3>
-              <p className="hint">
-                体重 {coach.weight} kg · BMI {coach.bmi} ·
-                {coach.trend === null
-                  ? `已记 ${coach.samples} 次`
-                  : `每周 ${coach.trend > 0 ? '+' : ''}${Math.round(coach.trend * 10) / 10} kg`}
-              </p>
-            </div>
-            <button
-              type="button"
-              className="btn btn-sm"
-              onClick={(e) => {
-                e.stopPropagation();
-                setCoachOpen((v) => !v);
-              }}
-            >
-              {coachOpen ? '收起' : '展开'}
-            </button>
-          </div>
-          {coachOpen && (
-            <>
-              <div className="coach-gaps">
-                {coach.gaps.map((gap) => (
-                  <div key={gap.label} className="coach-gap">
-                    <span>{gap.label}</span>
-                    <b>
-                      {gap.now} / {gap.target} {gap.unit}
-                    </b>
-                  </div>
-                ))}
-              </div>
-              <ul className="coach-lines">
-                {coach.lines.map((line) => (
-                  <li key={line}>{line}</li>
-                ))}
-              </ul>
-              <p className="hint">
-                健康知识包 v{kb.pack.version} · {kb.source === 'offline' ? '离线内置' : '已同步'}
-                {kb.checkedAt ? ` · ${kb.checkedAt}` : ''}
-              </p>
-              <div className="form-actions">
-                <button type="button" className="btn btn-sm" onClick={() => void sync()} disabled={syncing}>
-                  {syncing ? '同步中…' : '更新知识包'}
+          <section className="hero diet-hero">
+            <div className="day-chips chips-even weekday-chips">
+              {WEEK_ORDER.map((d) => (
+                <button
+                  key={d}
+                  type="button"
+                  className={`chip${weekday === d ? ' on' : ''}`}
+                  aria-pressed={weekday === d}
+                  onClick={() => {
+                    setPicked(d);
+                    setEditing(false);
+                  }}
+                >
+                  {WEEKDAY_LABELS[d]}
                 </button>
-              </div>
-            </>
-          )}
-        </section>
-      )}
+              ))}
+            </div>
+            <p className="hero-kicker">
+              {isToday ? '今天的吃法' : `${WEEKDAY_LABELS[weekday]}的吃法`}
+            </p>
+            <div className="stat-row">
+              {stats.map((stat) => (
+                <span key={stat.label} className={`stat${stat.bad ? ' stat-bad' : ''}`}>
+                  {stat.label} {stat.value}
+                </span>
+              ))}
+            </div>
+            <div className="tip-list">
+              {tips.map((tip) => (
+                <p key={tip.x}>· {tip.x}</p>
+              ))}
+            </div>
+            <div className="form-actions">
+              <button type="button" className="btn btn-primary" onClick={adjust}>
+                帮我微调
+              </button>
+              <button type="button" className="btn" onClick={() => setEditing((v) => !v)}>
+                {editing ? '收起编辑' : '编辑'}
+              </button>
+            </div>
+          </section>
 
-      {editing ? (
-        <DietEditForm
-          key={weekday}
-          diet={diet}
-          onCancel={() => setEditing(false)}
-          onSave={(next) => {
-            update((prev) => setDiet(prev, weekday, next));
-            setEditing(false);
-            setNotice('保存了');
-          }}
-          onReset={() => {
-            update((prev) => resetDiet(prev, weekday));
-            setEditing(false);
-            setNotice('已恢复默认');
-          }}
-        />
-      ) : (
-        <ul className="list">
-          {MEAL_LABELS.map((label, index) => (
-            <li key={label} className="item item-meal">
-              <div className="item-time meal-label">{label}</div>
-              <div className="item-body">
+          {coach && (
+            <section className="card coach-card">
+              <div className="section-head coach-head" onClick={() => setCoachOpen((v) => !v)}>
+                <div>
+                  <h3>饮食分析师</h3>
+                  <p className="hint">
+                    体重 {coach.weight} kg · BMI {coach.bmi} ·
+                    {coach.trend === null
+                      ? `已记 ${coach.samples} 次`
+                      : `每周 ${coach.trend > 0 ? '+' : ''}${Math.round(coach.trend * 10) / 10} kg`}
+                  </p>
+                </div>
                 <button
                   type="button"
-                  className="meal-text meal-text-edit"
-                  aria-label={`改${label}`}
-                  onClick={() => setMealAt(index)}
+                  className="btn btn-sm"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setCoachOpen((v) => !v);
+                  }}
                 >
-                  {meals[index] || '还没写'}
-                  <span className="meal-edit-hint" aria-hidden="true">
-                    改
-                  </span>
+                  {coachOpen ? '收起' : '展开'}
                 </button>
-                <PhotoStrip
-                  label={`${label}照片`}
-                  ids={slots[`${weekday}-${index}`] ?? []}
-                  onChange={(next) => setSlotPhotos(`${weekday}-${index}`, next)}
-                />
               </div>
-            </li>
-          ))}
-        </ul>
-      )}
+              {coachOpen && (
+                <>
+                  <div className="coach-gaps">
+                    {coach.gaps.map((gap) => (
+                      <div key={gap.label} className="coach-gap">
+                        <span>{gap.label}</span>
+                        <b>
+                          {gap.now} / {gap.target} {gap.unit}
+                        </b>
+                      </div>
+                    ))}
+                  </div>
+                  <ul className="coach-lines">
+                    {coach.lines.map((line) => (
+                      <li key={line}>{line}</li>
+                    ))}
+                  </ul>
+                  <p className="hint">
+                    健康知识包 v{kb.pack.version} ·{' '}
+                    {kb.source === 'offline' ? '离线内置' : '已同步'}
+                    {kb.checkedAt ? ` · ${kb.checkedAt}` : ''}
+                  </p>
+                  <div className="form-actions">
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      onClick={() => void sync()}
+                      disabled={syncing}
+                    >
+                      {syncing ? '同步中…' : '更新知识包'}
+                    </button>
+                  </div>
+                </>
+              )}
+            </section>
+          )}
 
-      {mealAt !== null && (
-        <MealSheet
-          index={mealAt}
-          text={meals[mealAt]}
-          onSave={(value) => saveMeal(mealAt, value)}
-          onClose={() => setMealAt(null)}
-        />
-      )}
-
-      <div className="section-head section-gap">
-        <div>
-          <h2>七天概览</h2>
-          <p className="hint">点一天可以查看和编辑。</p>
-        </div>
-      </div>
-
-      <ul className="list">
-        {WEEK_ORDER.map((d) => {
-          const dayTotal = analyzeDiet(dietOf(state, d), body).total;
-          const ok = isDietBalanced(dayTotal, body);
-          return (
-            <li
-              key={d}
-              role="button"
-              tabIndex={0}
-              aria-label={`查看${WEEKDAY_LABELS[d]}的吃法`}
-              className={`item item-click item-diet${weekday === d ? ' item-current' : ''}`}
-              onClick={() => {
-                setPicked(d);
+          {editing ? (
+            <DietEditForm
+              key={weekday}
+              diet={diet}
+              onCancel={() => setEditing(false)}
+              onSave={(next) => {
+                update((prev) => setDiet(prev, weekday, next));
                 setEditing(false);
+                setNotice('保存了');
               }}
-              onKeyDown={(event) => {
-                if (event.key !== 'Enter' && event.key !== ' ') return;
-                event.preventDefault();
-                setPicked(d);
+              onReset={() => {
+                update((prev) => resetDiet(prev, weekday));
                 setEditing(false);
+                setNotice('已恢复默认');
               }}
-            >
-              <div className="item-time meal-label">
-                {WEEKDAY_LABELS[d]}
-                {d === todayWeekday && <span className="hint">今天</span>}
-              </div>
-              <div className="item-body">
-                <div className="item-meta">
-                  蛋白 {dayTotal.p} g · 蔬菜 {dayTotal.veg} g · 碳水 {dayTotal.st} g
-                </div>
-              </div>
-              <span className={`tag ${ok ? 'tag-ok' : 'tag-bad'}`}>{ok ? '达标' : '未达标'}</span>
-            </li>
-          );
-        })}
-      </ul>
+            />
+          ) : (
+            <ul className="list">
+              {MEAL_LABELS.map((label, index) => (
+                <li key={label} className="item item-meal">
+                  <div className="item-time meal-label">{label}</div>
+                  <div className="item-body">
+                    <button
+                      type="button"
+                      className="meal-text meal-text-edit"
+                      aria-label={`改${label}`}
+                      onClick={() => setMealAt(index)}
+                    >
+                      {meals[index] || '还没写'}
+                      <span className="meal-edit-hint" aria-hidden="true">
+                        改
+                      </span>
+                    </button>
+                    <PhotoStrip
+                      label={`${label}照片`}
+                      ids={slots[`${weekday}-${index}`] ?? []}
+                      onChange={(next) => setSlotPhotos(`${weekday}-${index}`, next)}
+                    />
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
 
-      <footer className="foot">
-        <span>按常见分量估算，不作医疗建议。</span>
-        <span>数据只存在这台设备里。</span>
-      </footer>
+          {mealAt !== null && (
+            <MealSheet
+              index={mealAt}
+              text={meals[mealAt]}
+              onSave={(value) => saveMeal(mealAt, value)}
+              onClose={() => setMealAt(null)}
+            />
+          )}
+
+          <div className="section-head section-gap">
+            <div>
+              <h2>七天概览</h2>
+              <p className="hint">点一天可以查看和编辑。</p>
+            </div>
+          </div>
+
+          <ul className="list">
+            {WEEK_ORDER.map((d) => {
+              const dayTotal = analyzeDiet(dietOf(state, d), body).total;
+              const ok = isDietBalanced(dayTotal, body);
+              return (
+                <li
+                  key={d}
+                  role="button"
+                  tabIndex={0}
+                  aria-label={`查看${WEEKDAY_LABELS[d]}的吃法`}
+                  className={`item item-click item-diet${weekday === d ? ' item-current' : ''}`}
+                  onClick={() => {
+                    setPicked(d);
+                    setEditing(false);
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.key !== 'Enter' && event.key !== ' ') return;
+                    event.preventDefault();
+                    setPicked(d);
+                    setEditing(false);
+                  }}
+                >
+                  <div className="item-time meal-label">
+                    {WEEKDAY_LABELS[d]}
+                    {d === todayWeekday && <span className="hint">今天</span>}
+                  </div>
+                  <div className="item-body">
+                    <div className="item-meta">
+                      蛋白 {dayTotal.p} g · 蔬菜 {dayTotal.veg} g · 碳水 {dayTotal.st} g
+                    </div>
+                  </div>
+                  <span className={`tag ${ok ? 'tag-ok' : 'tag-bad'}`}>
+                    {ok ? '达标' : '未达标'}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+
+          <footer className="foot">
+            <span>按常见分量估算，不作医疗建议。</span>
+            <span>数据只存在这台设备里。</span>
+          </footer>
         </>
       )}
     </>

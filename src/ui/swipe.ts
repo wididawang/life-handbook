@@ -39,7 +39,10 @@ export function blocksSwipe(from: Element | null, stop: Element | null): boolean
   while (node && node !== stop) {
     if (node.matches(BLOCK_SELECTOR)) return true;
     const style = getComputedStyle(node);
-    if ((style.overflowX === 'auto' || style.overflowX === 'scroll') && node.scrollWidth > node.clientWidth + 4) {
+    if (
+      (style.overflowX === 'auto' || style.overflowX === 'scroll') &&
+      node.scrollWidth > node.clientWidth + 4
+    ) {
       return true;
     }
     node = node.parentElement;

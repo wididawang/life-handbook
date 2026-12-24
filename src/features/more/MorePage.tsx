@@ -13,7 +13,13 @@ import {
   toggleQuitLog,
 } from '../../core/mutations';
 import type { LifeStore } from '../../core/store';
-import { cleanupOrphanPhotos, findOrphanPhotos, readPhoto, removePhotoFile, savePhoto } from '../../core/photos';
+import {
+  cleanupOrphanPhotos,
+  findOrphanPhotos,
+  readPhoto,
+  removePhotoFile,
+  savePhoto,
+} from '../../core/photos';
 import { commitImport } from '../../core/importTransaction';
 import { loadLifeOs } from '../../core/lifeos';
 import { saveLifeOsPersisted } from '../../core/lifeosPersist';
@@ -268,9 +274,7 @@ export default function MorePage({ store }: { store: LifeStore }) {
       : photoCount
         ? `已恢复，连 ${photoCount} 张照片一起回来了`
         : '已恢复';
-    const photoNote = photoFailed
-      ? `；有 ${photoFailed} 张照片没写进去`
-      : '';
+    const photoNote = photoFailed ? `；有 ${photoFailed} 张照片没写进去` : '';
     say(
       missing.size
         ? `${base}${photoNote}；有 ${missing.size} 张照片这台设备上没有，可用带照片的备份再导一次`
@@ -307,7 +311,8 @@ export default function MorePage({ store }: { store: LifeStore }) {
       return;
     }
     const day = new Date(y, m - 1, 1);
-    const data = kind === 'summary' ? buildMonthSummaryCsv(state, day) : buildMonthDetailCsv(state, day);
+    const data =
+      kind === 'summary' ? buildMonthSummaryCsv(state, day) : buildMonthDetailCsv(state, day);
     downloadText(data.fileName, data.csv, 'text/csv', true);
     say(`${data.label}已导出`);
   };
@@ -409,7 +414,7 @@ export default function MorePage({ store }: { store: LifeStore }) {
             ? '已下完，回到页面会打开安装界面。'
             : result.status === 'blocked'
               ? '系统没允许安装，去设置里打开「允许安装未知应用」。'
-            : `下载没成功（${result.message ?? '未知原因'}），旧版本照常能用`,
+              : `下载没成功（${result.message ?? '未知原因'}），旧版本照常能用`,
       );
       return;
     }
@@ -460,7 +465,8 @@ export default function MorePage({ store }: { store: LifeStore }) {
     void refreshNativeReminders(state);
   };
 
-  const toggleRemind = async (on: boolean): Promise<void> => {    if (on && !reminderSupported()) {
+  const toggleRemind = async (on: boolean): Promise<void> => {
+    if (on && !reminderSupported()) {
       say('这台浏览器不支持通知');
       return;
     }
@@ -475,13 +481,7 @@ export default function MorePage({ store }: { store: LifeStore }) {
     if (on && IS_NATIVE) void refreshNativeReminders(state);
     // 刚打开就把「通知长什么样 / 权限够不够」摊开给用户看
     if (on) setNoticeOpen(true);
-    say(
-      on
-        ? IS_NATIVE
-          ? '已开启，退出应用也会响。'
-          : '开着应用时会到点提醒'
-        : '已关掉到点提醒',
-    );
+    say(on ? (IS_NATIVE ? '已开启，退出应用也会响。' : '开着应用时会到点提醒') : '已关掉到点提醒');
   };
 
   const pickTheme = (mode: ThemeMode): void => {
@@ -522,7 +522,7 @@ export default function MorePage({ store }: { store: LifeStore }) {
       <h2 className="more-group-title">生活模块</h2>
       <ModuleCenter />
 
-            <section
+      <section
         className={`card${folded.anni ? ' is-folded' : ''}`}
         id="sec-anni"
         onClick={openOnClick('anni')}
@@ -602,7 +602,7 @@ export default function MorePage({ store }: { store: LifeStore }) {
         </div>
       </section>
 
-            <section
+      <section
         className={`card${folded.habit ? ' is-folded' : ''}`}
         id="sec-habit"
         onClick={openOnClick('habit')}
@@ -695,9 +695,7 @@ export default function MorePage({ store }: { store: LifeStore }) {
               ))}
 
               {q.best && (
-                <p className="quit-best">
-                  方案：{q[q.best.g][q.best.i] || '（还没写内容）'}
-                </p>
+                <p className="quit-best">方案：{q[q.best.g][q.best.i] || '（还没写内容）'}</p>
               )}
             </div>
           );
@@ -721,7 +719,7 @@ export default function MorePage({ store }: { store: LifeStore }) {
       <h2 className="more-group-title">工具与提醒</h2>
       <TemplateCenter />
 
-            <section
+      <section
         className={`card${folded.remind ? ' is-folded' : ''}`}
         id="sec-remind"
         onClick={openOnClick('remind')}
@@ -754,9 +752,7 @@ export default function MorePage({ store }: { store: LifeStore }) {
             <button type="button" className="btn btn-sm" onClick={() => setNoticeOpen(true)}>
               预览通知 / 检查能不能响
             </button>
-            <p className="hint">
-              看通知、精确闹钟和已排条数；不放心就测一次。
-            </p>
+            <p className="hint">看通知、精确闹钟和已排条数；不放心就测一次。</p>
           </div>
         )}
         <p className="hint">
@@ -764,14 +760,17 @@ export default function MorePage({ store }: { store: LifeStore }) {
             ? '到点由系统闹钟响，锁屏、免打扰也照响。个别机型省电策略会推迟几分钟，把本应用加进「后台不限制」最稳。'
             : '只在应用开着时生效：到点 5 分钟内没勾才弹；关掉页面就不响。'}
         </p>
-        {IS_NATIVE && remember && (() => {
-          const plan = planNativeReminders(state);
-          return plan.omitted > 0 ? (
-            <p className="hint" role="status">
-              未来 7 天共有 {plan.total} 条提醒，系统最多只排 {MAX_REMINDERS} 条，后面的 {plan.omitted} 条不会响。想都收到，可以在计划里少开几个提醒。
-            </p>
-          ) : null;
-        })()}
+        {IS_NATIVE &&
+          remember &&
+          (() => {
+            const plan = planNativeReminders(state);
+            return plan.omitted > 0 ? (
+              <p className="hint" role="status">
+                未来 7 天共有 {plan.total} 条提醒，系统最多只排 {MAX_REMINDERS} 条，后面的{' '}
+                {plan.omitted} 条不会响。想都收到，可以在计划里少开几个提醒。
+              </p>
+            ) : null;
+          })()}
 
         <div className="quiet-box">
           <p className="hint">这些时候不响</p>
@@ -805,21 +804,27 @@ export default function MorePage({ store }: { store: LifeStore }) {
             <div className="quiet-time">
               <label className="field">
                 <span>从</span>
-                <TimeField value={quiet.from} title="静音开始" onChange={(v) => changeQuiet({ from: v })} />
+                <TimeField
+                  value={quiet.from}
+                  title="静音开始"
+                  onChange={(v) => changeQuiet({ from: v })}
+                />
               </label>
               <label className="field">
                 <span>到</span>
-                <TimeField value={quiet.to} title="静音结束" onChange={(v) => changeQuiet({ to: v })} />
+                <TimeField
+                  value={quiet.to}
+                  title="静音结束"
+                  onChange={(v) => changeQuiet({ to: v })}
+                />
               </label>
             </div>
           )}
-          <p className="hint">
-            静音只挡没单独开闹钟的块。
-          </p>
+          <p className="hint">静音只挡没单独开闹钟的块。</p>
         </div>
       </section>
 
-            <h2 className="more-group-title">设置与数据</h2>
+      <h2 className="more-group-title">设置与数据</h2>
       <section
         className={`card${folded.theme ? ' is-folded' : ''}`}
         id="sec-theme"
@@ -854,7 +859,9 @@ export default function MorePage({ store }: { store: LifeStore }) {
             </button>
           ))}
         </div>
-        <p className="hint module-note">配色预设（星云固定在深色，晨雾固定在浅色；极光跟随上面的选择）</p>
+        <p className="hint module-note">
+          配色预设（星云固定在深色，晨雾固定在浅色；极光跟随上面的选择）
+        </p>
         <div className="theme-presets" role="group" aria-label="配色预设">
           {THEME_PRESETS.map((item) => (
             <button
@@ -910,13 +917,23 @@ export default function MorePage({ store }: { store: LifeStore }) {
           <button type="button" className="btn btn-primary" onClick={backup}>
             下载备份
           </button>
-          <button type="button" className="btn" disabled={busyPhotos} onClick={() => void backupFull()}>
+          <button
+            type="button"
+            className="btn"
+            disabled={busyPhotos}
+            onClick={() => void backupFull()}
+          >
             {busyPhotos ? '正在打包…' : '下载备份（含照片）'}
           </button>
           <button type="button" className="btn" onClick={() => fileRef.current?.click()}>
             导入备份
           </button>
-          <button type="button" className="btn" disabled={busyPhotos} onClick={() => void scanOrphans()}>
+          <button
+            type="button"
+            className="btn"
+            disabled={busyPhotos}
+            onClick={() => void scanOrphans()}
+          >
             {busyPhotos ? '正在检查…' : '清理无引用照片'}
           </button>
           {canUndo && (
@@ -1007,18 +1024,14 @@ export default function MorePage({ store }: { store: LifeStore }) {
           {backupAt ? ` · 上次备份：${backupText}` : ''}
         </p>
         {backupDays >= 30 ? (
-          <p className="hint hint-warn">
-            已经 {backupDays} 天没备份了，换机前先下载。
-          </p>
+          <p className="hint hint-warn">已经 {backupDays} 天没备份了，换机前先下载。</p>
         ) : backupAt ? null : (
-          hasData && (
-            <p className="hint hint-warn">还没备份过，换机前先下载。</p>
-          )
+          hasData && <p className="hint hint-warn">还没备份过，换机前先下载。</p>
         )}
         <p className="hint">CSV 可以直接用 Excel、WPS 打开。</p>
       </section>
 
-            <section
+      <section
         className={`card${folded.feedback ? ' is-folded' : ''}`}
         id="sec-feedback"
         onClick={openOnClick('feedback')}
@@ -1037,9 +1050,7 @@ export default function MorePage({ store }: { store: LifeStore }) {
         </button>
         <div className="section-head">
           <h3>提个意见</h3>
-          <p className="hint">
-            哪里不顺手、想加什么，写在这里。
-          </p>
+          <p className="hint">哪里不顺手、想加什么，写在这里。</p>
         </div>
         <textarea
           className="idea-box"

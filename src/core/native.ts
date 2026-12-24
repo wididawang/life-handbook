@@ -9,7 +9,12 @@ import { Directory, Encoding, Filesystem } from '@capacitor/filesystem';
 import { SplashScreen } from '@capacitor/splash-screen';
 import { StatusBar, Style } from '@capacitor/status-bar';
 import { logDiag } from './diag';
-import { decideOsRestore, packOsMirror, unpackOsMirror, type OsRestoreDecision } from './lifeosMirror';
+import {
+  decideOsRestore,
+  packOsMirror,
+  unpackOsMirror,
+  type OsRestoreDecision,
+} from './lifeosMirror';
 import { LIFEOS_KEY, replaceLifeOs } from './lifeos';
 import { decideRestore, type RestoreDecision, type StateMeta } from './restore';
 import { STORAGE_KEYS } from './types';
@@ -65,7 +70,12 @@ const DIR = Directory.Data;
 const SNAPSHOT_KEY = 'lc_corrupt_snapshot_v1';
 const OS_SNAPSHOT_KEY = 'lc_corrupt_snapshot_os_v1';
 
-const THEME_COLOR = { light: '#F3F7FC', dark: '#08111F', nebula: '#0D0B1A', daylight: '#F7F4EE' } as const;
+const THEME_COLOR = {
+  light: '#F3F7FC',
+  dark: '#08111F',
+  nebula: '#0D0B1A',
+  daylight: '#F7F4EE',
+} as const;
 
 interface ChromeBridge {
   setBackground(options: { color: string }): Promise<void>;
@@ -149,7 +159,11 @@ export function corruptSnapshot(): string {
 
 function saveSnapshot(snapshot: { at: string; local?: string; disk?: string }): void {
   const text = JSON.stringify(snapshot);
-  logDiag('error', '发现损坏数据，已留快照', `${snapshot.local?.length ?? 0}/${snapshot.disk?.length ?? 0} 字符`);
+  logDiag(
+    'error',
+    '发现损坏数据，已留快照',
+    `${snapshot.local?.length ?? 0}/${snapshot.disk?.length ?? 0} 字符`,
+  );
   try {
     localStorageOrNull()?.setItem(SNAPSHOT_KEY, text);
   } catch {
@@ -177,7 +191,12 @@ async function runLoop(): Promise<void> {
       const json = pending;
       pending = null;
       try {
-        await Filesystem.writeFile({ path: FILE_NAME, directory: DIR, data: json, encoding: Encoding.UTF8 });
+        await Filesystem.writeFile({
+          path: FILE_NAME,
+          directory: DIR,
+          data: json,
+          encoding: Encoding.UTF8,
+        });
         lastError = '';
         retryCount = 0;
         const force = forceBackup;
@@ -272,7 +291,12 @@ async function runOsLoop(): Promise<void> {
       const json = osPending;
       osPending = null;
       try {
-        await Filesystem.writeFile({ path: OS_FILE_NAME, directory: DIR, data: json, encoding: Encoding.UTF8 });
+        await Filesystem.writeFile({
+          path: OS_FILE_NAME,
+          directory: DIR,
+          data: json,
+          encoding: Encoding.UTF8,
+        });
         osLastError = '';
         osRetryCount = 0;
         const stateRaw = localStorageOrNull()?.getItem(STORAGE_KEYS.life) ?? restoredFallback;
@@ -385,8 +409,13 @@ async function backupOnce(json: string, force = false): Promise<void> {
       data,
       encoding: Encoding.UTF8,
     });
-    const check = await Filesystem.readFile({ path: `${BACKUP_DIR}/${tmp}`, directory: DIR, encoding: Encoding.UTF8 });
-    if (typeof check.data !== 'string' || check.data !== data) throw new Error('自动备份校验不一致');
+    const check = await Filesystem.readFile({
+      path: `${BACKUP_DIR}/${tmp}`,
+      directory: DIR,
+      encoding: Encoding.UTF8,
+    });
+    if (typeof check.data !== 'string' || check.data !== data)
+      throw new Error('自动备份校验不一致');
     await Filesystem.rename({
       from: `${BACKUP_DIR}/${tmp}`,
       to: `${BACKUP_DIR}/${name}`,
@@ -455,7 +484,11 @@ export async function restoreFromDisk(): Promise<RestoreDecision> {
   let diskRaw: string | null = null;
   let diskReadError: 'missing' | 'read-error' = 'missing';
   try {
-    const file = await Filesystem.readFile({ path: FILE_NAME, directory: DIR, encoding: Encoding.UTF8 });
+    const file = await Filesystem.readFile({
+      path: FILE_NAME,
+      directory: DIR,
+      encoding: Encoding.UTF8,
+    });
     if (typeof file.data === 'string' && file.data.trim().length > 0) {
       diskRaw = file.data;
       diskReadError = 'missing';
@@ -466,7 +499,7 @@ export async function restoreFromDisk(): Promise<RestoreDecision> {
   }
 
   const store = localStorageOrNull();
-  let localRaw: string | null = null;
+  let localRaw: string | null;
   try {
     localRaw = store?.getItem(STORAGE_KEYS.life) ?? null;
   } catch {
@@ -526,7 +559,11 @@ export async function restoreFromDisk(): Promise<RestoreDecision> {
 }
 
 function saveOsSnapshot(snapshot: { at: string; local?: string; disk?: string }): void {
-  logDiag('warn', '生活模块发现损坏数据，已留快照', `${snapshot.local?.length ?? 0}/${snapshot.disk?.length ?? 0} 字符`);
+  logDiag(
+    'warn',
+    '生活模块发现损坏数据，已留快照',
+    `${snapshot.local?.length ?? 0}/${snapshot.disk?.length ?? 0} 字符`,
+  );
   try {
     localStorageOrNull()?.setItem(OS_SNAPSHOT_KEY, JSON.stringify(snapshot));
   } catch {
@@ -541,14 +578,18 @@ export async function restoreOsFromDisk(): Promise<OsRestoreDecision> {
   let diskRaw: string | null = null;
   let diskReadError: 'missing' | 'read-error' = 'missing';
   try {
-    const file = await Filesystem.readFile({ path: OS_FILE_NAME, directory: DIR, encoding: Encoding.UTF8 });
+    const file = await Filesystem.readFile({
+      path: OS_FILE_NAME,
+      directory: DIR,
+      encoding: Encoding.UTF8,
+    });
     if (typeof file.data === 'string' && file.data.trim().length > 0) diskRaw = file.data;
   } catch (error) {
     diskReadError = classifyDiskReadError(error);
   }
 
   const store = localStorageOrNull();
-  let localRaw: string | null = null;
+  let localRaw: string | null;
   try {
     localRaw = store?.getItem(LIFEOS_KEY) ?? null;
   } catch {
@@ -560,7 +601,9 @@ export async function restoreOsFromDisk(): Promise<OsRestoreDecision> {
     const localOnly = decideOsRestore(localRaw, null);
     if (localOnly.status === 'restored' && localOnly.os) {
       localOnly.mirrorLocal = undefined;
-      localOnly.warnings.push('生活模块的本机文件暂时读不到，先使用浏览器里的记录，没有覆盖磁盘副本。');
+      localOnly.warnings.push(
+        '生活模块的本机文件暂时读不到，先使用浏览器里的记录，没有覆盖磁盘副本。',
+      );
       replaceLifeOs(localOnly.os);
       bootWarnings = [...bootWarnings, ...localOnly.warnings];
       return localOnly;
@@ -644,7 +687,10 @@ export function initNativeShell(): void {
   paintStatusBar(isDark());
 
   const observer = new MutationObserver(() => paintStatusBar(isDark()));
-  observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-skin'] });
+  observer.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ['data-theme', 'data-skin'],
+  });
 
   window.addEventListener('pagehide', () => {
     void flushMirror();

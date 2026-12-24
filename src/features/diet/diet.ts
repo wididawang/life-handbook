@@ -101,19 +101,30 @@ export function analyzeDiet(
     const gapVeg = targets.veg - total.veg;
     if (gapVeg > 30) {
       const plates = Math.max(1, Math.ceil(gapVeg / 200));
-      tips.push({ x: `蔬菜还差约 ${Math.round(gapVeg)} g，约 ${plates} 盘青菜`, f: 3, a: `${plates} 盘青菜` });
+      tips.push({
+        x: `蔬菜还差约 ${Math.round(gapVeg)} g，约 ${plates} 盘青菜`,
+        f: 3,
+        a: `${plates} 盘青菜`,
+      });
     }
 
     const gapCarb = targets.carb - total.st;
     if (gapCarb > 40) {
       const bowls = Math.max(1, Math.ceil(gapCarb / 39));
-      tips.push({ x: `碳水还差约 ${Math.round(gapCarb)} g，约 ${bowls} 碗米饭`, f: 1, a: `${bowls} 碗米饭` });
+      tips.push({
+        x: `碳水还差约 ${Math.round(gapCarb)} g，约 ${bowls} 碗米饭`,
+        f: 1,
+        a: `${bowls} 碗米饭`,
+      });
     } else if (gapCarb < -50) {
       tips.push({ x: `碳水超了约 ${Math.round(-gapCarb)} g，晚上主食少半碗`, f: -1 });
     }
 
     if (total.kcal > targets.kcal + 200) {
-      tips.push({ x: `今天热量约 ${total.kcal} kcal，比目标高 ${total.kcal - targets.kcal}`, f: -1 });
+      tips.push({
+        x: `今天热量约 ${total.kcal} kcal，比目标高 ${total.kcal - targets.kcal}`,
+        f: -1,
+      });
     }
 
     if (!total.da) tips.push({ x: '没有奶制品，补一杯牛奶或酸奶', f: 0, a: '1 杯牛奶' });
@@ -130,7 +141,8 @@ export function analyzeDiet(
     if (!total.so) tips.push({ x: '没有豆制品，加一块豆腐', f: 2, a: '1 块豆腐' });
     if (!total.f) tips.push({ x: '没有水果，加一个苹果或橙子', f: 3, a: '1 个苹果' });
     if (!total.nu) tips.push({ x: '坚果缺了，加一小把', f: 3, a: '1 小把坚果' });
-    if (total.st < DIET_LIMITS.staple) tips.push({ x: '主食偏少，加半碗米饭', f: 1, a: '半碗米饭' });
+    if (total.st < DIET_LIMITS.staple)
+      tips.push({ x: '主食偏少，加半碗米饭', f: 1, a: '半碗米饭' });
   }
 
   if (!tips.length) tips.push({ x: '结构齐了：蛋白、蔬菜、主食都够', f: -1 });
@@ -139,10 +151,7 @@ export function analyzeDiet(
 }
 
 /** 把建议并到对应那一餐。 */
-export function applyDietTips(
-  diet: DietDay,
-  tips: DietTip[],
-): { diet: DietDay; added: number } {
+export function applyDietTips(diet: DietDay, tips: DietTip[]): { diet: DietDay; added: number } {
   const next: DietDay = { ...diet };
   let added = 0;
   for (const tip of tips) {

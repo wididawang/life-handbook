@@ -23,7 +23,17 @@ const legacy = {
     rest: {},
   },
   tasks: [
-    { id: 't1', t: '写周报', s: '09:00', e: '09:30', k: 'flex', m: '工作', min: '5min', days: [5], on: true },
+    {
+      id: 't1',
+      t: '写周报',
+      s: '09:00',
+      e: '09:30',
+      k: 'flex',
+      m: '工作',
+      min: '5min',
+      days: [5],
+      on: true,
+    },
     { id: 'bad', t: '' },
   ],
   notes: {

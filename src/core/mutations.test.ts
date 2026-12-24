@@ -229,7 +229,9 @@ describe('auto status', () => {
     expect(undoBulkMark(one, '2026-12-04', ['t1'], 'done')).toBe(one);
     expect(undoBulkMark(one, '2026-12-04', [], 'done')).toBe(one);
     // 那天压根没有数据时也不该凭空造一个空对象。
-    expect(undoBulkMark(emptyState(), '2026-12-04', ['t1'], 'done').days['2026-12-04']).toBeUndefined();
+    expect(
+      undoBulkMark(emptyState(), '2026-12-04', ['t1'], 'done').days['2026-12-04'],
+    ).toBeUndefined();
   });
 });
 

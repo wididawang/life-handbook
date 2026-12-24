@@ -18,8 +18,10 @@ interface Props {
 const pad = (n: number): string => String(n).padStart(2, '0');
 const split = (value: string): [number, number] => {
   const [h, m] = value.split(':').map((part) => Number.parseInt(part, 10));
-  return [Number.isFinite(h) ? Math.min(23, Math.max(0, h)) : 0,
-    Number.isFinite(m) ? Math.min(59, Math.max(0, m)) : 0];
+  return [
+    Number.isFinite(h) ? Math.min(23, Math.max(0, h)) : 0,
+    Number.isFinite(m) ? Math.min(59, Math.max(0, m)) : 0,
+  ];
 };
 
 /** 一列滚轮：上下各留两行空白，好让任意一项都能停在正中间。 */
@@ -40,7 +42,6 @@ function Wheel({
     if (!el) return;
     el.scrollTop = index * ITEM;
     // 只在挂载和外部改值（还原）时对位，用户滚动时不要抢
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [index]);
 
   const onScroll = (): void => {
@@ -78,7 +79,13 @@ function Wheel({
   );
 }
 
-export default function TimeWheel({ title = '选择时间', value, original, onCancel, onConfirm }: Props) {
+export default function TimeWheel({
+  title = '选择时间',
+  value,
+  original,
+  onCancel,
+  onConfirm,
+}: Props) {
   const [hour, minute] = split(value);
   const [h, setH] = useState(hour);
   const [m, setM] = useState(minute);
@@ -97,7 +104,9 @@ export default function TimeWheel({ title = '选择时间', value, original, onC
         return;
       }
       if (event.key !== 'Tab') return;
-      const nodes = sheet?.querySelectorAll<HTMLElement>('button:not([disabled]), [href], [tabindex]:not([tabindex="-1"])');
+      const nodes = sheet?.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), [href], [tabindex]:not([tabindex="-1"])',
+      );
       if (!nodes || nodes.length === 0) return;
       const list = Array.from(nodes);
       const firstNode = list[0];
@@ -134,7 +143,9 @@ export default function TimeWheel({ title = '选择时间', value, original, onC
         <div className="tw-box">
           <div className="tw-band" aria-hidden="true" />
           <Wheel items={hours} index={h} onIndex={setH} />
-          <span className="tw-colon" aria-hidden="true">:</span>
+          <span className="tw-colon" aria-hidden="true">
+            :
+          </span>
           <Wheel items={minutes} index={m} onIndex={setM} />
         </div>
         <div className="tw-actions">

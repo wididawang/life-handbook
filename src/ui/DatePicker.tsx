@@ -116,7 +116,13 @@ export function DatePicker({ open, value, onPick, onClose }: Props) {
         if (event.target === event.currentTarget) onClose();
       }}
     >
-      <div className="cal-sheet" role="dialog" aria-modal="true" aria-label="选择日期" ref={sheetRef}>
+      <div
+        className="cal-sheet"
+        role="dialog"
+        aria-modal="true"
+        aria-label="选择日期"
+        ref={sheetRef}
+      >
         <div className="cal-head">
           <button
             type="button"

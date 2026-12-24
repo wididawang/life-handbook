@@ -5,7 +5,9 @@ import type { LifeLog } from './lifeos';
 describe('summarizeRecentChanges', () => {
   it('returns empty when no module is enabled or no data exists', () => {
     expect(summarizeRecentChanges({}, {}, '2026-12-18')).toBe('');
-    expect(summarizeRecentChanges({ '2026-12-18': { sleepHours: 7 } }, { sleep: false }, '2026-12-18')).toBe('');
+    expect(
+      summarizeRecentChanges({ '2026-12-18': { sleepHours: 7 } }, { sleep: false }, '2026-12-18'),
+    ).toBe('');
   });
 
   it('compares the latest 7 days with the 7 days before', () => {

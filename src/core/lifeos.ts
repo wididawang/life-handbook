@@ -8,8 +8,14 @@ import type { DateKey, Weekday } from './types';
 export const LIFEOS_KEY = 'lc_lifeos_v1';
 export const LIFEOS_VERSION = 1;
 
-export type OptionalModuleId = 'diet' | 'exercise' | 'sleep' | 'mood' | 'spend' | 'study' | 'focus' | 'projects';
-export const OPTIONAL_MODULES: { id: OptionalModuleId; title: string; desc: string; privacy?: boolean }[] = [
+export type OptionalModuleId =
+  'diet' | 'exercise' | 'sleep' | 'mood' | 'spend' | 'study' | 'focus' | 'projects';
+export const OPTIONAL_MODULES: {
+  id: OptionalModuleId;
+  title: string;
+  desc: string;
+  privacy?: boolean;
+}[] = [
   { id: 'diet', title: '饮食与健康', desc: '一周餐食安排、身体数据、每餐照片和营养建议。' },
   { id: 'mood', title: '心情与精力', desc: '每天 10 秒记一下状态，不做评判。', privacy: true },
   { id: 'sleep', title: '睡眠', desc: '记录入睡时长和睡后感受。', privacy: true },
@@ -170,7 +176,14 @@ export const DEFAULT_WIDGETS: WidgetConfig[] = [
   { id: 'timeline', visible: true },
 ];
 
-const OLD_DEFAULT_WIDGET_ORDER: WidgetId[] = ['focus', 'timeline', 'goals', 'habits', 'life', 'review'];
+const OLD_DEFAULT_WIDGET_ORDER: WidgetId[] = [
+  'focus',
+  'timeline',
+  'goals',
+  'habits',
+  'life',
+  'review',
+];
 
 export const DEFAULT_MODULES: Record<OptionalModuleId, boolean> = {
   diet: false,
@@ -194,11 +207,36 @@ export interface RolePreset {
 
 /** 选一个最接近的生活状态，自动配好推荐模块和首页顺序；之后随时能改。 */
 export const ROLE_PRESETS: RolePreset[] = [
-  { id: 'student', title: '学生', desc: '学习、专注和状态记录', modules: ['study', 'focus', 'mood', 'exercise'] },
-  { id: 'office', title: '上班族', desc: '睡眠、运动、状态和饮食', modules: ['sleep', 'exercise', 'mood', 'diet'] },
-  { id: 'freelance', title: '自由职业', desc: '专注、学习、消费和状态', modules: ['focus', 'study', 'spend', 'mood'] },
-  { id: 'family', title: '家庭用户', desc: '饮食、消费、状态和运动', modules: ['diet', 'spend', 'mood', 'exercise'] },
-  { id: 'irregular', title: '不规律作息', desc: '睡眠、状态、运动和饮食', modules: ['sleep', 'mood', 'exercise', 'diet'] },
+  {
+    id: 'student',
+    title: '学生',
+    desc: '学习、专注和状态记录',
+    modules: ['study', 'focus', 'mood', 'exercise'],
+  },
+  {
+    id: 'office',
+    title: '上班族',
+    desc: '睡眠、运动、状态和饮食',
+    modules: ['sleep', 'exercise', 'mood', 'diet'],
+  },
+  {
+    id: 'freelance',
+    title: '自由职业',
+    desc: '专注、学习、消费和状态',
+    modules: ['focus', 'study', 'spend', 'mood'],
+  },
+  {
+    id: 'family',
+    title: '家庭用户',
+    desc: '饮食、消费、状态和运动',
+    modules: ['diet', 'spend', 'mood', 'exercise'],
+  },
+  {
+    id: 'irregular',
+    title: '不规律作息',
+    desc: '睡眠、状态、运动和饮食',
+    modules: ['sleep', 'mood', 'exercise', 'diet'],
+  },
 ];
 
 export interface LifeOs {
@@ -238,7 +276,8 @@ export function emptyLifeOs(): LifeOs {
   };
 }
 
-const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+const isObj = (v: unknown): v is Record<string, unknown> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v);
 const str = (v: unknown, max = 4000): string => (typeof v === 'string' ? v.slice(0, max) : '');
 const dateOk = isValidDateKey;
 const clockOk = (v: unknown): string | undefined =>
@@ -268,7 +307,8 @@ export function normalizeLifeOs(raw: unknown): LifeOs {
       widgets.push({ id: item.id as WidgetId, visible: item.visible !== false });
     }
   }
-  for (const fallback of DEFAULT_WIDGETS) if (!widgets.some((w) => w.id === fallback.id)) widgets.push({ ...fallback });
+  for (const fallback of DEFAULT_WIDGETS)
+    if (!widgets.some((w) => w.id === fallback.id)) widgets.push({ ...fallback });
 
   // 旧版的默认顺序把时间线放第二位，新默认把目标与习惯提前；只迁移原封不动的默认布局。
   const isOldDefault =
@@ -285,7 +325,8 @@ export function normalizeLifeOs(raw: unknown): LifeOs {
     const title = str(t.title, 160).trim();
     if (!title) continue;
     const status: TaskStatusOs = t.status === 'planned' || t.status === 'done' ? t.status : 'inbox';
-    const priority: OsPriority = t.priority === 'high' || t.priority === 'low' ? t.priority : 'normal';
+    const priority: OsPriority =
+      t.priority === 'high' || t.priority === 'low' ? t.priority : 'normal';
     tasks.push({
       id: str(t.id, 64) || newId('t'),
       title,
@@ -371,7 +412,8 @@ export function normalizeLifeOs(raw: unknown): LifeOs {
     const title = str(h.title, 160).trim();
     if (!title) continue;
     const log: Record<DateKey, 1> = {};
-    if (isObj(h.log)) for (const [k, v] of Object.entries(h.log)) if (dateOk(k) && v === 1) log[k] = 1;
+    if (isObj(h.log))
+      for (const [k, v] of Object.entries(h.log)) if (dateOk(k) && v === 1) log[k] = 1;
     habits.push({
       id: str(h.id, 64) || newId('h'),
       title,
@@ -421,7 +463,9 @@ export function normalizeLifeOs(raw: unknown): LifeOs {
   if (isObj(raw.reviews)) {
     for (const [k, v] of Object.entries(raw.reviews)) {
       if (!isObj(v)) continue;
-      const type = ['day', 'week', 'month', 'year'].includes(String(v.type)) ? (v.type as ReviewEntry['type']) : 'day';
+      const type = ['day', 'week', 'month', 'year'].includes(String(v.type))
+        ? (v.type as ReviewEntry['type'])
+        : 'day';
       const answers = arr(v.answers);
       reviews[k] = {
         type,
@@ -463,7 +507,11 @@ export function normalizeLifeOs(raw: unknown): LifeOs {
   }
 
   let focus: FocusState | null = null;
-  if (isObj(raw.focus) && typeof raw.focus.startAt === 'number' && Number.isFinite(raw.focus.startAt)) {
+  if (
+    isObj(raw.focus) &&
+    typeof raw.focus.startAt === 'number' &&
+    Number.isFinite(raw.focus.startAt)
+  ) {
     focus = {
       startAt: raw.focus.startAt,
       plannedMin: num(raw.focus.plannedMin, 1, 240) ?? 25,
@@ -489,7 +537,9 @@ export function normalizeLifeOs(raw: unknown): LifeOs {
     templates,
     focus,
     focusSessions: focusSessions.slice(-500),
-    favNotes: arr(raw.favNotes).filter((x): x is string => typeof x === 'string').slice(0, 500),
+    favNotes: arr(raw.favNotes)
+      .filter((x): x is string => typeof x === 'string')
+      .slice(0, 500),
   };
 }
 
@@ -634,7 +684,12 @@ export function updateOsTask(os: LifeOs, id: string, patch: Partial<OsTask>): Li
     ...os,
     tasks: os.tasks.map((t) => {
       if (t.id !== id) return t;
-      const next = { ...t, ...patch, id: t.id, title: patch.title !== undefined ? patch.title.trim().slice(0, 160) : t.title };
+      const next = {
+        ...t,
+        ...patch,
+        id: t.id,
+        title: patch.title !== undefined ? patch.title.trim().slice(0, 160) : t.title,
+      };
       if (!next.title) next.title = t.title;
       stamp(next);
       return next;
@@ -647,7 +702,10 @@ export function toggleOsTask(os: LifeOs, id: string): LifeOs {
     ...os,
     tasks: os.tasks.map((t) => {
       if (t.id !== id) return t;
-      const next: OsTask = { ...t, status: t.status === 'done' ? (t.scheduledDate ? 'planned' : 'inbox') : 'done' };
+      const next: OsTask = {
+        ...t,
+        status: t.status === 'done' ? (t.scheduledDate ? 'planned' : 'inbox') : 'done',
+      };
       stamp(next);
       return next;
     }),
@@ -666,7 +724,14 @@ export const overdueTasks = (os: LifeOs, today: DateKey): OsTask[] =>
 
 export function addOsEvent(
   os: LifeOs,
-  input: { title: string; date: DateKey; start?: string; end?: string; allDay?: boolean; note?: string },
+  input: {
+    title: string;
+    date: DateKey;
+    start?: string;
+    end?: string;
+    allDay?: boolean;
+    note?: string;
+  },
 ): LifeOs {
   const title = input.title.trim();
   if (!title || !dateOk(input.date)) return os;
@@ -691,7 +756,13 @@ export function deleteOsEvent(os: LifeOs, id: string): LifeOs {
 
 export function addOsGoal(
   os: LifeOs,
-  input: { title: string; why?: string; startDate: DateKey; targetDate?: DateKey; milestones?: string[] },
+  input: {
+    title: string;
+    why?: string;
+    startDate: DateKey;
+    targetDate?: DateKey;
+    milestones?: string[];
+  },
 ): LifeOs {
   const title = input.title.trim();
   if (!title) return os;
@@ -753,7 +824,10 @@ export function deleteOsGoal(os: LifeOs, id: string): LifeOs {
   };
 }
 
-export function goalProgress(os: LifeOs, goal: OsGoal): { done: number; total: number; pct: number } {
+export function goalProgress(
+  os: LifeOs,
+  goal: OsGoal,
+): { done: number; total: number; pct: number } {
   const linked = os.tasks.filter((t) => t.goalId === goal.id && t.status !== 'done');
   const linkedDone = os.tasks.filter((t) => t.goalId === goal.id && t.status === 'done').length;
   const total = goal.milestones.length + linked.length + linkedDone;
@@ -809,14 +883,24 @@ export function projectProgress(
 ): { done: number; total: number; pct: number } {
   const tasks = os.tasks.filter((t) => t.projectId === project.id);
   const done = tasks.filter((t) => t.status === 'done').length;
-  return { done, total: tasks.length, pct: tasks.length ? Math.round((done / tasks.length) * 100) : 0 };
+  return {
+    done,
+    total: tasks.length,
+    pct: tasks.length ? Math.round((done / tasks.length) * 100) : 0,
+  };
 }
 
 // ── 习惯 ───────────────────────────────────────────────────
 
 export function addOsHabit(
   os: LifeOs,
-  input: { title: string; kind?: 'build' | 'reduce'; freq?: 'daily' | 'weekly'; target?: number; minimum?: string },
+  input: {
+    title: string;
+    kind?: 'build' | 'reduce';
+    freq?: 'daily' | 'weekly';
+    target?: number;
+    minimum?: string;
+  },
 ): LifeOs {
   const title = input.title.trim();
   if (!title) return os;
@@ -873,7 +957,8 @@ export function updateLog(os: LifeOs, date: DateKey, patch: Partial<LifeLog>): L
   const merged = { ...(os.logs[date] ?? {}), ...patch };
   const next: LifeLog = {};
   for (const [k, v] of Object.entries(merged)) {
-    if (v !== undefined && v !== null && v !== ('' as unknown)) (next as unknown as Record<string, unknown>)[k] = v;
+    if (v !== undefined && v !== null && v !== ('' as unknown))
+      (next as unknown as Record<string, unknown>)[k] = v;
   }
   const logs = { ...os.logs };
   if (Object.keys(next).length) logs[date] = next;
@@ -963,14 +1048,23 @@ export function focusMinutesOn(os: LifeOs, date: DateKey): number {
 
 // ── 模板与记录收藏 ─────────────────────────────────────────
 
-export function addUserTemplate(os: LifeOs, input: { title: string; scene?: string; body: string }): LifeOs {
+export function addUserTemplate(
+  os: LifeOs,
+  input: { title: string; scene?: string; body: string },
+): LifeOs {
   const title = input.title.trim();
   const body = input.body.trim();
   if (!title || !body) return os;
   return {
     ...os,
     templates: [
-      { id: newId('tp'), title: title.slice(0, 80), scene: input.scene?.trim().slice(0, 40) || '自定义', body: body.slice(0, 4000), createdAt: TS() },
+      {
+        id: newId('tp'),
+        title: title.slice(0, 80),
+        scene: input.scene?.trim().slice(0, 40) || '自定义',
+        body: body.slice(0, 4000),
+        createdAt: TS(),
+      },
       ...os.templates,
     ],
   };
@@ -988,7 +1082,9 @@ export function toggleFavNote(os: LifeOs, id: string): LifeOs {
 // ── 查询辅助 ───────────────────────────────────────────────
 
 export function tasksOnDay(os: LifeOs, day: DateKey): OsTask[] {
-  return os.tasks.filter((t) => t.status !== 'done' && (t.scheduledDate === day || t.dueDate === day));
+  return os.tasks.filter(
+    (t) => t.status !== 'done' && (t.scheduledDate === day || t.dueDate === day),
+  );
 }
 
 export const WEEKDAY_NAMES: Record<Weekday, string> = {

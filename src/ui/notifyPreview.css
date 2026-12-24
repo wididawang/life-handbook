@@ -14,8 +14,12 @@
 }
 
 @keyframes np-in {
-  from { opacity: 0; }
-  to { opacity: 1; }
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
 
 .np-sheet {
@@ -52,7 +56,7 @@
   box-shadow: 0 8px 18px rgb(var(--surface-rgb) / 0.12);
 }
 
-html[data-theme="dark"] .np-notice {
+html[data-theme='dark'] .np-notice {
   background: rgb(var(--surface-rgb) / 0.92);
 }
 
@@ -68,7 +72,9 @@ html[data-theme="dark"] .np-notice {
   font-size: 13px;
 }
 
-.np-text { min-width: 0; }
+.np-text {
+  min-width: 0;
+}
 
 .np-app,
 .np-title,
@@ -115,12 +121,23 @@ html[data-theme="dark"] .np-notice {
   background: var(--ink-faint);
 }
 
-.np-row.ok .np-dot { background: var(--success); }
-.np-row.warn .np-dot { background: var(--warm); }
-.np-row.bad .np-dot { background: var(--danger); }
+.np-row.ok .np-dot {
+  background: var(--success);
+}
+.np-row.warn .np-dot {
+  background: var(--warm);
+}
+.np-row.bad .np-dot {
+  background: var(--danger);
+}
 
-.np-label { flex: none; }
-.np-value { flex: 1; color: var(--ink); }
+.np-label {
+  flex: none;
+}
+.np-value {
+  flex: 1;
+  color: var(--ink);
+}
 
 .np-fix {
   flex: none;
@@ -138,7 +155,9 @@ html[data-theme="dark"] .np-notice {
   margin-top: 16px;
 }
 
-.np-actions .btn { flex: 1; }
+.np-actions .btn {
+  flex: 1;
+}
 
 .np-note {
   margin: 10px 0 0;

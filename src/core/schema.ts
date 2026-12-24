@@ -33,11 +33,9 @@ export const isObj = (v: unknown): v is Obj =>
 export const isValidPhotoId = (id: unknown): id is string =>
   typeof id === 'string' && PHOTO_ID_RE.test(id);
 
-const asStr = (v: unknown, fallback = ''): string =>
-  typeof v === 'string' ? v : fallback;
+const asStr = (v: unknown, fallback = ''): string => (typeof v === 'string' ? v : fallback);
 
-const asBool = (v: unknown, fallback = false): boolean =>
-  typeof v === 'boolean' ? v : fallback;
+const asBool = (v: unknown, fallback = false): boolean => (typeof v === 'boolean' ? v : fallback);
 
 const asArr = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 
@@ -109,7 +107,10 @@ const emptyStats = (): NormalizeStats => ({
   badBody: 0,
 });
 
-function normalizeDays(raw: unknown, stats: NormalizeStats): { days: Record<DateKey, DayRecord>; dropped: number } {
+function normalizeDays(
+  raw: unknown,
+  stats: NormalizeStats,
+): { days: Record<DateKey, DayRecord>; dropped: number } {
   const out: Record<DateKey, DayRecord> = {};
   let dropped = 0;
   if (!isObj(raw)) return { days: out, dropped };
@@ -170,7 +171,10 @@ function normalizePlanEdit(raw: unknown, stats: NormalizeStats): Record<string, 
   return out;
 }
 
-function normalizePlanEditTable(raw: unknown, stats: NormalizeStats): Record<PlanTable, Record<string, PlanEdit>> {
+function normalizePlanEditTable(
+  raw: unknown,
+  stats: NormalizeStats,
+): Record<PlanTable, Record<string, PlanEdit>> {
   const o = isObj(raw) ? raw : {};
   return {
     wk: normalizePlanEdit(o.wk, stats),
@@ -214,9 +218,7 @@ function normalizeTask(raw: unknown, stats: NormalizeStats): Task | null {
   if (typeof raw.m === 'string') task.m = raw.m;
   if (typeof raw.min === 'string') task.min = raw.min;
   if (Array.isArray(raw.days)) {
-    const days = [
-      ...new Set(raw.days.map(asWeekday).filter((d): d is Weekday => d !== null)),
-    ];
+    const days = [...new Set(raw.days.map(asWeekday).filter((d): d is Weekday => d !== null))];
     if (days.length) task.days = days;
   }
   if (typeof raw.on === 'boolean') task.on = raw.on;
@@ -234,27 +236,29 @@ function normalizeNotes(raw: unknown, stats: NormalizeStats): Record<DateKey, No
       stats.badNotes += 1;
       continue;
     }
-    const notes = value.map((n): Note | null => {
-      if (!isObj(n)) {
-        stats.badNotes += 1;
-        return null;
-      }
-      const id = asStr(n.id);
-      const text = asStr(n.text);
-      if (!id || !text) {
-        stats.badNotes += 1;
-        return null;
-      }
-      const pic = asStr(n.pic);
-      if (pic && !isValidPhotoId(pic)) stats.badPhotoIds += 1;
-      return {
-        id,
-        hm: asClock(n.hm) ?? '',
-        tag: asStr(n.tag),
-        text,
-        ...(pic && isValidPhotoId(pic) ? { pic } : {}),
-      };
-    }).filter((n): n is Note => n !== null);
+    const notes = value
+      .map((n): Note | null => {
+        if (!isObj(n)) {
+          stats.badNotes += 1;
+          return null;
+        }
+        const id = asStr(n.id);
+        const text = asStr(n.text);
+        if (!id || !text) {
+          stats.badNotes += 1;
+          return null;
+        }
+        const pic = asStr(n.pic);
+        if (pic && !isValidPhotoId(pic)) stats.badPhotoIds += 1;
+        return {
+          id,
+          hm: asClock(n.hm) ?? '',
+          tag: asStr(n.tag),
+          text,
+          ...(pic && isValidPhotoId(pic) ? { pic } : {}),
+        };
+      })
+      .filter((n): n is Note => n !== null);
     if (notes.length) out[key] = notes;
   }
   return out;
@@ -471,7 +475,9 @@ export function normalizeState(raw: unknown): NormalizeResult {
 
   const invertedTasks = tasks.filter((t) => t.s >= t.e).length;
   if (invertedTasks > 0) {
-    warnings.push(`有 ${invertedTasks} 块任务开始时间不早于结束时间（含 0 时长），排程/打卡可能异常。`);
+    warnings.push(
+      `有 ${invertedTasks} 块任务开始时间不早于结束时间（含 0 时长），排程/打卡可能异常。`,
+    );
   }
   const invertedEdits = Object.values(state.planEdit)
     .flatMap((table) => Object.entries(table).map(([, edit]) => edit))
@@ -519,7 +525,9 @@ export function normalizeState(raw: unknown): NormalizeResult {
 }
 
 /** 解析存下来的整份状态；不是对象或没有任何手帐字段就算坏数据。 */
-export function parseStateText(raw: string): { ok: true; state: LifeState; warnings: string[] } | { ok: false; error: string } {
+export function parseStateText(
+  raw: string,
+): { ok: true; state: LifeState; warnings: string[] } | { ok: false; error: string } {
   let parsed: unknown;
   try {
     parsed = JSON.parse(raw);

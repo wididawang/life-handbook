@@ -149,15 +149,15 @@
   resize: none;
 }
 
-html[data-theme="dark"] .meal-mask {
+html[data-theme='dark'] .meal-mask {
   background: rgba(0, 0, 0, 0.6);
 }
 
-html[data-theme="dark"] .meal-sheet {
+html[data-theme='dark'] .meal-sheet {
   background: var(--surface);
 }
 
-html[data-theme="dark"] .meal-sheet-input {
+html[data-theme='dark'] .meal-sheet-input {
   background: var(--surface-2);
   color: var(--ink);
 }
@@ -173,8 +173,8 @@ html[data-theme="dark"] .meal-sheet-input {
 .item-current {
   border-color: rgb(var(--accent-rgb) / 0.5);
   box-shadow:
-  0 0 0 1px rgb(var(--accent-rgb) / 0.22) inset,
-  0 8px 18px rgb(var(--accent-rgb) / 0.08);
+    0 0 0 1px rgb(var(--accent-rgb) / 0.22) inset,
+    0 8px 18px rgb(var(--accent-rgb) / 0.08);
 }
 
 .item-current .item-time {
@@ -207,69 +207,68 @@ html[data-theme="dark"] .meal-sheet-input {
   }
 }
 
-html[data-theme="dark"] .status-btn {
-    background: var(--surface-2);
-    border-color: var(--line);
-    color: var(--ink-soft);
-  }
+html[data-theme='dark'] .status-btn {
+  background: var(--surface-2);
+  border-color: var(--line);
+  color: var(--ink-soft);
+}
 
-html[data-theme="dark"] .stat {
-    background: rgb(var(--accent-rgb) / 0.1);
-    border-color: rgb(var(--accent-rgb) / 0.18);
-    color: var(--success);
-  }
+html[data-theme='dark'] .stat {
+  background: rgb(var(--accent-rgb) / 0.1);
+  border-color: rgb(var(--accent-rgb) / 0.18);
+  color: var(--success);
+}
 
-html[data-theme="dark"] .stat-bad {
-    background: rgb(var(--danger-rgb) / 0.1);
-    border-color: rgb(var(--danger-rgb) / 0.22);
-    color: var(--danger);
-  }
+html[data-theme='dark'] .stat-bad {
+  background: rgb(var(--danger-rgb) / 0.1);
+  border-color: rgb(var(--danger-rgb) / 0.22);
+  color: var(--danger);
+}
 
-html[data-theme="dark"] .item-click:hover {
-    border-color: var(--border-strong);
-  }
+html[data-theme='dark'] .item-click:hover {
+  border-color: var(--border-strong);
+}
 
-html[data-theme="dark"] .item-current {
-    border-color: rgb(var(--accent-rgb) / 0.5);
-    box-shadow:
-      0 0 0 1px rgb(var(--accent-rgb) / 0.22) inset,
-      0 8px 18px rgba(0, 0, 0, 0.35);
-  }
+html[data-theme='dark'] .item-current {
+  border-color: rgb(var(--accent-rgb) / 0.5);
+  box-shadow:
+    0 0 0 1px rgb(var(--accent-rgb) / 0.22) inset,
+    0 8px 18px rgba(0, 0, 0, 0.35);
+}
 
-html[data-theme="dark"] .tag-ok {
-    color: var(--success);
-    background: rgb(var(--accent-rgb) / 0.12);
-    border-color: rgb(var(--accent-rgb) / 0.22);
-  }
+html[data-theme='dark'] .tag-ok {
+  color: var(--success);
+  background: rgb(var(--accent-rgb) / 0.12);
+  border-color: rgb(var(--accent-rgb) / 0.22);
+}
 
-html[data-theme="dark"] .tag-bad {
-    color: var(--danger);
-    background: rgb(var(--danger-rgb) / 0.12);
-    border-color: rgb(var(--danger-rgb) / 0.22);
-  }
+html[data-theme='dark'] .tag-bad {
+  color: var(--danger);
+  background: rgb(var(--danger-rgb) / 0.12);
+  border-color: rgb(var(--danger-rgb) / 0.22);
+}
 
-html[data-theme="dark"] .meal-label {
-    color: var(--text-faint);
-  }
+html[data-theme='dark'] .meal-label {
+  color: var(--text-faint);
+}
 
+html[data-theme='dark'] .status-btn.is-ok {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--surface);
+}
 
-html[data-theme="dark"] .status-btn.is-ok {
-    background: var(--accent);
-    border-color: var(--accent);
-    color: var(--surface);
-  }
+html[data-theme='dark'] .status-btn.is-min {
+  background: var(--warm);
+  border-color: var(--warm);
+  color: var(--surface-2);
+}
 
-html[data-theme="dark"] .status-btn.is-min {
-    background: var(--warm);
-    border-color: var(--warm);
-    color: var(--surface-2);
-  }
-
-html[data-theme="dark"] .status-btn.is-bad {
-    background: var(--danger);
-    border-color: var(--danger);
-    color: var(--surface-2);
-  }
+html[data-theme='dark'] .status-btn.is-bad {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: var(--surface-2);
+}
 
 /* ---- 身体数据 / 分析师 ---- */
 

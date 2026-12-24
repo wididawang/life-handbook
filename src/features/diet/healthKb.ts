@@ -53,7 +53,10 @@ function stamp(): string {
 function writeCache(pack: KnowledgePack): string {
   const checkedAt = stamp();
   try {
-    safeStorage()?.setItem(STORAGE_KEYS.health, JSON.stringify({ pack, checkedAt } satisfies Cached));
+    safeStorage()?.setItem(
+      STORAGE_KEYS.health,
+      JSON.stringify({ pack, checkedAt } satisfies Cached),
+    );
   } catch {
     // 存不下不影响这次使用。
   }
@@ -86,7 +89,12 @@ export async function refreshHealthKb(
     if (!pack) throw new Error('知识包格式不对');
     if (pack.version === current.pack.version) {
       const checkedAt = writeCache(pack);
-      return { pack, source: 'current', checkedAt, message: `健康知识包已是最新（${pack.version}）` };
+      return {
+        pack,
+        source: 'current',
+        checkedAt,
+        message: `健康知识包已是最新（${pack.version}）`,
+      };
     }
     const checkedAt = writeCache(pack);
     const state: HealthKbState = { pack, source: 'updated', checkedAt };
@@ -101,7 +109,10 @@ export async function refreshHealthKb(
   } catch {
     return {
       ...current,
-      message: current.source === 'offline' ? '没有网络，正在用离线健康知识包' : '没连上，继续用上次同步的版本',
+      message:
+        current.source === 'offline'
+          ? '没有网络，正在用离线健康知识包'
+          : '没连上，继续用上次同步的版本',
     };
   } finally {
     clearTimeout(timer);

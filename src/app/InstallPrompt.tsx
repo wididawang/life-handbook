@@ -101,7 +101,8 @@ export function InstallPrompt() {
     });
 
     // iOS 没有安装事件，给分步说明。
-    const iosTimer = isIosSafari() && !suppressed ? window.setTimeout(() => setOpen(true), 1200) : 0;
+    const iosTimer =
+      isIosSafari() && !suppressed ? window.setTimeout(() => setOpen(true), 1200) : 0;
 
     return () => {
       offInstall();
@@ -132,7 +133,6 @@ export function InstallPrompt() {
       back?.focus?.();
     };
     // close 不进依赖。
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   if (!open) return null;
@@ -161,9 +161,7 @@ export function InstallPrompt() {
           📲
         </div>
         <h2 id="install-title">{kind === 'desktop' ? '装到桌面？' : '装到手机主屏？'}</h2>
-        <p className="install-sub">
-          装好后像 App 一样打开，离线也能打卡，数据只在本机。
-        </p>
+        <p className="install-sub">装好后像 App 一样打开，离线也能打卡，数据只在本机。</p>
 
         {kind === 'ios' ? (
           <ol className="install-steps">

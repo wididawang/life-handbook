@@ -75,7 +75,11 @@ function TaskRow({ task, onEditGoal }: { task: OsTask; onEditGoal?: boolean }) {
               e.preventDefault();
               if (!title.trim()) return;
               update((prev) =>
-                updateOsTask(prev, task.id, { title, dueDate: due || undefined, scheduledDate: due || undefined }),
+                updateOsTask(prev, task.id, {
+                  title,
+                  dueDate: due || undefined,
+                  scheduledDate: due || undefined,
+                }),
               );
               setEditing(false);
             }}
@@ -101,7 +105,11 @@ function TaskRow({ task, onEditGoal }: { task: OsTask; onEditGoal?: boolean }) {
           <>
             <p className="os-item-title">{task.title}</p>
             <p className="os-item-meta">
-              {task.dueDate ? `计划 ${task.dueDate}` : task.status === 'inbox' ? '未安排' : '待开始'}
+              {task.dueDate
+                ? `计划 ${task.dueDate}`
+                : task.status === 'inbox'
+                  ? '未安排'
+                  : '待开始'}
               {task.start ? ` ${task.start}` : ''}
               {task.priority === 'high' ? ' · 重要' : ''}
               {task.goalId && onEditGoal ? ' · 关联目标' : ''}
@@ -163,12 +171,23 @@ function InboxPanel() {
         .filter((t) => t.status !== 'done')
         .sort((a, b) => {
           const score = (t: OsTask): number =>
-            t.dueDate && t.dueDate < today ? 0 : t.dueDate === today || t.scheduledDate === today ? 1 : t.status === 'inbox' ? 2 : 3;
-          return score(a) - score(b) || (a.dueDate ?? '9999').localeCompare(b.dueDate ?? '9999') || b.createdAt - a.createdAt;
+            t.dueDate && t.dueDate < today
+              ? 0
+              : t.dueDate === today || t.scheduledDate === today
+                ? 1
+                : t.status === 'inbox'
+                  ? 2
+                  : 3;
+          return (
+            score(a) - score(b) ||
+            (a.dueDate ?? '9999').localeCompare(b.dueDate ?? '9999') ||
+            b.createdAt - a.createdAt
+          );
         });
     }
     if (filter === 'inbox') return open.filter((t) => t.status === 'inbox');
-    if (filter === 'today') return open.filter((t) => t.dueDate === today || t.scheduledDate === today);
+    if (filter === 'today')
+      return open.filter((t) => t.dueDate === today || t.scheduledDate === today);
     if (filter === 'overdue') return open.filter((t) => t.dueDate && t.dueDate < today);
     return os.tasks.filter((t) => t.status === 'done').slice(0, 60);
   }, [os.tasks, filter, today]);
@@ -192,7 +211,9 @@ function InboxPanel() {
 
   const counts = {
     open: os.tasks.filter((t) => t.status !== 'done').length,
-    today: os.tasks.filter((t) => t.status !== 'done' && (t.dueDate === today || t.scheduledDate === today)).length,
+    today: os.tasks.filter(
+      (t) => t.status !== 'done' && (t.dueDate === today || t.scheduledDate === today),
+    ).length,
     overdue: os.tasks.filter((t) => t.status !== 'done' && t.dueDate && t.dueDate < today).length,
   };
 
@@ -269,7 +290,13 @@ function InboxPanel() {
 
       {list.length === 0 ? (
         <EmptyState
-          title={filter === 'done' ? '还没有完成的任务' : filter === 'overdue' ? '没有过期的事' : '这里暂时是空的'}
+          title={
+            filter === 'done'
+              ? '还没有完成的任务'
+              : filter === 'overdue'
+                ? '没有过期的事'
+                : '这里暂时是空的'
+          }
           hint="想到了就写下来，不用马上决定什么时候做。"
         />
       ) : (
@@ -307,7 +334,8 @@ function CalendarPanel() {
 
   const eventsOn = (day: string): number => os.events.filter((e) => e.date === day).length;
   const tasksOn = (day: string): number =>
-    os.tasks.filter((t) => t.status !== 'done' && (t.dueDate === day || t.scheduledDate === day)).length;
+    os.tasks.filter((t) => t.status !== 'done' && (t.dueDate === day || t.scheduledDate === day))
+      .length;
 
   const dayEvents = os.events
     .filter((e) => e.date === selected)
@@ -319,7 +347,14 @@ function CalendarPanel() {
   const add = (): void => {
     const text = title.trim();
     if (!text) return;
-    update((prev) => addOsEvent(prev, { title: text, date: selected, start: allDay ? undefined : start || undefined, allDay }));
+    update((prev) =>
+      addOsEvent(prev, {
+        title: text,
+        date: selected,
+        start: allDay ? undefined : start || undefined,
+        allDay,
+      }),
+    );
     setTitle('');
     setStart('');
     setAllDay(false);
@@ -390,7 +425,8 @@ function CalendarPanel() {
           })}
         </div>
         <p className="hint planhub-legend">
-          <i className="dot-event" /> 日程　<i className="dot-task" /> 任务
+          <i className="dot-event" /> 日程{'　'}
+          <i className="dot-task" /> 任务
         </p>
       </section>
 
@@ -461,7 +497,11 @@ function CalendarPanel() {
               </label>
             )}
             <label className="cockpit-layout-check planhub-inline-check">
-              <input type="checkbox" checked={allDay} onChange={(e) => setAllDay(e.target.checked)} />
+              <input
+                type="checkbox"
+                checked={allDay}
+                onChange={(e) => setAllDay(e.target.checked)}
+              />
               <span>全天</span>
             </label>
           </div>
@@ -496,7 +536,11 @@ function GoalCard({ goal }: { goal: OsGoal }) {
         <span>{goal.targetDate ? `目标日 ${goal.targetDate}` : '未设截止日期'}</span>
         <span>{p.total ? `${p.done}/${p.total} 步` : '还没拆步骤'}</span>
       </div>
-      <ProgressBar value={p.pct} label={`${goal.title} 进度`} tone={goal.status === 'done' ? 'success' : 'accent'} />
+      <ProgressBar
+        value={p.pct}
+        label={`${goal.title} 进度`}
+        tone={goal.status === 'done' ? 'success' : 'accent'}
+      />
       {goal.milestones.length > 0 && (
         <ul className="planhub-ms">
           {goal.milestones.map((m) => (
@@ -526,14 +570,21 @@ function GoalCard({ goal }: { goal: OsGoal }) {
       >
         <label className="os-field">
           <span>加一个可检查的小步骤</span>
-          <input value={ms} maxLength={160} placeholder="例如：读完第一章" onChange={(e) => setMs(e.target.value)} />
+          <input
+            value={ms}
+            maxLength={160}
+            placeholder="例如：读完第一章"
+            onChange={(e) => setMs(e.target.value)}
+          />
         </label>
         <button type="submit" className="btn btn-sm" disabled={!ms.trim()}>
           加步骤
         </button>
       </form>
       {linked.length > 0 && (
-        <p className="hint planhub-linked">已关联 {linked.filter((t) => t.status === 'done').length} / {linked.length} 个任务完成</p>
+        <p className="hint planhub-linked">
+          已关联 {linked.filter((t) => t.status === 'done').length} / {linked.length} 个任务完成
+        </p>
       )}
       <div className="os-actions">
         {goal.status !== 'done' && (
@@ -567,7 +618,9 @@ function GoalCard({ goal }: { goal: OsGoal }) {
           type="button"
           className="btn btn-sm"
           onClick={() => {
-            if (window.confirm(`删除目标「${goal.title}」？关联任务会保留，只是不再属于这个目标。`)) {
+            if (
+              window.confirm(`删除目标「${goal.title}」？关联任务会保留，只是不再属于这个目标。`)
+            ) {
               update((prev) => deleteOsGoal(prev, goal.id));
             }
           }}
@@ -600,7 +653,10 @@ function GoalsPanel() {
         why: why.trim() || undefined,
         startDate: today,
         targetDate: target || undefined,
-        milestones: steps.split(/\n|，|,/).map((s) => s.trim()).filter(Boolean),
+        milestones: steps
+          .split(/\n|，|,/)
+          .map((s) => s.trim())
+          .filter(Boolean),
       }),
     );
     setTitle('');
@@ -626,7 +682,12 @@ function GoalsPanel() {
         </div>
         <label className="os-field">
           <span>目标</span>
-          <input value={title} maxLength={160} placeholder="例如：体检查询指标都正常" onChange={(e) => setTitle(e.target.value)} />
+          <input
+            value={title}
+            maxLength={160}
+            placeholder="例如：体检查询指标都正常"
+            onChange={(e) => setTitle(e.target.value)}
+          />
         </label>
         <label className="os-field">
           <span>为什么想做到（选填，动摇时给自己看）</span>
@@ -639,7 +700,12 @@ function GoalsPanel() {
           </label>
           <label className="os-field">
             <span>拆成小步骤（一行一个，可不填）</span>
-            <input value={steps} maxLength={600} placeholder="第一步，第二步" onChange={(e) => setSteps(e.target.value)} />
+            <input
+              value={steps}
+              maxLength={600}
+              placeholder="第一步，第二步"
+              onChange={(e) => setSteps(e.target.value)}
+            />
           </label>
         </div>
         <div className="os-actions">
@@ -657,7 +723,11 @@ function GoalsPanel() {
       ))}
       {done.length > 0 && (
         <>
-          <button type="button" className="btn btn-sm planhub-more" onClick={() => setShowDone((v) => !v)}>
+          <button
+            type="button"
+            className="btn btn-sm planhub-more"
+            onClick={() => setShowDone((v) => !v)}
+          >
             {showDone ? '收起已完成目标' : `查看已完成目标（${done.length}）`}
           </button>
           {showDone && done.map((g) => <GoalCard key={g.id} goal={g} />)}
@@ -692,7 +762,11 @@ function ProjectCard({ project }: { project: OsProject }) {
           {goal ? ` · 属于目标「${goal.title}」` : ''}
         </span>
       </div>
-      <ProgressBar value={p.pct} label={`${project.title} 进度`} tone={project.status === 'done' ? 'success' : 'accent'} />
+      <ProgressBar
+        value={p.pct}
+        label={`${project.title} 进度`}
+        tone={project.status === 'done' ? 'success' : 'accent'}
+      />
       {tasks.length > 0 && (
         <ul className="planhub-list planhub-project-tasks">
           {tasks.map((t) => (
@@ -737,7 +811,9 @@ function ProjectCard({ project }: { project: OsProject }) {
           <button
             type="button"
             className="btn btn-sm"
-            onClick={() => update((prev) => updateOsProject(prev, project.id, { status: 'paused' }))}
+            onClick={() =>
+              update((prev) => updateOsProject(prev, project.id, { status: 'paused' }))
+            }
           >
             暂停
           </button>
@@ -746,7 +822,9 @@ function ProjectCard({ project }: { project: OsProject }) {
             <button
               type="button"
               className="btn btn-sm"
-              onClick={() => update((prev) => updateOsProject(prev, project.id, { status: 'active' }))}
+              onClick={() =>
+                update((prev) => updateOsProject(prev, project.id, { status: 'active' }))
+              }
             >
               继续
             </button>
@@ -756,7 +834,9 @@ function ProjectCard({ project }: { project: OsProject }) {
           type="button"
           className="btn btn-sm"
           onClick={() => {
-            if (window.confirm(`删除项目「${project.title}」？里面的任务会保留在收件箱，不跟着删。`)) {
+            if (
+              window.confirm(`删除项目「${project.title}」？里面的任务会保留在收件箱，不跟着删。`)
+            ) {
               update((prev) => deleteOsProject(prev, project.id));
             }
           }}
@@ -783,7 +863,12 @@ function ProjectsPanel() {
     const text = title.trim();
     if (!text) return;
     update((prev) =>
-      addOsProject(prev, { title: text, description: desc.trim() || undefined, dueDate: due || undefined, goalId: goalId || undefined }),
+      addOsProject(prev, {
+        title: text,
+        description: desc.trim() || undefined,
+        dueDate: due || undefined,
+        goalId: goalId || undefined,
+      }),
     );
     setTitle('');
     setDesc('');
@@ -808,7 +893,12 @@ function ProjectsPanel() {
         </div>
         <label className="os-field">
           <span>项目名</span>
-          <input value={title} maxLength={160} placeholder="例如：整理书房 / 办签证" onChange={(e) => setTitle(e.target.value)} />
+          <input
+            value={title}
+            maxLength={160}
+            placeholder="例如：整理书房 / 办签证"
+            onChange={(e) => setTitle(e.target.value)}
+          />
         </label>
         <label className="os-field">
           <span>一句说明（选填）</span>
@@ -839,14 +929,21 @@ function ProjectsPanel() {
       </form>
 
       {active.length === 0 && done.length === 0 && (
-        <EmptyState title="还没有项目" hint="比如「搬家」「准备考试」「换工作」，都能拆成几个下一步。" />
+        <EmptyState
+          title="还没有项目"
+          hint="比如「搬家」「准备考试」「换工作」，都能拆成几个下一步。"
+        />
       )}
       {active.map((p) => (
         <ProjectCard key={p.id} project={p} />
       ))}
       {done.length > 0 && (
         <>
-          <button type="button" className="btn btn-sm planhub-more" onClick={() => setShowDone((v) => !v)}>
+          <button
+            type="button"
+            className="btn btn-sm planhub-more"
+            onClick={() => setShowDone((v) => !v)}
+          >
             {showDone ? '收起已完成项目' : `查看已完成项目（${done.length}）`}
           </button>
           {showDone && done.map((p) => <ProjectCard key={p.id} project={p} />)}
@@ -868,7 +965,13 @@ function HabitsPanel() {
     const text = title.trim();
     if (!text) return;
     update((prev) =>
-      addOsHabit(prev, { title: text, kind, freq, target: freq === 'weekly' ? 3 : 1, minimum: minimum || '做了就算' }),
+      addOsHabit(prev, {
+        title: text,
+        kind,
+        freq,
+        target: freq === 'weekly' ? 3 : 1,
+        minimum: minimum || '做了就算',
+      }),
     );
     setTitle('');
     setMinimum('');
@@ -897,27 +1000,57 @@ function HabitsPanel() {
         </div>
         <label className="os-field">
           <span>想坚持 / 少做什么</span>
-          <input value={title} maxLength={160} placeholder="例如：饭后走 10 分钟 / 晚上不刷短视频" onChange={(e) => setTitle(e.target.value)} />
+          <input
+            value={title}
+            maxLength={160}
+            placeholder="例如：饭后走 10 分钟 / 晚上不刷短视频"
+            onChange={(e) => setTitle(e.target.value)}
+          />
         </label>
         <div className="os-chip-row" role="group" aria-label="习惯类型">
-          <button type="button" className={`os-chip${kind === 'build' ? ' on' : ''}`} aria-pressed={kind === 'build'} onClick={() => setKind('build')}>
+          <button
+            type="button"
+            className={`os-chip${kind === 'build' ? ' on' : ''}`}
+            aria-pressed={kind === 'build'}
+            onClick={() => setKind('build')}
+          >
             想坚持
           </button>
-          <button type="button" className={`os-chip${kind === 'reduce' ? ' on' : ''}`} aria-pressed={kind === 'reduce'} onClick={() => setKind('reduce')}>
+          <button
+            type="button"
+            className={`os-chip${kind === 'reduce' ? ' on' : ''}`}
+            aria-pressed={kind === 'reduce'}
+            onClick={() => setKind('reduce')}
+          >
             想少做
           </button>
         </div>
         <div className="os-chip-row planhub-filters" role="group" aria-label="频率">
-          <button type="button" className={`os-chip${freq === 'daily' ? ' on' : ''}`} aria-pressed={freq === 'daily'} onClick={() => setFreq('daily')}>
+          <button
+            type="button"
+            className={`os-chip${freq === 'daily' ? ' on' : ''}`}
+            aria-pressed={freq === 'daily'}
+            onClick={() => setFreq('daily')}
+          >
             每天
           </button>
-          <button type="button" className={`os-chip${freq === 'weekly' ? ' on' : ''}`} aria-pressed={freq === 'weekly'} onClick={() => setFreq('weekly')}>
+          <button
+            type="button"
+            className={`os-chip${freq === 'weekly' ? ' on' : ''}`}
+            aria-pressed={freq === 'weekly'}
+            onClick={() => setFreq('weekly')}
+          >
             每周 3 次
           </button>
         </div>
         <label className="os-field">
           <span>最低线（状态差时做到这也算）</span>
-          <input value={minimum} maxLength={200} placeholder="例如：铺开瑜伽垫就算" onChange={(e) => setMinimum(e.target.value)} />
+          <input
+            value={minimum}
+            maxLength={200}
+            placeholder="例如：铺开瑜伽垫就算"
+            onChange={(e) => setMinimum(e.target.value)}
+          />
         </label>
         <div className="os-actions">
           <button type="submit" className="btn btn-primary" disabled={!title.trim()}>
@@ -938,7 +1071,8 @@ function HabitsPanel() {
                   <div>
                     <h3>{h.title}</h3>
                     <p className="hint">
-                      {h.kind === 'build' ? '想坚持' : '想少做'} · {h.freq === 'weekly' ? `每周 ${h.target} 次` : '每天'} · 最低线：{h.minimum}
+                      {h.kind === 'build' ? '想坚持' : '想少做'} ·{' '}
+                      {h.freq === 'weekly' ? `每周 ${h.target} 次` : '每天'} · 最低线：{h.minimum}
                     </p>
                   </div>
                   <button
@@ -961,7 +1095,9 @@ function HabitsPanel() {
                       aria-pressed={Boolean(h.log[day])}
                       onClick={() => update((prev) => toggleHabitDay(prev, h.id, day))}
                     >
-                      <span>{Number(day.slice(5, 7))}/{Number(day.slice(8, 10))}</span>
+                      <span>
+                        {Number(day.slice(5, 7))}/{Number(day.slice(8, 10))}
+                      </span>
                       <b>{h.log[day] ? '✓' : '·'}</b>
                     </button>
                   ))}
@@ -1027,4 +1163,3 @@ export default function PlanHub({ store }: { store: LifeStore }) {
     </>
   );
 }
-

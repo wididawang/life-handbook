@@ -12,18 +12,20 @@ import {
   updatePlanEdit,
   updateTask,
 } from '../../core/mutations';
-import { analyzeTask, baseTable, build, findFree, fixEnd, isMust, minOf, partOf } from '../../core/plan';
+import {
+  analyzeTask,
+  baseTable,
+  build,
+  findFree,
+  fixEnd,
+  isMust,
+  minOf,
+  partOf,
+} from '../../core/plan';
 import type { DayPart } from '../../core/plan';
 import type { LifeStore } from '../../core/store';
 import { WEEK_ORDER, WEEKDAY_LABELS, hm, nowMinutes, parseKey, toMin } from '../../core/time';
-import type {
-  PlanEdit,
-  PlanItem,
-  PlanTable,
-  Task,
-  TaskKind,
-  Weekday,
-} from '../../core/types';
+import type { PlanEdit, PlanItem, PlanTable, Task, TaskKind, Weekday } from '../../core/types';
 import { useTodayKey } from '../../core/useToday';
 import { markPlanMade } from '../../core/yesterday';
 import { Toast } from '../../ui/Toast';
@@ -63,7 +65,10 @@ const remindOf = (item: { remind?: 0 | 1; k?: TaskKind }): 0 | 1 =>
 const daysLabel = (days: Weekday[]): string =>
   days.length === 0 || days.length === 7
     ? '每天'
-    : [...days].sort((a, b) => a - b).map((d) => WEEKDAY_LABELS[d]).join(' ');
+    : [...days]
+        .sort((a, b) => a - b)
+        .map((d) => WEEKDAY_LABELS[d])
+        .join(' ');
 
 /** 时间表的一行。 */
 function PlanRow({
@@ -215,9 +220,7 @@ function TaskForm({
                 onClick={() =>
                   set(
                     'days',
-                    draft.days.includes(d)
-                      ? draft.days.filter((x) => x !== d)
-                      : [...draft.days, d],
+                    draft.days.includes(d) ? draft.days.filter((x) => x !== d) : [...draft.days, d],
                   )
                 }
               >
@@ -295,21 +298,23 @@ export default function PlanPage({ store }: { store: LifeStore }) {
 
     // 今天已过的时段直接补勾等于白送。
     // 排到下一个空档，排不下就待排。
-    const countsToday =
-      draft.days.length === 0 || draft.days.includes(today.getDay() as Weekday);
+    const countsToday = draft.days.length === 0 || draft.days.includes(today.getDay() as Weekday);
     const passed = countsToday && toMin(draft.e) <= nowMinutes();
 
     if (passed || analysis.hit.length) {
-      const start = findFree(state, today, passed ? nowMinutes() : toMin(draft.s), analysis.duration);
+      const start = findFree(
+        state,
+        today,
+        passed ? nowMinutes() : toMin(draft.s),
+        analysis.duration,
+      );
       if (start === null) {
         on = false;
         message = passed ? '今天剩下的时间不够了，先存成待排' : '今天排满了，先存成待排';
       } else {
         s = hm(start);
         e = hm(start + analysis.duration);
-        message = passed
-          ? `这个点今天已经过了，已排到 ${s}–${e}`
-          : `原定冲突，已排到 ${s}–${e}`;
+        message = passed ? `这个点今天已经过了，已排到 ${s}–${e}` : `原定冲突，已排到 ${s}–${e}`;
       }
     }
 
@@ -326,10 +331,7 @@ export default function PlanPage({ store }: { store: LifeStore }) {
       remind: draft.remind,
     };
     update((prev) => addTask(prev, task));
-    const tail = [
-      fixed ? '结束时间已补齐' : '',
-      analysis.tips[0] ?? '',
-    ].filter(Boolean);
+    const tail = [fixed ? '结束时间已补齐' : '', analysis.tips[0] ?? ''].filter(Boolean);
     setNotice(tail.length ? `${message}（${tail.join('；')}）` : message);
   };
 
@@ -578,11 +580,7 @@ export default function PlanPage({ store }: { store: LifeStore }) {
       </div>
 
       <ul className="list">
-        {state.tasks.length === 0 && (
-          <li className="hint plan-empty">
-            还没加过任务。
-          </li>
-        )}
+        {state.tasks.length === 0 && <li className="hint plan-empty">还没加过任务。</li>}
         {state.tasks.map((task) =>
           editingTaskId === task.id ? (
             <TaskForm
