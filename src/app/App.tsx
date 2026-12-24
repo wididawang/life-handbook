@@ -22,6 +22,7 @@ import { pickTab } from './tablink';
 import QuickCapture from '../features/quick/QuickCapture';
 import { MoreIcon, NoteIcon, PlanIcon, ReviewIcon, TodayIcon } from '../ui/scrapbook-icons';
 import { Wordmark } from '../ui/scrapbook-brand';
+import { StickerPal } from '../ui/sticker-pal';
 import './lifeos.css';
 
 const TodayPage = lazy(() => import('../features/today/TodayPage'));
@@ -263,6 +264,7 @@ export default function App() {
             <span className="brand-en">AURORA · LIFE OS</span>
             <Wordmark />
           </div>
+          <StickerPal />
         </div>
         <div className="topbar-meta">
           <span>{dayLabel}</span>

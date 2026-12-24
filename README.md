@@ -6,11 +6,19 @@
 
 ## 当前进度
 
-当前版本：**0.14.7**。版本号唯一来源是 `src/core/version.ts` 的 `APP_VERSION`；`package.json` 的 `version` 与 `android/app/build.gradle` 的 `versionName` 必须与它一致（`src/core/version.test.ts` 在 `npm test` 里校验，不一致直接红）。版本号约定：升版本必须升 `versionCode`；同版本热修复（`versionName` 不变、只升 `versionCode` 重发）也必须升 `versionCode`；`docs/last-version.json` 记录最近一次发布的版本与 `versionCode`，每次发版后更新为实际发布值。测试规则是「版本号不能低于已发布记录；同版本号时 `versionCode` ≥ 已发布值（相等 = 刚发完版，更高 = 热修）；升了版本号则必须大于已发布值」。升版本时改三处版本号 + `versionCode` 递增 + 更新 `APP_BUILD`。`android.yml` 发版时还会校验 tag 必须等于 `v${APP_VERSION}`。
+当前版本：**0.14.8**（versionCode 49）。版本号唯一来源是 `src/core/version.ts` 的 `APP_VERSION`；`package.json` 的 `version` 与 `android/app/build.gradle` 的 `versionName` 必须与它一致（`src/core/version.test.ts` 在 `npm test` 里校验，不一致直接红）。版本号约定：升版本必须升 `versionCode`；同版本热修复（`versionName` 不变、只升 `versionCode` 重发）也必须升 `versionCode`；`docs/last-version.json` 记录最近一次发布的版本与 `versionCode`，每次发版后更新为实际发布值。测试规则是「版本号不能低于已发布记录；同版本号时 `versionCode` ≥ 已发布值（相等 = 刚发完版，更高 = 热修）；升了版本号则必须大于已发布值」。升版本时改三处版本号 + `versionCode` 递增 + 更新 `APP_BUILD`。`android.yml` 发版时还会校验 tag 必须等于 `v${APP_VERSION}`。
 
 验证基线（2026-12-24，v0.14.7）：`tsc` 0 error / 单测 33 文件 239 用例 / `npm run build` 通过 / `check:precache` 通过（清单 21 项 + 入口 6 项全 HEAD 200）/ e2e 35 项通过 / 视觉截图 51 用例。各段历史轮次里出现的测试数字都是当时的历史快照。当前版本的变化见下方版本记录，更早的「稳定性加固」「界面回归」等章节按主题归档。
 
 CI 门禁状态（2026-12-23 更新）：发布门在 `.github/workflows/deploy.yml`，顺序为 `npm test` → `npm run build` → `node scripts/check-precache.mjs`（阻断：清单和 index.html 引用的每个本地资源必须 HEAD 200）→ `smoke.mjs`（阻断，含 PWA 安装条件 + 注册 SW → 激活 → 断网 → 重开 烟测）→ 才上传部署。`.github/workflows/e2e.yml` 的独立 e2e（smoke 35 项）也已于 2026-12-23 从观察模式转为阻断，并修复了管道里 `tee` 吞掉退出码的问题（`set -o pipefail`）。Visual check 不挡发布，`visual/baseline/` 已对应 0.14.0 的无猫界面。注意：workflow 文件需要 token 带 `workflow` scope 才能推送上远端。
+
+### 0.14.8 手账贴纸风（playa）皮肤接入
+
+- **贴纸风皮肤**：接入 `src/app/playa.css`（加载顺序在 `scrapbook.css` 之后），覆盖点阵纸底、粗描边硬投影、胶带与荧光笔等视觉形态。
+- **页眉贴纸小人**：接入 `src/ui/sticker-pal.tsx`，顶栏 `brand` 字标右侧显示纯装饰贴纸人物（`aria-hidden`，不参与交互与数据）。
+- **范围**：纯视觉改动，不动业务逻辑与数据结构。versionCode 49。
+
+验证：`npm run typecheck` 0 error；`npm test` 33 文件 239 用例全过；`npm run build` 通过；`npm run lint` 0 error / 7 warning；`npm run check:precache` 通过（清单 21 项 + 入口 6 项全 HEAD 200）。
 
 ### 0.14.7 手绘贴纸皮肤 + 工具链接入
 

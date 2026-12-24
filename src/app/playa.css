@@ -1,0 +1,306 @@
+/* playa.css —— 手账贴纸风（参考 myplaya.cn 的纸感语言）。
+   在所有皮肤样式之后加载，只覆盖变量与视觉形态，不改任何业务逻辑与结构。
+
+   语言四条：
+   1. 点阵纸底（radial-gradient 点 + 19px 网格）
+   2. 深色粗描边 + 无模糊硬投影（纸片贴上去的厚度）
+   3. 马卡龙平涂色块（薄荷 / 奶油 / 天蓝），少量荧光笔黄点缀
+   4. 胶带与贴纸小角度旋转（-2deg ~ 2deg），不摆正 */
+
+/* —— A. 浅色：薄荷奶油纸 —— */
+html[data-theme='light'],
+:root {
+  --paper-dot: #cbe3d2;
+  --stroke-ink: #2f3350;
+  --sticker-white: #ffffff;
+  --mark: #ffe889;
+}
+
+html[data-theme='light'] {
+  --bg: #f6fbf4;
+  --surface: #fffefa;
+  --surface-2: #ecf7ec;
+  --surface-glass: rgba(255, 254, 250, 0.9);
+  --text: #2f3350;
+  --text-muted: #5f6579;
+  --text-faint: #7b8196;
+  --border: #c3dcc9;
+  --border-strong: #a7c9b0;
+  --border-soft: #e2efe4;
+  --accent: #1f9e86;
+  --accent-strong: #177a67;
+  --accent-soft: rgba(31, 158, 134, 0.12);
+  --accent-2: #7a63d8;
+  --accent-2-soft: rgba(122, 99, 216, 0.12);
+  --success: #1f9e86;
+  --warm: #c07624;
+  --danger: #c94a45;
+  --grad-hero: linear-gradient(160deg, #fffefa 0%, #f3fbf2 60%, #e9f6ec 100%);
+  --grad-accent: linear-gradient(135deg, #1f9e86, #7a63d8);
+  --shadow-xs: 0 1px 0 rgba(47, 51, 80, 0.16);
+  --shadow-sm: 0 2px 0 rgba(47, 51, 80, 0.18);
+  --shadow-md: 0 3px 0 rgba(47, 51, 80, 0.2);
+  --shadow-lg: 0 4px 0 rgba(47, 51, 80, 0.22);
+}
+
+/* —— B. 深色：夜灯手账（保留可读性，只降饱和、加贴纸描边） —— */
+html[data-theme='dark'] {
+  --paper-dot: #303349;
+  --stroke-ink: #d8d2ea;
+  --bg: #1b1c2b;
+  --surface: #25273b;
+  --surface-2: #2d3048;
+  --text: #efeaf6;
+  --text-muted: #c2bcd6;
+  --text-faint: #a7a2bd;
+  --border: #4a4d68;
+  --border-strong: #666a88;
+  --accent: #6fe0c8;
+  --accent-strong: #45c3a8;
+  --accent-2: #b3a6f2;
+  --warm: #f0b579;
+  --danger: #ff8f8a;
+  --mark: #ffe889;
+  --shadow-xs: 0 1px 0 rgba(0, 0, 0, 0.4);
+  --shadow-sm: 0 2px 0 rgba(0, 0, 0, 0.45);
+  --shadow-md: 0 3px 0 rgba(0, 0, 0, 0.5);
+  --shadow-lg: 0 4px 0 rgba(0, 0, 0, 0.55);
+}
+
+/* —— C. 点阵纸底 —— */
+body {
+  background-color: var(--bg) !important;
+  background-image: radial-gradient(var(--paper-dot) 1.05px, transparent 1.32px) !important;
+  background-size: 19px 19px !important;
+  background-attachment: scroll !important;
+}
+
+/* —— D. 顶栏：一张白纸 + 人物贴纸 —— */
+.topbar {
+  border-bottom: 2px solid var(--stroke-ink) !important;
+  background: var(--surface) !important;
+  box-shadow: 0 3px 0 rgba(47, 51, 80, 0.14) !important;
+  backdrop-filter: none !important;
+}
+
+html[data-theme='dark'] .topbar {
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.4) !important;
+}
+
+.brand .sticker-pal,
+.sticker-pal {
+  display: block;
+  width: 40px;
+  height: auto;
+  transform: rotate(-6deg);
+  transform-origin: center bottom;
+  filter: drop-shadow(0 2px 0 rgba(47, 51, 80, 0.22));
+  pointer-events: none;
+}
+
+/* 贴在字标右侧，跟着 brand 排，不压右上角日期 */
+.topbar .brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.topbar .sticker-pal {
+  width: 36px;
+  margin-left: 2px;
+}
+
+/* —— E. 页签：贴纸小标签，选中像被按下去又弹起 —— */
+.tab {
+  border-radius: 12px !important;
+  transition:
+    transform 160ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    background-color 160ms ease !important;
+}
+
+.tab.on {
+  background: var(--surface) !important;
+  border: 2px solid var(--stroke-ink) !important;
+  box-shadow: 0 2px 0 var(--stroke-ink) !important;
+  transform: translateY(-1px) rotate(-1deg) !important;
+}
+
+html[data-theme='dark'] .tab.on {
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.55) !important;
+}
+
+.tab:active {
+  transform: translateY(1px) !important;
+  box-shadow: none !important;
+}
+
+/* —— F. 卡片 / 面板：贴着硬描边的纸片 —— */
+.card,
+.cockpit-card,
+.cockpit .card,
+.hero,
+.item,
+.day-panel,
+.review-card {
+  border: 2px solid var(--stroke-ink);
+  border-radius: 14px;
+  box-shadow: 0 3px 0 rgba(47, 51, 80, 0.18);
+  background: var(--surface);
+}
+
+html[data-theme='dark'] .card,
+html[data-theme='dark'] .cockpit-card,
+html[data-theme='dark'] .hero,
+html[data-theme='dark'] .item {
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.5);
+}
+
+/* 卡片标题旁的一小段荧光笔 —— 手账划重点 */
+.card > h3::after,
+.cockpit-card > h3::after {
+  content: '';
+  display: block;
+  width: 46px;
+  height: 7px;
+  margin-top: 3px;
+  border-radius: 4px;
+  background: var(--mark);
+  opacity: 0.85;
+  transform: rotate(-1.4deg);
+}
+
+/* —— G. 按钮：纸片按下去有厚度 —— */
+.btn {
+  border: 2px solid var(--stroke-ink) !important;
+  border-radius: 11px !important;
+  box-shadow: 0 3px 0 var(--stroke-ink) !important;
+  background: var(--surface) !important;
+  color: var(--text) !important;
+  font-weight: 700 !important;
+  transition:
+    transform 120ms ease,
+    box-shadow 120ms ease !important;
+}
+
+.btn:active {
+  transform: translateY(3px) !important;
+  box-shadow: 0 0 0 var(--stroke-ink) !important;
+}
+
+.btn-primary,
+.btn-accent {
+  background: var(--accent) !important;
+  color: #ffffff !important;
+}
+
+html[data-theme='dark'] .btn {
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.6) !important;
+}
+
+/* —— H. 输入框：写在纸上的格子 —— */
+.input,
+textarea.input,
+select.input {
+  border: 2px solid var(--stroke-ink) !important;
+  border-radius: 11px !important;
+  background: var(--surface) !important;
+  box-shadow: inset 0 1px 0 rgba(47, 51, 80, 0.08) !important;
+}
+
+.input:focus,
+textarea.input:focus {
+  outline: none !important;
+  box-shadow: 0 0 0 3px var(--mark) !important;
+}
+
+/* —— I. 胶带：卡片左上角斜贴一条 —— */
+.cockpit-card {
+  position: relative;
+}
+
+.cockpit-card::before {
+  content: '';
+  position: absolute;
+  top: -9px;
+  left: 18px;
+  width: 74px;
+  height: 18px;
+  background-color: var(--accent);
+  background-image: radial-gradient(rgba(255, 255, 255, 0.55) 1.3px, transparent 1.6px);
+  background-size: 7px 7px;
+  opacity: 0.9;
+  transform: rotate(-2.4deg);
+  clip-path: polygon(
+    0 22%,
+    2.6% 0,
+    100% 0,
+    97.4% 22%,
+    100% 44%,
+    97.4% 66%,
+    100% 100%,
+    0 100%,
+    2.6% 78%,
+    0 56%,
+    2.6% 34%
+  );
+  pointer-events: none;
+}
+
+/* 第二三张卡换色，别全一个色 */
+.cockpit-card:nth-of-type(2)::before {
+  background-color: var(--mark);
+}
+.cockpit-card:nth-of-type(3)::before {
+  background-color: #ffb3c0;
+}
+
+/* —— J. 进度条：手账里的涂色格 —— */
+.progress,
+.progress-fill {
+  border-radius: 8px !important;
+}
+
+.progress {
+  border: 2px solid var(--stroke-ink) !important;
+  background: var(--surface) !important;
+  overflow: hidden;
+}
+
+.progress-fill {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgba(255, 255, 255, 0.35) 0 5px,
+    transparent 5px 10px
+  ) !important;
+}
+
+/* —— K. 贴纸：小圆贴纸角标 —— */
+.tag {
+  border: 2px solid var(--stroke-ink) !important;
+  border-radius: 9px !important;
+  font-weight: 700 !important;
+  transform: rotate(-1.2deg);
+}
+
+/* —— L. 减少动效：全部旋转保留（是静帧），过渡关掉 —— */
+@media (prefers-reduced-motion: reduce) {
+  .tab,
+  .tab.on,
+  .btn {
+    transition: none !important;
+    transform: none !important;
+  }
+}
+
+/* —— M. 窄屏：人物贴纸缩小，别挤字标 —— */
+@media (max-width: 599px) {
+  .topbar .sticker-pal {
+    width: 28px;
+    right: 6px;
+    top: 6px;
+  }
+  .cockpit-card::before {
+    width: 56px;
+    height: 15px;
+  }
+}

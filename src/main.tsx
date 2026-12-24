@@ -39,6 +39,7 @@ import './app/future.css';
 import './app/simple.css';
 import './app/content.css';
 import './app/scrapbook.css';
+import './app/playa.css';
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Missing #root element');
