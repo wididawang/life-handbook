@@ -6,11 +6,20 @@
 
 ## 当前进度
 
-当前版本：**0.14.10**（versionCode 51）。版本号唯一来源是 `src/core/version.ts` 的 `APP_VERSION`；`package.json` 的 `version` 与 `android/app/build.gradle` 的 `versionName` 必须与它一致（`src/core/version.test.ts` 在 `npm test` 里校验，不一致直接红）。版本号约定：升版本必须升 `versionCode`；同版本热修复（`versionName` 不变、只升 `versionCode` 重发）也必须升 `versionCode`；`docs/last-version.json` 记录最近一次发布的版本与 `versionCode`，每次发版后更新为实际发布值。测试规则是「版本号不能低于已发布记录；同版本号时 `versionCode` ≥ 已发布值（相等 = 刚发完版，更高 = 热修）；升了版本号则必须大于已发布值」。升版本时改三处版本号 + `versionCode` 递增 + 更新 `APP_BUILD`。`android.yml` 发版时还会校验 tag 必须等于 `v${APP_VERSION}`。
+当前版本：**0.15.0**（versionCode 52）。版本号唯一来源是 `src/core/version.ts` 的 `APP_VERSION`；`package.json` 的 `version` 与 `android/app/build.gradle` 的 `versionName` 必须与它一致（`src/core/version.test.ts` 在 `npm test` 里校验，不一致直接红）。版本号约定：升版本必须升 `versionCode`；同版本热修复（`versionName` 不变、只升 `versionCode` 重发）也必须升 `versionCode`；`docs/last-version.json` 记录最近一次发布的版本与 `versionCode`，每次发版后更新为实际发布值。测试规则是「版本号不能低于已发布记录；同版本号时 `versionCode` ≥ 已发布值（相等 = 刚发完版，更高 = 热修）；升了版本号则必须大于已发布值」。升版本时改三处版本号 + `versionCode` 递增 + 更新 `APP_BUILD`。`android.yml` 发版时还会校验 tag 必须等于 `v${APP_VERSION}`。
 
 验证基线（2026-12-24，v0.14.7）：`tsc` 0 error / 单测 33 文件 239 用例 / `npm run build` 通过 / `check:precache` 通过（清单 21 项 + 入口 6 项全 HEAD 200）/ e2e 35 项通过 / 视觉截图 51 用例。各段历史轮次里出现的测试数字都是当时的历史快照。当前版本的变化见下方版本记录，更早的「稳定性加固」「界面回归」等章节按主题归档。
 
 CI 门禁状态（2026-12-23 更新）：发布门在 `.github/workflows/deploy.yml`，顺序为 `npm test` → `npm run build` → `node scripts/check-precache.mjs`（阻断：清单和 index.html 引用的每个本地资源必须 HEAD 200）→ `smoke.mjs`（阻断，含 PWA 安装条件 + 注册 SW → 激活 → 断网 → 重开 烟测）→ 才上传部署。`.github/workflows/e2e.yml` 的独立 e2e（smoke 35 项）也已于 2026-12-23 从观察模式转为阻断，并修复了管道里 `tee` 吞掉退出码的问题（`set -o pipefail`）。Visual check 不挡发布，`visual/baseline/` 已对应 0.14.0 的无猫界面。注意：workflow 文件需要 token 带 `workflow` scope 才能推送上远端。
+
+### 0.15.0 启动动画改版：脉冲 → 头像圆环 → 碎片线稿 → 彩色背景 → 收拢
+
+- **新启动动画**：重写 `src/app/BootSplash.tsx` 与 `src/app/boot-splash.css`，改为 HTML / CSS / Canvas 实现的约 10 秒开场：脉冲加载 → 头像圆环与标题 → 碎片散开并汇聚成角色线稿 → 彩色背景显现与 HUD 字幕 → 画面收拢进入首页；点击任意处 / 按 `Esc` / 点「跳过」提前结束，减少动效与自动化浏览器直接跳过。思路参考 `panding999/codex-startup-animation`，前端为本项目独立实现。
+- **换图与自动描线**：新增 `src/app/bootConfig.ts` 与 `src/app/bootOutline.ts`；背景图（3:2）上传后自动压缩并做 Sobel 边缘检测生成线稿，头像图（1:1）显示在圆环里；标题、小字、字幕可改，留空即隐藏；配置只保存在本机 `lc_boot_cfg_v1`，不进入业务数据备份。
+- **设置入口**：新增 `src/app/BootSettings.tsx` 与 `src/app/boot-settings.css`，「更多 → 启动动画 → 设置启动动画」可换图、看实时线稿预览、改文字，点「保存并预览」立即重播一次；「更多」页目录条同步增加「启动」。
+- **素材**：默认立绘仍是 `public/boot/char-gpt.webp`（MIT 项目 `chenyi6758-source/codex-claude-muse-boot`，许可证见 `docs/boot-splash-license.txt`）。versionCode 52。
+
+验证：`npm run typecheck` 0 error；`npm test` 32 文件 235 用例全过；`npm run build` 通过；`npm run lint` 0 error / 7 warning；`npm run check:precache` 通过；`node scripts/e2e/smoke.mjs` 29 项全过；实际浏览器在 1280 与 390 宽度实测五个阶段、跳过、减少动效跳过、设置弹窗线稿预览与「保存并预览」均正常。
 
 ### 0.14.10 删掉开局引导
 
@@ -480,9 +489,11 @@ src/
     App.tsx             顶部标签、懒加载页面、全局提示
     ErrorBoundary.tsx   某一页渲染出错时的兜底
     InstallPrompt.tsx   按平台安装引导
-    BootSplash.tsx      启动动画（改编自 MIT 项目 codex-claude-muse-boot）
+    BootSplash.tsx      启动动画（脉冲 → 头像圆环 → 碎片线稿 → 彩色背景 → 收拢）
+    BootSettings.tsx    启动动画设置弹窗（换图 / 线稿预览 / 改文字）
+    bootConfig.ts / bootOutline.ts
     base.css            设计变量 + 布局骨架 + 通用按钮/卡片/列表/表单
-    boot-splash.css / install.css
+    boot-splash.css / boot-settings.css / install.css
   core/                 六屏共用的数据层，界面代码不写在这里
     types.ts            数据结构的唯一来源，先读这个
     schema.ts           旧数据校验与迁移，normalizeState 永不抛错

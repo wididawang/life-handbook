@@ -75,6 +75,7 @@ import {
 } from '../../core/theme';
 import ModuleCenter from './ModuleCenter';
 import TemplateCenter from './TemplateCenter';
+import BootSettings from '../../app/BootSettings';
 import { anniInfo } from './anni';
 import { buildMonthDetailCsv, buildMonthSummaryCsv } from './exportCsv';
 import { buildNotesMarkdown } from './notesExport';
@@ -94,6 +95,7 @@ const SECTIONS = [
   { id: 'sec-habit', label: '戒习惯' },
   { id: 'sec-remind', label: '到点提醒' },
   { id: 'sec-theme', label: '外观' },
+  { id: 'sec-boot', label: '启动' },
   { id: 'sec-data', label: '数据' },
   { id: 'sec-feedback', label: '意见' },
 ];
@@ -120,6 +122,7 @@ export default function MorePage({ store }: { store: LifeStore }) {
   const [noticeOpen, setNoticeOpen] = useState(false);
   const [themeMode, setThemeModeState] = useState<ThemeMode>(readTheme);
   const [preset, setPreset] = useState<ThemePreset>(readThemePreset);
+  const [bootSettingsOpen, setBootSettingsOpen] = useState(false);
   const [checking, setChecking] = useState(false);
   const [idea, setIdea] = useState('');
   const [sending, setSending] = useState(false);
@@ -880,6 +883,16 @@ export default function MorePage({ store }: { store: LifeStore }) {
         </div>
       </section>
 
+      <section className="card" id="sec-boot">
+        <div className="section-head">
+          <h3>启动动画</h3>
+          <p className="hint">换图、改标题字幕；背景图会自动生成线稿。</p>
+        </div>
+        <button type="button" className="btn" onClick={() => setBootSettingsOpen(true)}>
+          设置启动动画
+        </button>
+      </section>
+
       <section
         className={`card${folded.data ? ' is-folded' : ''}`}
         id="sec-data"
@@ -1084,6 +1097,7 @@ export default function MorePage({ store }: { store: LifeStore }) {
 
       <Toast items={notices} />
       {noticeOpen && <NotifyPreview onClose={() => setNoticeOpen(false)} />}
+      {bootSettingsOpen && <BootSettings onClose={() => setBootSettingsOpen(false)} />}
     </>
   );
 }

@@ -60,6 +60,7 @@ export default function App() {
   useAutoDone(store);
   const [tab, setTab] = useState<Tab>(initialTab);
   const [splashOpen, setSplashOpen] = useState(shouldShowSplash);
+  const [splashKey, setSplashKey] = useState(0);
   const [updateReady, setUpdateReady] = useState(false);
   const [online, setOnline] = useState(() => navigator.onLine);
   const { warnings, saveFailed, nativeError, loaded, state, retrySave, sizeWarning } = store;
@@ -134,6 +135,16 @@ export default function App() {
     document.getElementById('boot')?.remove();
   }, []);
 
+  // 设置页点「保存并预览」时，在这里重播一次启动动画。
+  useEffect(() => {
+    const replay = (): void => {
+      setSplashKey((key) => key + 1);
+      setSplashOpen(true);
+    };
+    window.addEventListener('lh-boot-preview', replay);
+    return () => window.removeEventListener('lh-boot-preview', replay);
+  }, []);
+
   // 换页回到页首。
   // 点当前页不动。
   const slideRef = useRef<Animation | null>(null);
@@ -190,7 +201,7 @@ export default function App() {
 
   return (
     <main className="app" data-tab={tab}>
-      {splashOpen && <BootSplash dateLabel={dayLabel} onDone={() => setSplashOpen(false)} />}
+      {splashOpen && <BootSplash key={splashKey} onDone={() => setSplashOpen(false)} />}
       <header className="topbar">
         <div className="brand">
           <div className="brand-text">
