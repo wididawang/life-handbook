@@ -27,7 +27,7 @@ export const DEFAULT_BOOT_CONFIG: BootConfig = {
   enabled: true,
   title: '生活手账',
   titleScale: 1,
-  showSkipHint: true,
+  showSkipHint: false,
   skipHint: 'ESC 跳过',
   playbackRate: 1,
   exitMs: 280,

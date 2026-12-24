@@ -8,13 +8,13 @@ import {
 } from './bootConfig';
 
 describe('视频版启动动画配置', () => {
-  it('没有记录时回到默认值：生活手账 / ESC 跳过 / 原速', () => {
+  it('没有记录时回到默认值：生活手账 / 隐藏跳过提示 / 原速', () => {
     expect(parseBootConfig(null)).toEqual(DEFAULT_BOOT_CONFIG);
     expect(DEFAULT_BOOT_CONFIG).toMatchObject({
       enabled: true,
       title: '生活手账',
       titleScale: 1,
-      showSkipHint: true,
+      showSkipHint: false,
       skipHint: 'ESC 跳过',
       playbackRate: 1,
       exitMs: 280,
