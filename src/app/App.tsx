@@ -7,7 +7,13 @@ import { markIntroSeen, readIntroSeen, shouldShowIntro } from './intro';
 import BuildPlan from '../features/onboard/BuildPlan';
 import DailyPlanSheet from '../features/plan/DailyPlanSheet';
 import HandleTips from '../features/onboard/HandleTips';
-import { markBuilt, markTipsSeen, onTipsAgain, shouldBuild, tipsSeen } from '../features/onboard/flag';
+import {
+  markBuilt,
+  markTipsSeen,
+  onTipsAgain,
+  shouldBuild,
+  tipsSeen,
+} from '../features/onboard/flag';
 import { planMadeToday, yesterdayMade } from '../core/yesterday';
 import { useLifeState } from '../core/store';
 import { IS_NATIVE, takeBootWarnings } from '../core/native';
@@ -23,6 +29,7 @@ import QuickCapture from '../features/quick/QuickCapture';
 import { MoreIcon, NoteIcon, PlanIcon, ReviewIcon, TodayIcon } from '../ui/scrapbook-icons';
 import { Wordmark } from '../ui/scrapbook-brand';
 import { StickerPal } from '../ui/sticker-pal';
+import { BootSplash } from './BootSplash';
 import './lifeos.css';
 
 const TodayPage = lazy(() => import('../features/today/TodayPage'));
@@ -50,6 +57,10 @@ const ALL_TAB_IDS: Tab[] = [...TAB_IDS, 'diet'];
 const reduceMotion = (): boolean =>
   window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 
+/** 每次打开播启动动画；减少动效和自动化浏览器（e2e / 视觉截图）直接跳过。 */
+const shouldShowSplash = (): boolean =>
+  !reduceMotion() && !(typeof navigator !== 'undefined' && navigator.webdriver);
+
 /** 支持 ?tab=plan 直达某一页，认不出就落到今天。 */
 function initialTab(): Tab {
   const picked = pickTab(window.location.search, window.location.hash, ALL_TAB_IDS);
@@ -61,8 +72,11 @@ export default function App() {
   // 自动补勾挂在应用层，停在哪页都照样记。
   useAutoDone(store);
   const [tab, setTab] = useState<Tab>(initialTab);
+  const [splashOpen, setSplashOpen] = useState(shouldShowSplash);
   const [introOpen, setIntroOpen] = useState(() => shouldShowIntro(readIntroSeen()));
-  const [buildOpen, setBuildOpen] = useState(() => !shouldShowIntro(readIntroSeen()) && shouldBuild());
+  const [buildOpen, setBuildOpen] = useState(
+    () => !shouldShowIntro(readIntroSeen()) && shouldBuild(),
+  );
   /** 今天没确认过表，就弹一次。 */
   const [daily, setDaily] = useState<{ blocks: number } | null>(null);
   const askedDaily = useRef(false);
@@ -220,6 +234,7 @@ export default function App() {
 
   return (
     <main className="app" data-tab={tab}>
+      {splashOpen && <BootSplash dateLabel={dayLabel} onDone={() => setSplashOpen(false)} />}
       {introOpen && <IntroScreen onDone={closeIntro} />}
       {buildOpen && !introOpen && (
         <BuildPlan
@@ -286,11 +301,7 @@ export default function App() {
         </div>
       )}
 
-      {blank && (
-        <div className="banner banner-info">
-          还没有记录，从今天第一块开始。
-        </div>
-      )}
+      {blank && <div className="banner banner-info">还没有记录，从今天第一块开始。</div>}
       {[...bootWarnings, ...warnings].map((warning, i) => (
         <div key={`${i}-${warning}`} className="banner banner-warn">
           {warning}

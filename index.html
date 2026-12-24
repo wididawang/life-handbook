@@ -14,6 +14,7 @@
     <link rel="icon" href="%BASE_URL%favicon-32.png" sizes="32x32" type="image/png" />
     <link rel="apple-touch-icon" href="%BASE_URL%icon-180.png" sizes="180x180" />
     <link rel="manifest" href="%BASE_URL%manifest.webmanifest" />
+    <link rel="preload" as="image" href="%BASE_URL%boot/char-gpt.webp" />
     <title>生活手帐</title>
     <style>
       html,
@@ -24,78 +25,40 @@
       #boot {
         position: fixed;
         inset: 0;
-        z-index: 70;
+        z-index: 80;
         display: flex;
         align-items: center;
         justify-content: center;
         padding: 22px;
         box-sizing: border-box;
-        background:
-          radial-gradient(520px 320px at 20% 0%, rgba(8, 127, 173, 0.14), transparent 60%),
-          radial-gradient(420px 300px at 90% 100%, rgba(108, 99, 217, 0.12), transparent 60%),
-          #f3f7fc;
+        background: radial-gradient(120% 90% at 50% 0%, #12211c 0%, #0a0f0d 55%, #050807 100%);
         font-family:
           system-ui,
           -apple-system,
           'PingFang SC',
           'Microsoft YaHei',
           sans-serif;
-        color: #172a40;
+        color: #eef7f3;
       }
-      #boot .boot-paper {
-        width: 100%;
-        max-width: 360px;
-        padding: 26px 22px 20px;
-        box-sizing: border-box;
+      #boot .boot-inner {
         text-align: center;
-        border-radius: 24px;
-        border: 1px solid #dce6f0;
-        background: rgba(255, 255, 255, 0.86);
-        box-shadow: 0 24px 50px rgba(16, 42, 67, 0.12);
       }
       #boot .boot-kicker {
         margin: 0 0 10px;
         font-size: 10px;
         letter-spacing: 4px;
-        color: #087fad;
+        color: #7ef0cd;
       }
       #boot .boot-title {
         margin: 0;
         font-size: 24px;
-        letter-spacing: 4px;
-      }
-      #boot .boot-sub {
-        margin: 6px 0 14px;
-        font-size: 12.5px;
-        color: #566b82;
+        letter-spacing: 0.18em;
+        font-weight: 700;
       }
       #boot .boot-line {
-        margin: 6px 0;
+        margin: 14px 0 0;
         font-size: 12px;
-        color: #66798e;
-      }
-      html[data-theme='dark'],
-      html[data-theme='dark'] body {
-        background: #08111f;
-      }
-      html[data-theme='dark'] #boot {
-        background:
-          radial-gradient(520px 340px at 20% 0%, rgba(99, 215, 245, 0.16), transparent 60%),
-          radial-gradient(420px 320px at 90% 100%, rgba(156, 145, 255, 0.16), transparent 60%),
-          #08111f;
-        color: #edf6ff;
-      }
-      html[data-theme='dark'] #boot .boot-paper {
-        border-color: rgba(150, 190, 225, 0.16);
-        background: rgba(16, 29, 48, 0.86);
-        box-shadow: 0 24px 50px rgba(0, 0, 0, 0.5);
-      }
-      html[data-theme='dark'] #boot .boot-sub,
-      html[data-theme='dark'] #boot .boot-line {
-        color: #a8bcd1;
-      }
-      html[data-theme='dark'] #boot .boot-kicker {
-        color: #63d7f5;
+        color: #93bda9;
       }
     </style>
   </head>
@@ -107,10 +70,9 @@
       </div>
     </noscript>
     <div id="boot" aria-hidden="true">
-      <div class="boot-paper">
-        <p class="boot-kicker">LIFE LOG</p>
+      <div class="boot-inner">
+        <p class="boot-kicker">LIFE HANDBOOK</p>
         <h1 class="boot-title">生活手帐</h1>
-        <p class="boot-sub">把一天，过成自己喜欢的样子</p>
         <p class="boot-line">正在打开今天…</p>
       </div>
     </div>

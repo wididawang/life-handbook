@@ -1,0 +1,647 @@
+/* 启动动画舞台：改编自 MIT 项目 codex-claude-muse-boot 的 Codex 角色闪屏样式，全屏化 + 品牌换成本项目。 */
+
+.boot-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  background: #04060d;
+  cursor: pointer;
+  transition:
+    opacity 420ms ease,
+    transform 420ms ease;
+}
+
+.boot-splash.is-leaving {
+  opacity: 0;
+  transform: scale(1.015);
+  pointer-events: none;
+}
+
+.boot-screen {
+  --accent: #10a37f;
+  --accent-2: #7ef0cd;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: radial-gradient(120% 90% at 50% 0%, #12211c 0%, #0a0f0d 55%, #050807 100%);
+  color: #eef7f3;
+  font-family: 'SF Mono', ui-monospace, Menlo, Consolas, monospace;
+  isolation: isolate;
+}
+
+/* ambient particles */
+.boot-dust {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.boot-dust i {
+  position: absolute;
+  display: block;
+  border-radius: 50%;
+  background: var(--accent-2);
+  opacity: 0;
+  animation: boot-drift linear infinite;
+}
+
+@keyframes boot-drift {
+  0% {
+    transform: translateY(14px);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.75;
+  }
+  85% {
+    opacity: 0.5;
+  }
+  100% {
+    transform: translateY(-46px);
+    opacity: 0;
+  }
+}
+
+/* opening light sweep */
+.boot-sweep {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  background: linear-gradient(
+    100deg,
+    transparent 42%,
+    rgba(255, 255, 255, 0.16) 50%,
+    transparent 58%
+  );
+  transform: translateX(-110%);
+  animation: boot-sweepmove 1.15s cubic-bezier(0.6, 0.05, 0.3, 1) 0.25s both;
+}
+
+@keyframes boot-sweepmove {
+  to {
+    transform: translateX(110%);
+  }
+}
+
+/* corner brand block, top-left */
+.boot-corner {
+  position: absolute;
+  top: 16px;
+  left: 18px;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  opacity: 0;
+  animation: boot-fadein 0.8s ease 1.5s both;
+}
+
+.boot-corner svg {
+  width: 20px;
+  height: 20px;
+}
+
+.boot-slogan {
+  font-size: 9.5px;
+  letter-spacing: 0.3em;
+  color: #b7d8cc;
+  line-height: 1.5;
+}
+
+/* live date, top-right */
+.boot-corner-r {
+  position: absolute;
+  top: 16px;
+  right: 18px;
+  z-index: 5;
+  font-size: 9.5px;
+  letter-spacing: 0.26em;
+  color: #84ab9c;
+  opacity: 0;
+  text-align: right;
+  line-height: 1.7;
+  animation: boot-fadein 0.8s ease 1.7s both;
+}
+
+/* left capability rail */
+.boot-rail {
+  position: absolute;
+  left: 18px;
+  top: 96px;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+}
+
+.boot-rail span {
+  font-size: 10px;
+  letter-spacing: 0.34em;
+  color: #7fae9d;
+  opacity: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  animation: boot-railin 0.6s ease both;
+}
+
+.boot-rail span::before {
+  content: '';
+  width: 14px;
+  height: 1px;
+  background: var(--accent);
+  opacity: 0.8;
+}
+
+.boot-rail span:nth-child(1) {
+  animation-delay: 1.9s;
+}
+.boot-rail span:nth-child(2) {
+  animation-delay: 2.05s;
+}
+.boot-rail span:nth-child(3) {
+  animation-delay: 2.2s;
+}
+.boot-rail span:nth-child(4) {
+  animation-delay: 2.35s;
+}
+
+@keyframes boot-railin {
+  from {
+    opacity: 0;
+    transform: translateX(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+/* terminal status, bottom-left */
+.boot-term {
+  position: absolute;
+  left: 18px;
+  bottom: 58px;
+  z-index: 5;
+  font-size: 10.5px;
+  line-height: 1.8;
+  color: #93bda9;
+  min-height: 76px;
+}
+
+.boot-term .ok {
+  color: var(--accent-2);
+}
+
+.boot-term div {
+  white-space: nowrap;
+}
+
+/* center stack */
+.boot-center {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding-bottom: 88px;
+  padding-right: 33%;
+}
+
+.boot-mark {
+  width: clamp(50px, 11vw, 70px);
+  height: auto;
+  overflow: visible;
+}
+
+.boot-mark .boot-draw {
+  fill: none;
+  stroke: var(--accent-2);
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: boot-drawin 1.5s cubic-bezier(0.5, 0, 0.2, 1) 0.55s both;
+}
+
+.boot-mark .boot-fillshape {
+  fill: var(--accent-2);
+  opacity: 0;
+  animation: boot-fadein 0.7s ease 1.85s both;
+}
+
+@keyframes boot-drawin {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.boot-halo {
+  position: absolute;
+  left: 50%;
+  top: 38%;
+  width: 190px;
+  height: 190px;
+  margin: -95px 0 0 -95px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--accent) 42%, transparent) 0%,
+    transparent 65%
+  );
+  opacity: 0;
+  z-index: 2;
+  pointer-events: none;
+  animation: boot-halo 1.5s ease-out 4.95s both;
+}
+
+@keyframes boot-halo {
+  0% {
+    opacity: 0;
+    transform: scale(0.55);
+  }
+  35% {
+    opacity: 0.95;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.5);
+  }
+}
+
+.boot-wordmark {
+  margin-top: 14px;
+  display: flex;
+  font-family: -apple-system, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  font-size: clamp(38px, 8vw, 56px);
+  font-weight: 800;
+  letter-spacing: 0.015em;
+  line-height: 1;
+}
+
+.boot-wordmark span {
+  opacity: 0;
+  background: linear-gradient(180deg, #ffffff 20%, #cfe4da 52%, #7fa695 78%, #e2f2ea 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 2px 12px rgba(0, 0, 0, 0.5));
+  animation: boot-letterin 0.65s cubic-bezier(0.2, 0.7, 0.3, 1.2) both;
+}
+
+@keyframes boot-letterin {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+    filter: blur(7px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+    filter: blur(0);
+  }
+}
+
+.boot-tagline {
+  margin-top: 13px;
+  text-align: center;
+  font-family: -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  opacity: 0;
+  animation: boot-fadein 0.8s ease 3.15s both;
+}
+
+.boot-tagline .zh {
+  font-size: 15px;
+  letter-spacing: 0.42em;
+  color: #e4f4ec;
+  text-indent: 0.42em;
+  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.55);
+}
+
+.boot-tagline .en {
+  margin-top: 6px;
+  font-size: 9.5px;
+  letter-spacing: 0.4em;
+  color: #84ab9c;
+  text-indent: 0.4em;
+}
+
+.boot-progress {
+  margin-top: 14px;
+  width: min(300px, 68%);
+  opacity: 0;
+  animation: boot-fadein 0.5s ease 2.3s both;
+}
+
+.boot-track {
+  height: 2px;
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.boot-fill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, var(--accent), var(--accent-2));
+  box-shadow: 0 0 10px var(--accent-2);
+}
+
+.boot-pct {
+  margin-top: 8px;
+  text-align: center;
+  font-size: 10px;
+  letter-spacing: 0.3em;
+  color: #93bda9;
+}
+
+/* chat dock slides in at the end */
+.boot-dock {
+  position: absolute;
+  left: 50%;
+  bottom: 16px;
+  transform: translate(-50%, 26px);
+  width: min(430px, 86%);
+  z-index: 6;
+  opacity: 0;
+  animation: boot-dockin 0.8s cubic-bezier(0.2, 0.8, 0.25, 1) 5.75s both;
+}
+
+@keyframes boot-dockin {
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+.boot-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  padding: 10px 16px;
+  backdrop-filter: blur(6px);
+  font-family: -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  font-size: 13px;
+  color: #c2ddd1;
+}
+
+.boot-caret {
+  display: inline-block;
+  width: 7px;
+  height: 15px;
+  background: var(--accent-2);
+  vertical-align: -2px;
+  animation: boot-blink 1s steps(1) infinite;
+}
+
+@keyframes boot-blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+.boot-send {
+  margin-left: auto;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--accent-2);
+  display: grid;
+  place-items: center;
+  color: #06121a;
+  font-size: 14px;
+  font-weight: 900;
+  line-height: 1;
+}
+
+@keyframes boot-fadein {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* ===== character splash layer ===== */
+.boot-char-layer {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 66%;
+  z-index: 2;
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 40%);
+  mask-image: linear-gradient(90deg, transparent 0, #000 40%);
+}
+
+.boot-char-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 72% 18%;
+  display: block;
+  position: relative;
+  z-index: 0;
+  animation: boot-charin 6.8s cubic-bezier(0.22, 0.7, 0.25, 1) both;
+}
+
+.boot-char-layer::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: linear-gradient(90deg, rgba(3, 6, 12, 0.5), transparent 46%);
+}
+
+.boot-char-layer::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.32), transparent 22%);
+}
+
+@keyframes boot-charin {
+  0% {
+    opacity: 0;
+    transform: scale(1.09) translateX(18px);
+  }
+  13% {
+    opacity: 1;
+  }
+  32% {
+    transform: scale(1.015) translateX(0);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.boot-char-sign {
+  position: absolute;
+  right: 16px;
+  bottom: 122px;
+  z-index: 5;
+  font-family: 'Snell Roundhand', 'Segoe Script', 'Brush Script MT', cursive;
+  font-size: 27px;
+  line-height: 1;
+  color: #fff;
+  opacity: 0;
+  transform: rotate(-4deg);
+  text-shadow: 0 2px 16px rgba(0, 0, 0, 0.6);
+  animation: boot-fadein 0.9s ease 2.7s both;
+}
+
+.boot-char-quote {
+  position: absolute;
+  right: 18px;
+  bottom: 100px;
+  z-index: 5;
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  color: rgba(255, 255, 255, 0.88);
+  opacity: 0;
+  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.65);
+  animation: boot-fadein 0.9s ease 3.1s both;
+}
+
+.boot-skip {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 12;
+  appearance: none;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(5, 8, 7, 0.45);
+  color: #cfe7dc;
+  font: inherit;
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  padding: 7px 15px;
+  border-radius: 999px;
+  cursor: pointer;
+  backdrop-filter: blur(6px);
+}
+
+.boot-skip:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+/* narrow screens: character on top, copy underneath */
+@media (max-width: 700px) {
+  .boot-char-layer {
+    width: 100%;
+    height: 54%;
+    bottom: auto;
+    -webkit-mask-image: linear-gradient(180deg, #000 52%, transparent 100%);
+    mask-image: linear-gradient(180deg, #000 52%, transparent 100%);
+  }
+
+  .boot-char-img {
+    object-position: 68% 14%;
+  }
+
+  .boot-char-layer::before {
+    background: linear-gradient(
+      180deg,
+      rgba(3, 6, 12, 0.12),
+      transparent 28%,
+      rgba(5, 8, 7, 0.72) 100%
+    );
+  }
+
+  .boot-char-layer::after {
+    display: none;
+  }
+
+  .boot-char-sign {
+    top: calc(54% - 64px);
+    right: 18px;
+    bottom: auto;
+    font-size: 22px;
+  }
+
+  .boot-char-quote {
+    top: calc(54% - 30px);
+    right: 18px;
+    bottom: auto;
+    font-size: 10px;
+  }
+
+  .boot-center {
+    top: 42%;
+    right: 0;
+    bottom: 78px;
+    left: 0;
+    padding: 0 16px;
+  }
+
+  .boot-wordmark {
+    font-size: clamp(34px, 9vw, 46px);
+  }
+
+  .boot-tagline .zh {
+    font-size: 12.5px;
+    letter-spacing: 0.28em;
+    text-indent: 0.28em;
+  }
+
+  .boot-tagline .en {
+    font-size: 8.5px;
+    letter-spacing: 0.24em;
+    text-indent: 0.24em;
+  }
+
+  .boot-progress {
+    width: min(240px, 72%);
+  }
+
+  .boot-rail,
+  .boot-term {
+    display: none;
+  }
+
+  .boot-dock {
+    width: calc(100% - 28px);
+    bottom: 14px;
+  }
+
+  .boot-bar {
+    font-size: 12px;
+  }
+}
+
+@media (max-width: 560px) {
+  .boot-corner-r {
+    display: none;
+  }
+
+  .boot-skip {
+    top: 12px;
+    right: 12px;
+    left: auto;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .boot-splash,
+  .boot-screen * {
+    animation-duration: 0.01s !important;
+    animation-delay: 0s !important;
+    transition-duration: 0.01s !important;
+  }
+}
