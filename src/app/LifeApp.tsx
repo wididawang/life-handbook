@@ -6,17 +6,19 @@ import { BootSettings } from './BootSettings';
 import { applyUpdate, subscribeUpdate } from '../core/update';
 import { WEEKDAY_LABELS } from '../core/time';
 import type { LifestyleService, LifeState } from '../core/v3/lifestyle';
-import type { FavoriteSnapshot, LifeMoment, LifestyleContent, Wishlist } from '../core/v3/types';
+import type { CalendarEvent, FavoriteSnapshot, LifeMoment, LifestyleContent, Todo, Wishlist } from '../core/v3/types';
 import { Toast, type ToastAction, type ToastItem } from '../ui/Toast';
 import { LifeIcon, InspireIcon, MeIcon, TodayIcon } from '../ui/life-icons';
 import { Wordmark } from '../ui/scrapbook-brand';
 import { StickerPal } from '../ui/sticker-pal';
-import { LifeAppContext, type ContentOpenPayload, type InspireMode, type LifeAppContextValue, type LifeSection, type ListPickerSeed, type MainTab, type WishPreset } from '../features/v3/app-context';
+import { LifeAppContext, type ContentOpenPayload, type InspireMode, type LifeAppContextValue, type LifeSection, type ListPickerSeed, type MainTab, type ShoppingOpenOptions, type TodoListFilter, type WishPreset } from '../features/v3/app-context';
 import { TodayPage } from '../features/v3/TodayPage';
 import { InspirePage } from '../features/v3/InspirePage';
 import { LifePage } from '../features/v3/LifePage';
 import { MePage } from '../features/v3/MePage';
 import { ContentDetail, ListPickerModal, MomentEditor, QuickAddSheet, WishEditor } from '../features/v3/editors';
+import { CalendarModal } from '../features/v3/CalendarModal';
+import { EventEditor, MomentDetailModal, ShoppingModal, TodoEditor, TodoListModal } from '../features/v3/HomeEditors';
 
 const TABS: { id: MainTab; label: string; icon: () => ReactNode }[] = [
   { id: 'today', label: '今天', icon: TodayIcon },
@@ -32,6 +34,12 @@ type Overlay =
   | { kind: 'listPicker'; seed: ListPickerSeed }
   | { kind: 'quick' }
   | { kind: 'bootSettings' }
+  | { kind: 'todo'; todo?: Todo; date?: string }
+  | { kind: 'todoList'; filter: TodoListFilter }
+  | { kind: 'event'; event?: CalendarEvent; date?: string }
+  | { kind: 'calendar'; date?: string }
+  | { kind: 'shopping'; listId?: string; editItemId?: string; createNew?: boolean }
+  | { kind: 'momentDetail'; moment: LifeMoment }
   | null;
 
 const isAutomation = (): boolean =>
@@ -207,6 +215,27 @@ export default function LifeApp({ service }: { service: LifestyleService }) {
   const openQuick = useCallback(() => setOverlay({ kind: 'quick' }), []);
   const openListPicker = useCallback((seed: ListPickerSeed) => setOverlay({ kind: 'listPicker', seed }), []);
   const openBootSettings = useCallback(() => setOverlay({ kind: 'bootSettings' }), []);
+  const openTodo = useCallback(
+    (todo?: Todo, presetDate?: string) => setOverlay({ kind: 'todo', todo, date: presetDate }),
+    [],
+  );
+  const openTodoList = useCallback(
+    (filter: TodoListFilter = 'today') => setOverlay({ kind: 'todoList', filter }),
+    [],
+  );
+  const openEvent = useCallback(
+    (event?: CalendarEvent, presetDate?: string) => setOverlay({ kind: 'event', event, date: presetDate }),
+    [],
+  );
+  const openCalendar = useCallback((date?: string) => setOverlay({ kind: 'calendar', date }), []);
+  const openShopping = useCallback(
+    (options?: ShoppingOpenOptions) => setOverlay({ kind: 'shopping', ...(options ?? {}) }),
+    [],
+  );
+  const openMomentDetail = useCallback(
+    (moment: LifeMoment) => setOverlay({ kind: 'momentDetail', moment }),
+    [],
+  );
 
   const refreshNetwork = useCallback(async () => {
     const result = await service.refreshNetwork();
@@ -229,6 +258,12 @@ export default function LifeApp({ service }: { service: LifestyleService }) {
       openQuick,
       openListPicker,
       openBootSettings,
+      openTodo,
+      openTodoList,
+      openEvent,
+      openCalendar,
+      openShopping,
+      openMomentDetail,
       refreshNetwork,
       lifeSection,
       setLifeSection,
@@ -248,6 +283,12 @@ export default function LifeApp({ service }: { service: LifestyleService }) {
       openQuick,
       openListPicker,
       openBootSettings,
+      openTodo,
+      openTodoList,
+      openEvent,
+      openCalendar,
+      openShopping,
+      openMomentDetail,
       refreshNetwork,
       lifeSection,
       inspireMode,
@@ -364,6 +405,29 @@ export default function LifeApp({ service }: { service: LifestyleService }) {
         {overlay?.kind === 'listPicker' && <ListPickerModal seed={overlay.seed} onClose={closeOverlay} />}
         {overlay?.kind === 'quick' && <QuickAddSheet onClose={closeOverlay} />}
         {overlay?.kind === 'bootSettings' && <BootSettings onClose={closeOverlay} />}
+        {overlay?.kind === 'todo' && (
+          <TodoEditor todo={overlay.todo} presetDate={overlay.date} onClose={closeOverlay} />
+        )}
+        {overlay?.kind === 'todoList' && (
+          <TodoListModal initialFilter={overlay.filter} onClose={closeOverlay} />
+        )}
+        {overlay?.kind === 'event' && (
+          <EventEditor event={overlay.event} presetDate={overlay.date} onClose={closeOverlay} />
+        )}
+        {overlay?.kind === 'calendar' && (
+          <CalendarModal initialDate={overlay.date} onClose={closeOverlay} />
+        )}
+        {overlay?.kind === 'shopping' && (
+          <ShoppingModal
+            initialListId={overlay.listId}
+            editItemId={overlay.editItemId}
+            createNew={overlay.createNew}
+            onClose={closeOverlay}
+          />
+        )}
+        {overlay?.kind === 'momentDetail' && (
+          <MomentDetailModal moment={overlay.moment} onClose={closeOverlay} />
+        )}
       </main>
     </LifeAppContext.Provider>
   );

@@ -8,21 +8,20 @@
 
 ## 当前版本
 
-当前版本：**3.0.5**（Android `versionCode 62`）。版本号唯一来源是 `src/core/version.ts` 的 `APP_VERSION`；`package.json` 的 `version` 与 `android/app/build.gradle` 的 `versionName` 必须与它一致（`src/core/version.test.ts` 在 `npm test` 里校验）。`docs/last-version.json` 记录最近一次**已发布**版本（3.0.5 / 62）。
+当前版本：**3.0.6**（Android `versionCode 63`）。版本号唯一来源是 `src/core/version.ts` 的 `APP_VERSION`；`package.json` 的 `version` 与 `android/app/build.gradle` 的 `versionName` 必须与它一致（`src/core/version.test.ts` 在 `npm test` 里校验）。`docs/last-version.json` 记录最近一次**已发布**版本（3.0.6 / 63）。
 
-验证基线（2026-12-24，v3.0.5，Node v22.23.2）：
+验证基线（2026-12-24，v3.0.6，Node v22.23.2）：
 
 - `npm run typecheck`：0 error
 - `npm run lint`：0 error / 0 warning
-- `npm test`：10 个测试文件，59 个用例全部通过
-- `npm run build`：成功（Vite 6.4.6，71 modules；输出 `assets/index-CW9ifPWp.js`、`assets/index-DSaBIlXD.css` 等）
+- `npm test`：11 个测试文件，81 个用例全部通过（新增 `home.test.ts` 22 个：待办 / 日程 / 日历 / 购物 / 首页聚合 / 备份兼容）
+- `npm run build`：成功（Vite 6.4.6，75 modules；输出 `assets/index-u8F5NTtc.js`、`assets/index-C_2JEfvz.css` 等）
 - `npm run check:precache`：通过（清单 4 项、入口 6 项本地资源全部 HEAD 200）
-- `node scripts/e2e/smoke.mjs`：30 项全部通过（含 PWA 安装条件、SW 接管、离线重开）
-- 启动动画浏览器实测：15 项全部通过（正常 iPhone 模拟播 1080p 视频不误触发兜底、桌面 4K、Esc 跳过；模拟 iOS 拒绝自动播放时切逐帧 Canvas、出帧且画面推进、约 8.2 秒播完进首页、无报错）
-- 视觉自检（`node scripts/visual/run.mjs --shots`）：4 栏 × 320/390 × 深浅主题 + 1 专项共 17 用例，横向溢出 0、裁切 0（3.0.0 时点）
-- Android：`npx cap sync android` 成功；`dist/` 25 个文件与 `android/app/src/main/assets/public/` 对应文件 SHA-256 全部一致（含两个启动视频与两张逐帧精灵图；Android 目录另有 Capacitor 生成的 `cordova.js`、`cordova_plugins.js` 2 个额外文件）
+- `node scripts/e2e/smoke.mjs`：79 项全部通过（首页工作台全流程、日历三视图、购物清单、PWA 安装条件、SW 接管、离线重开与离线新增待办、IndexedDB v1→v2 升级数据不丢）
+- 视觉自检（`node scripts/visual/run.mjs --shots`）：4 栏 × 320/390 × 深浅主题 + 1 专项共 17 用例，横向溢出 0、裁切 0
+- Android：`npx cap sync android` 成功；`dist/` 28 个文件与 `android/app/src/main/assets/public/` 对应文件 SHA-256 全部一致（Android 目录另有 Capacitor 生成的 `cordova.js`、`cordova_plugins.js` 2 个额外文件）
 
-各段历史轮次里的测试数字（如 0.16.x 的 268 用例 / 29 项 smoke / 51 视觉用例）都是旧版快照，3.0 以本节为准。详细报告见 `docs/v3.0-delivery-report.md`。
+各段历史轮次里的测试数字（如 0.16.x 的 268 用例 / 29 项 smoke / 51 视觉用例）都是旧版快照，3.0 以本节为准。首页改造详细报告见 `docs/v3.0.6-home-workbench-report.md`，3.0.0 初始架构报告见 `docs/v3.0-delivery-report.md`。
 
 ## 产品结构
 
@@ -30,12 +29,12 @@
 
 | 栏目 | 内容 |
 |---|---|
-| 今天 | 日期季节与问候、每日灵感、每日一句、今日生活建议、今天想做的事、今日心情、每周生活主题与轻量挑战、生活记忆回放 |
+| 今天 | **实用型生活工作台**：日期问候 → 今日概览（待办 / 日程 / 待购买）→ 今日待办（逾期、今天、已完成）→ 日历与近期日程（月 / 周 / 日三视图可切换）→ 六个常用工具 → 最近使用的购物清单 → 最近心愿 → 最近生活记录 → 少量生活灵感（1 条建议 + 1~2 条精选） |
 | 灵感 | 六大分类（穿搭与形象 / 美食与日常 / 城市与旅行 / 居家与生活 / 兴趣与成长 / 情绪与关系）、搜索、推荐、最近浏览、内容详情与来源、收藏、相关推荐、手动刷新网络内容 |
-| 生活 | 生活片段（多图/纯文字/心情/标签/搜索/月份/图片预览）、我的收藏、心愿清单、生活清单、我的足迹（含「历史上的今天」） |
+| 生活 | 生活片段（多图/纯文字/心情/标签/搜索/月份/图片预览）、我的收藏、心愿清单、生活清单（含购物清单商品数量/单位/价格/备注）、我的足迹（含「历史上的今天」） |
 | 我的 | 头像昵称简介、内容偏好、收藏/浏览入口、通知与紧凑显示、主题、网络内容源配置、导出/恢复备份、旧数据归档下载、隐私说明、关于、启动画面设置 |
 
-全局悬浮按钮提供四个快捷动作：记录生活、添加想做的事、保存灵感、添加心愿，不依赖返回首页。
+全局悬浮按钮提供四个快捷动作：记录生活、添加待办（写入今天的待办）、保存灵感、添加心愿，不依赖返回首页。
 
 ## 内置内容与网络内容
 
@@ -47,10 +46,12 @@
 
 ## 数据与存储
 
-- IndexedDB 数据库：`life-handbook-3`，15 个 object store：`profile / moments / favorites / wishes / lists / listItems / history / challengeState / contentCache / preferences / images / intents / dailyMoods / dailySkips / meta`。
+- IndexedDB 数据库：`life-handbook-3`，版本 **v2**（3.0.6 升级：只补建 `todos`、`events` 两个独立 object store，旧 3.0 用户的 15 个 store 数据原样保留）。共 17 个 store：`profile / moments / favorites / wishes / lists / listItems / history / challengeState / contentCache / preferences / images / intents / dailyMoods / dailySkips / todos / events / meta`。
+- 待办（`todos`）与日程（`events`）是两种独立数据类型：待办有归属日期（默认今天）、优先级、备注、完成状态和排序；日程有明确日期、全天标记、可选的本地 `HH:mm` 起止时间、地点和备注。
+- 购物清单继续使用 `lists`（`category === 'shopping'`）与 `listItems` 的统一数据；`listItems` 扩展可选字段 `quantity / unit / price / note`，旧普通清单项目缺省时按无商品字段处理，不影响原有生活清单。
 - 图片走 `images` store 的 Blob 受管存储（上传前压缩到最长边 1600 JPEG），删除生活片段时按引用回收；数据库只保存图片 ID、文件名、类型、大小等元信息。
-- 收藏、心愿、清单、足迹共享同一份 IndexedDB 数据，首页/灵感/生活/我的实时同步。
-- 备份格式：`{ kind: 'life-handbook-backup', schemaVersion: 3, exportedAt, data }`，导出前 64 MB 体积检查；导入严格校验 schema、结构与图片引用，先建当前数据保护点，失败回滚，不部分成功。
+- 收藏、心愿、清单、待办、日程、生活片段共享同一份 IndexedDB 数据，首页通过 `HomeDashboardService` 聚合，首页/灵感/生活/我的实时同步。
+- 备份格式：`{ kind: 'life-handbook-backup', schemaVersion: 3, exportedAt, data }`；3.0.6 起 `data` 增加 `todos` / `events`（旧备份缺失时按空数组导入）；导出前 64 MB 体积检查；导入严格校验 schema、结构与图片引用，先建当前数据保护点，失败回滚，不部分成功。
 - 旧版数据（`lc_*` 业务 localStorage 键与 IndexedDB `lc-photos`）在 3.0 首次启动时：先完整读取 → 写入新库 `meta.legacyBackup` 并做校验和回读 → 校验通过才清理旧业务数据；保留主题、安装提示与运行恢复键（`lc_theme_v1`、`lc_theme_preset_v1`、`lc_install_asked_v1`、`lc_chunk_reload_v1`）。旧线稿版启动配置 `lc_boot_cfg_v1` 已废弃，按旧数据归档后清理，并在读取新启动配置时兜底删除。旧数据不迁移进新产品，3.0 从空白个人空间 + 内置内容开始。备份失败时绝不清理旧数据。
 
 ## 启动动画（3.0.5 视频版 + 逐帧兜底）
@@ -97,15 +98,15 @@ npx cap sync android
 src/
   app/          LifeApp.tsx（根组件）、v3.css、视频版启动动画（BootSplash / bootConfig / BootSettings）与锁定保留的旧 App.tsx（不参与构建）
   content/      内置内容库：categories / 6 类 items / weeklyThemes / challenges / dailyWisdom
-  core/v3/      3.0 数据层与业务服务：types / db / images / discovery / network / backup / legacy / legacyNative / lifestyle
-  features/v3/  四个主页面、编辑弹层、上下文、轻量组件
+  core/v3/      3.0 数据层与业务服务：types / db / images / discovery / network / backup / legacy / legacyNative / lifestyle / calendar / home（HomeDashboardService）
+  features/v3/  四个主页面、HomeEditors（待办/日程/购物/记录详情编辑层）、CalendarModal、编辑弹层、上下文、轻量组件
   ui/           life-icons.tsx 四栏贴纸图标；保留的少量公共 UI
   core/         保留的底层能力（version / time / theme / update / chunkRecovery / checksum / download 等）
   main.tsx      入口：主题 → IndexedDB 初始化 → 旧数据归档清理 → 服务初始化 → 渲染 LifeApp + SW 注册
 public/         covers/*.svg、content/feed.json、sw.js、manifest.webmanifest、boot/aemeath_startup.mp4
 docs/           v3.0 交付报告、启动动画来源说明与历史哈希对照
 scripts/        e2e/smoke.mjs、visual/run.mjs、check-precache.mjs
-android/        Capacitor Android 工程（versionCode 62 / versionName 3.0.5）
+android/        Capacitor Android 工程（versionCode 63 / versionName 3.0.6）
 ```
 
 ## 已知限制与待办
@@ -114,11 +115,23 @@ android/        Capacitor Android 工程（versionCode 62 / versionName 3.0.5）
 - 网络内容目前使用自有静态 `feed.json`；如需扩充在线来源（合法 RSS/公开 API），需要部署可访问的内容源或代理服务，客户端不得内置密钥；当前无需额外部署即可离线使用全部内置内容。
 - 桌面端启动视频为 4K 原片，约 85 MB，首次在线打开需要下载；手机/小屏走 1080p 版本（约 2.2 MB），加载快且兼容性更好。视频均不预缓存、离线时加载失败会跳过动画进入首页。
 - 部分低端手机可能无法流畅解码 4K 视频；已保留错误与硬超时兜底，不会卡死启动页。
-- 本机没有 JDK / Android SDK，因此只完成了 Web 构建、`npx cap sync android` 与 dist/Android 资源逐文件哈希核对，**未在本机构建 APK、未在 Android 真机运行**；仓库已有 `android.yml` 在推送 tag `v3.0.5` 或手动触发时用 GitHub Actions 构建签名 APK。
+- 本机没有 JDK / Android SDK，因此只完成了 Web 构建、`npx cap sync android` 与 dist/Android 资源逐文件哈希核对，**未在本机构建 APK、未在 Android 真机运行**；仓库已有 `android.yml` 在推送 tag `v3.0.6` 或手动触发时用 GitHub Actions 构建签名 APK。
 - 旧数据归档/清理在浏览器里用模拟旧键与旧照片验证通过；真实用户设备上的旧数据会在首次打开 3.0 时按同一逻辑自动归档后清理，建议首次打开前仍保留一份 `G:\lc\AI产出\_backup\life-handbook_before_v3_20261224.zip` 作为独立归档。
-- 3.0.5 发布后 `docs/last-version.json` 记录为 3.0.5 / 62；本地已提交并推送 `main`，线上由 GitHub Actions Pages 发布。
+- 3.0.6 发布后 `docs/last-version.json` 记录为 3.0.6 / 63；本地已提交并推送 `main`，线上由 GitHub Actions Pages 发布。
 
 ## 版本记录
+
+### 3.0.6｜首页改为实用型生活工作台（待办 / 日历日程 / 购物清单）
+
+- 首页重排为九段：日期问候 → 今日概览三项（今日待办 / 今日日程 / 待购买）→ 今日待办（逾期未完成、今天未完成、今天已完成）→ 日历与近期日程 → 六个常用生活工具 → 最近使用的购物清单 → 最近心愿 → 最近生活记录 → 少量生活灵感。
+- 新增独立数据模型：待办 `todos`（标题必填、日期默认今天、优先级、备注、完成/恢复、排序）与日程 `events`（标题、日期、全天标记、开始/结束时间、地点、备注）；IndexedDB `life-handbook-3` 升级到 v2，只补建两个 store，不覆盖旧 3.0 数据。
+- 新增完整日历：月视图 / 周视图 / 日视图、上一月/下一月（周、日对应上一周/前一天）、回到今天、点击日期查看当天待办与日程、从日期直接创建待办或日程；当天格子显示待办与日程圆点标记。
+- 购物清单继续复用「生活 · 生活清单」统一数据，扩展商品字段（数量、单位、价格、备注），首页显示最近使用的购物清单与待购买数量，支持快速添加、勾选/取消已购买、编辑、删除与新建清单。
+- 新增 `HomeDashboardService`（`src/core/v3/home.ts`）统一聚合首页所有数字与列表；组件只展示与交互，首页数字全部来自真实数据。
+- 心愿扩展「其他心愿」自定义分类名称，支持首页快速新增、标记完成；最近生活记录支持查看详情、快速记录、只发图片保存。
+- 首页移除大面积装饰 hero、每日一句/每周主题/轻挑战/记忆回放/今日心情等旧内容位；灵感栏目保持完整。全局快捷入口的「添加想做的事」改为写入今天的待办。
+- 备份新增 `todos` / `events` 字段，兼容旧版 3.0 备份（缺失时按空数组导入）。
+- 版本 3.0.6 / versionCode 63；`docs/last-version.json` 更新为 3.0.6 / 63；详细报告见 `docs/v3.0.6-home-workbench-report.md`。
 
 ### 3.0.5｜启动动画增加逐帧 Canvas 兜底（解决 iPhone 黑屏有标题不进动画）
 

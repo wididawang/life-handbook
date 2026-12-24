@@ -10,6 +10,7 @@ import {
 } from '../../content/categories';
 import { CHALLENGES } from '../../content/challenges';
 import { buildFootprintEvents, onThisDay, type FootprintEvent } from '../../core/v3/discovery';
+import { formatShoppingMeta } from '../../core/v3/home';
 import { formatDateLabel, formatDateTime, formatMonthLabel, todayKey } from '../../core/time';
 import type {
   ContentCollection,
@@ -712,7 +713,13 @@ function ListsSection() {
                       </button>
                     </div>
                   ) : (
-                    <span className="v3-item-text">{item.text}</span>
+                    <span className="v3-item-text">
+                      {item.text}
+                      {formatShoppingMeta(item) && (
+                        <small className="v3-item-meta">{formatShoppingMeta(item)}</small>
+                      )}
+                      {item.note && <small className="v3-item-meta">{item.note}</small>}
+                    </span>
                   )}
                   <div className="v3-item-actions">
                     <button

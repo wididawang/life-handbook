@@ -6,6 +6,7 @@ import type {
   BackupFile,
   BackupImage,
   BrowseHistory,
+  CalendarEvent,
   ChallengeProgress,
   ContentCollection,
   DailyIntent,
@@ -17,6 +18,8 @@ import type {
   LifestyleListItem,
   ListCategory,
   MoodId,
+  Todo,
+  TodoPriority,
   UserProfile,
   WishCategory,
   Wishlist,
@@ -46,6 +49,13 @@ const isListCat = (v: unknown): v is ListCategory =>
   typeof v === 'string' && LIST_CATEGORIES.some((c) => c.id === v);
 const isFavoriteType = (v: unknown): v is FavoriteSourceType =>
   v === 'content' || v === 'theme' || v === 'advice';
+const isTime = (v: unknown): v is string =>
+  typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
+const isPriority = (v: unknown): v is TodoPriority =>
+  v === 'low' || v === 'normal' || v === 'high';
+const isOptionalNumber = (v: unknown): boolean =>
+  v === undefined || v === null || (typeof v === 'number' && Number.isFinite(v));
+const isOptionalString = (v: unknown): boolean => v === undefined || typeof v === 'string';
 
 const ok = (backup: BackupFile) => ({ ok: true as const, backup });
 const fail = (error: string) => ({ ok: false as const, error });
@@ -173,6 +183,7 @@ export function validateBackupFile(raw: unknown): ReturnType<typeof ok> | Return
       typeof w.done !== 'boolean' ||
       !(w.completedAt === null || isIso(w.completedAt)) ||
       !(w.linkedFavoriteId === null || isStr(w.linkedFavoriteId)) ||
+      !(w.customCategory === undefined || w.customCategory === null || isStr(w.customCategory)) ||
       !isIso(w.createdAt) ||
       !isIso(w.updatedAt)
     ) {
@@ -204,6 +215,10 @@ export function validateBackupFile(raw: unknown): ReturnType<typeof ok> | Return
       typeof it.done !== 'boolean' ||
       typeof it.order !== 'number' ||
       !Number.isFinite(it.order) ||
+      !isOptionalNumber(it.quantity) ||
+      !isOptionalString(it.unit) ||
+      !isOptionalString(it.note) ||
+      !(it.price === undefined || it.price === null || (typeof it.price === 'number' && Number.isFinite(it.price) && it.price >= 0)) ||
       !isIso(it.createdAt) ||
       !isIso(it.updatedAt)
     ) {
@@ -301,6 +316,60 @@ export function validateBackupFile(raw: unknown): ReturnType<typeof ok> | Return
   }
   const dailySkips = d.dailySkips as unknown as DailySkip[];
 
+  // todos（3.0.6 新增；旧备份没有这两个数组时按空处理，仍可正常导入）
+  const rawTodos = d.todos === undefined ? [] : d.todos;
+  if (!Array.isArray(rawTodos)) return fail('备份中的待办列表格式不正确');
+  const todoIds = uniqueIds(rawTodos);
+  if (rawTodos.length && !todoIds) return fail('待办记录缺少 ID 或 ID 重复');
+  for (const row of rawTodos) {
+    const t = row as Obj;
+    if (
+      !isNonEmpty(t.title) ||
+      !isValidDateKey(t.date) ||
+      !isStr(t.note) ||
+      !isPriority(t.priority) ||
+      typeof t.done !== 'boolean' ||
+      !(t.completedAt === null || isIso(t.completedAt)) ||
+      typeof t.order !== 'number' ||
+      !Number.isFinite(t.order) ||
+      !isIso(t.createdAt) ||
+      !isIso(t.updatedAt)
+    ) {
+      return fail('待办字段不正确');
+    }
+  }
+  const todos = rawTodos as unknown as Todo[];
+
+  // events（3.0.6 新增）
+  const rawEvents = d.events === undefined ? [] : d.events;
+  if (!Array.isArray(rawEvents)) return fail('备份中的日程列表格式不正确');
+  const eventIds = uniqueIds(rawEvents);
+  if (rawEvents.length && !eventIds) return fail('日程记录缺少 ID 或 ID 重复');
+  for (const row of rawEvents) {
+    const e = row as Obj;
+    if (
+      !isNonEmpty(e.title) ||
+      !isValidDateKey(e.date) ||
+      typeof e.allDay !== 'boolean' ||
+      !(e.startTime === null || isTime(e.startTime)) ||
+      !(e.endTime === null || isTime(e.endTime)) ||
+      !isStr(e.location) ||
+      !isStr(e.note) ||
+      !isIso(e.createdAt) ||
+      !isIso(e.updatedAt)
+    ) {
+      return fail('日程字段不正确');
+    }
+    if (!e.allDay && !isTime(e.startTime)) return fail('非全天日程必须有开始时间');
+    if (e.allDay && (e.startTime !== null || e.endTime !== null)) {
+      return fail('全天日程不能带开始或结束时间');
+    }
+    if (isTime(e.startTime) && isTime(e.endTime) && e.endTime <= e.startTime) {
+      return fail('日程结束时间要晚于开始时间');
+    }
+  }
+  const events = rawEvents as unknown as CalendarEvent[];
+
   const backup: BackupFile = {
     kind: BACKUP_KIND,
     schemaVersion: BACKUP_SCHEMA_VERSION,
@@ -319,6 +388,8 @@ export function validateBackupFile(raw: unknown): ReturnType<typeof ok> | Return
       intents,
       dailyMoods,
       dailySkips,
+      todos,
+      events,
       images,
     },
   };

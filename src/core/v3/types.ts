@@ -106,6 +106,8 @@ export interface Wishlist {
   done: boolean;
   completedAt: Instant | null;
   linkedFavoriteId: string | null;
+  /** 「其他心愿」时可填写的自定义分类名称。 */
+  customCategory?: string | null;
   createdAt: Instant;
   updatedAt: Instant;
 }
@@ -121,9 +123,48 @@ export interface LifestyleList {
 export interface LifestyleListItem {
   id: string;
   listId: string;
+  /** 普通生活清单里是事项文字；购物清单里是商品名称。 */
   text: string;
   done: boolean;
   order: number;
+  /** 以下为购物清单扩展字段（旧数据缺省时按 数量 1、无单位/价格/备注 处理）。 */
+  quantity?: number;
+  unit?: string;
+  price?: number | null;
+  note?: string;
+  createdAt: Instant;
+  updatedAt: Instant;
+}
+
+/** 待办优先级：首页只做轻量标记，不做复杂任务管理。 */
+export type TodoPriority = 'low' | 'normal' | 'high';
+
+/** 待办：有明确归属日期（默认今天），可以没有具体时间。 */
+export interface Todo {
+  id: string;
+  title: string;
+  date: DateKey;
+  note: string;
+  priority: TodoPriority;
+  done: boolean;
+  completedAt: Instant | null;
+  order: number;
+  createdAt: Instant;
+  updatedAt: Instant;
+}
+
+/** 日程：与待办相互独立的数据类型，必须有明确日期；全天日程没有起止时间。 */
+export interface CalendarEvent {
+  id: string;
+  title: string;
+  date: DateKey;
+  allDay: boolean;
+  /** 本地时间 HH:mm；全天日程为 null。 */
+  startTime: string | null;
+  /** 可选，本地时间 HH:mm；全天日程为 null。 */
+  endTime: string | null;
+  location: string;
+  note: string;
   createdAt: Instant;
   updatedAt: Instant;
 }
@@ -228,6 +269,9 @@ export interface BackupData {
   intents: DailyIntent[];
   dailyMoods: DailyMood[];
   dailySkips: DailySkip[];
+  /** 3.0.6 新增；旧备份缺失时导入按空数组处理。 */
+  todos?: Todo[];
+  events?: CalendarEvent[];
   images: BackupImage[];
 }
 

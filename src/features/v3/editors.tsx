@@ -3,7 +3,8 @@ import { useLifeApp, useStoredImage, type ListPickerSeed, type WishPreset } from
 import { Modal, PhotoThumb, PhotoViewer } from './common';
 import { CATEGORY_MAP, MOODS, assetUrl } from '../../content/categories';
 import { relatedContents, searchContent } from '../../core/v3/discovery';
-import { formatDateTime, formatDateLabel, todayKey } from '../../core/time';
+import { formatDateTime, todayKey } from '../../core/time';
+import { formatWishMeta, wishCategoryLabel } from './lifeBits';
 import { MAX_IMAGE_FILES } from '../../core/v3/images';
 import type { ListCategory, LifeMoment, LifestyleContent, WishCategory, Wishlist } from '../../core/v3/types';
 import { LIST_CATEGORIES, WISH_CATEGORIES } from '../../core/v3/types';
@@ -289,6 +290,7 @@ export function WishEditor({
     wish?.category ?? preset?.category ?? 'experience',
   );
   const [note, setNote] = useState(wish?.note ?? preset?.note ?? '');
+  const [customCategory, setCustomCategory] = useState(wish?.customCategory ?? '');
   const [targetDate, setTargetDate] = useState(wish?.targetDate ?? '');
   const existingImageId = wish?.imageId ?? null;
   const [removeImage, setRemoveImage] = useState(false);
@@ -335,6 +337,7 @@ export function WishEditor({
         imageFile: newFile?.file ?? null,
         removeImage,
         linkedFavoriteId: wish?.linkedFavoriteId ?? preset?.linkedFavoriteId ?? null,
+        customCategory: category === 'other' ? customCategory : null,
       };
       if (wish) {
         await service.updateWish(wish.id, payload);
@@ -424,6 +427,18 @@ export function WishEditor({
             <input type="date" value={targetDate} onChange={(event) => setTargetDate(event.target.value)} />
           </label>
         </div>
+        {category === 'other' && (
+          <label className="field">
+            <span>自定义分类名称（可选）</span>
+            <input
+              type="text"
+              maxLength={20}
+              value={customCategory}
+              placeholder="比如：想养成的习惯"
+              onChange={(event) => setCustomCategory(event.target.value)}
+            />
+          </label>
+        )}
         <label className="field">
           <span>备注（可选）</span>
           <textarea
@@ -785,18 +800,19 @@ export function ListPickerModal({ seed, onClose }: { seed: ListPickerSeed; onClo
 // —— 全局快捷记录 ——
 export function QuickAddSheet({ onClose }: { onClose: () => void }) {
   const { service, state, toast, openMoment, openWish } = useLifeApp();
-  const [mode, setMode] = useState<'menu' | 'intent' | 'save'>('menu');
-  const [intentText, setIntentText] = useState('');
+  const [mode, setMode] = useState<'menu' | 'todo' | 'save'>('menu');
+  const [todoText, setTodoText] = useState('');
   const [query, setQuery] = useState('');
   const [busy, setBusy] = useState(false);
   const pool = service.contentPool();
   const picks = useMemo(() => searchContent(pool, query).slice(0, 10), [pool, query]);
 
-  const addIntent = async () => {
+  const addTodo = async () => {
+    if (!todoText.trim()) return;
     setBusy(true);
     try {
-      await service.addIntent(intentText.trim());
-      toast('已加入今天想做的事');
+      await service.addTodo({ title: todoText.trim(), date: todayKey() });
+      toast('已添加到今天的待办');
       onClose();
     } catch (err) {
       toast(err instanceof Error ? err.message : '添加失败');
@@ -815,7 +831,7 @@ export function QuickAddSheet({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <Modal title={mode === 'menu' ? '快捷记录' : mode === 'intent' ? '添加想做的事' : '收藏灵感'} onClose={onClose}>
+    <Modal title={mode === 'menu' ? '快捷记录' : mode === 'todo' ? '添加待办' : '收藏灵感'} onClose={onClose}>
       {mode === 'menu' && (
         <div className="v3-quick-grid">
           <button type="button" className="v3-quick-item" onClick={() => openMoment()}>
@@ -823,10 +839,10 @@ export function QuickAddSheet({ onClose }: { onClose: () => void }) {
             <strong>记录生活</strong>
             <small>发张照片或写一句话</small>
           </button>
-          <button type="button" className="v3-quick-item" onClick={() => setMode('intent')}>
+          <button type="button" className="v3-quick-item" onClick={() => setMode('todo')}>
             <span className="v3-quick-ico">✎</span>
-            <strong>添加想做的事</strong>
-            <small>放到今天首页的小清单</small>
+            <strong>添加待办</strong>
+            <small>放到今天的工作台</small>
           </button>
           <button type="button" className="v3-quick-item" onClick={() => setMode('save')}>
             <span className="v3-quick-ico">☆</span>
@@ -841,18 +857,18 @@ export function QuickAddSheet({ onClose }: { onClose: () => void }) {
         </div>
       )}
 
-      {mode === 'intent' && (
+      {mode === 'todo' && (
         <div className="v3-form">
           <label className="field">
-            <span>今天想做的一件小事</span>
+            <span>今天要做的待办</span>
             <input
               type="text"
               maxLength={80}
-              value={intentText}
+              value={todoText}
               placeholder="比如：下班后去公园走一圈"
-              onChange={(event) => setIntentText(event.target.value)}
+              onChange={(event) => setTodoText(event.target.value)}
               onKeyDown={(event) => {
-                if (event.key === 'Enter' && intentText.trim()) void addIntent();
+                if (event.key === 'Enter' && todoText.trim()) void addTodo();
               }}
             />
           </label>
@@ -861,7 +877,7 @@ export function QuickAddSheet({ onClose }: { onClose: () => void }) {
               返回
             </button>
             <span className="v3-grow" />
-            <button type="button" className="btn btn-primary" disabled={busy || !intentText.trim()} onClick={() => void addIntent()}>
+            <button type="button" className="btn btn-primary" disabled={busy || !todoText.trim()} onClick={() => void addTodo()}>
               添加
             </button>
           </div>
@@ -915,12 +931,7 @@ export function QuickAddSheet({ onClose }: { onClose: () => void }) {
   );
 }
 
-export function formatWishMeta(wish: Wishlist): string {
-  const parts = [WISH_CATEGORIES.find((c) => c.id === wish.category)?.label ?? '心愿'];
-  if (wish.targetDate) parts.push(`目标 ${formatDateLabel(wish.targetDate)}`);
-  if (wish.done && wish.completedAt) parts.push(`完成于 ${formatDateLabel(wish.completedAt.slice(0, 10))}`);
-  return parts.join(' · ');
-}
+export { formatWishMeta, wishCategoryLabel };
 
 export function useContentFavorited(contentId: string): boolean {
   const { state } = useLifeApp();

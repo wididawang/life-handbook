@@ -2,9 +2,11 @@ import { createContext, useContext, useEffect, useState } from 'react';
 import type { ToastAction } from '../../ui/Toast';
 import type { LifestyleService, LifeState } from '../../core/v3/lifestyle';
 import type {
+  CalendarEvent,
   FavoriteSnapshot,
   LifeMoment,
   LifestyleContent,
+  Todo,
   WishCategory,
   Wishlist,
 } from '../../core/v3/types';
@@ -12,6 +14,13 @@ import type {
 export type MainTab = 'today' | 'inspire' | 'life' | 'me';
 export type LifeSection = 'moments' | 'favorites' | 'wishes' | 'lists' | 'footprints';
 export type InspireMode = 'discover' | 'recent';
+export type TodoListFilter = 'today' | 'overdue' | 'all' | 'done';
+
+export interface ShoppingOpenOptions {
+  listId?: string;
+  editItemId?: string;
+  createNew?: boolean;
+}
 
 export interface ContentOpenPayload {
   content: LifestyleContent | null;
@@ -45,6 +54,12 @@ export interface LifeAppContextValue {
   openQuick: () => void;
   openListPicker: (seed: ListPickerSeed) => void;
   openBootSettings: () => void;
+  openTodo: (todo?: Todo, presetDate?: string) => void;
+  openTodoList: (filter?: TodoListFilter) => void;
+  openEvent: (event?: CalendarEvent, presetDate?: string) => void;
+  openCalendar: (date?: string) => void;
+  openShopping: (options?: ShoppingOpenOptions) => void;
+  openMomentDetail: (moment: LifeMoment) => void;
   refreshNetwork: () => Promise<void>;
   lifeSection: LifeSection;
   setLifeSection: (section: LifeSection) => void;

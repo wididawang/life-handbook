@@ -34,6 +34,7 @@ import type {
   BackupData,
   BackupFile,
   BrowseHistory,
+  CalendarEvent,
   ChallengeProgress,
   ContentCacheRecord,
   ContentCollection,
@@ -50,11 +51,14 @@ import type {
   LifestyleListItem,
   ListCategory,
   MoodId,
+  Todo,
+  TodoPriority,
   UserProfile,
   WeeklyTheme,
   WishCategory,
   Wishlist,
 } from './types';
+import { compareEvents, compareTodos, isValidTime, timeToMinutes } from './calendar';
 
 const USER_STORES: StoreName[] = [
   'profile',
@@ -69,6 +73,8 @@ const USER_STORES: StoreName[] = [
   'intents',
   'dailyMoods',
   'dailySkips',
+  'todos',
+  'events',
   'images',
 ];
 
@@ -123,6 +129,8 @@ export interface LifeState {
   intents: DailyIntent[];
   dailyMoods: DailyMood[];
   dailySkips: DailySkip[];
+  todos: Todo[];
+  events: CalendarEvent[];
   networkItems: LifestyleContent[];
   networkStatus: NetworkStatus;
   legacyReport: LegacyResetReport | null;
@@ -154,10 +162,43 @@ export interface WishDraft {
   targetDate: DateKey | null;
   imageFile?: File | null;
   linkedFavoriteId?: string | null;
+  customCategory?: string | null;
 }
 
 export interface WishUpdate extends WishDraft {
   removeImage?: boolean;
+}
+
+export interface TodoDraft {
+  title: string;
+  date?: DateKey;
+  note?: string;
+  priority?: TodoPriority;
+}
+
+export interface TodoUpdate {
+  title: string;
+  date: DateKey;
+  note: string;
+  priority: TodoPriority;
+}
+
+export interface EventDraft {
+  title: string;
+  date: DateKey;
+  allDay: boolean;
+  startTime: string | null;
+  endTime: string | null;
+  location?: string;
+  note?: string;
+}
+
+/** 购物清单扩展字段；普通生活清单不传时保持原样。 */
+export interface ListItemDetails {
+  quantity?: number | null;
+  unit?: string;
+  price?: number | null;
+  note?: string;
 }
 
 export interface BackupExportResult {
@@ -207,6 +248,8 @@ function initialState(nowIso: string): LifeState {
     intents: [],
     dailyMoods: [],
     dailySkips: [],
+    todos: [],
+    events: [],
     networkItems: [],
     networkStatus: {
       loading: false,
@@ -270,8 +313,22 @@ export class LifestyleService {
   }
 
   private async readUserData() {
-    const [profileRows, moments, favorites, wishes, lists, listItems, history, challenges, preferencesRows, intents, dailyMoods, dailySkips] =
-      await Promise.all([
+    const [
+      profileRows,
+      moments,
+      favorites,
+      wishes,
+      lists,
+      listItems,
+      history,
+      challenges,
+      preferencesRows,
+      intents,
+      dailyMoods,
+      dailySkips,
+      todos,
+      events,
+    ] = await Promise.all([
         this.db.getAll<UserProfile>('profile'),
         this.db.getAll<LifeMoment>('moments'),
         this.db.getAll<ContentCollection>('favorites'),
@@ -284,6 +341,8 @@ export class LifestyleService {
         this.db.getAll<DailyIntent>('intents'),
         this.db.getAll<DailyMood>('dailyMoods'),
         this.db.getAll<DailySkip>('dailySkips'),
+        this.db.getAll<Todo>('todos'),
+        this.db.getAll<CalendarEvent>('events'),
       ]);
     return {
       profileRows,
@@ -298,6 +357,8 @@ export class LifestyleService {
       intents,
       dailyMoods,
       dailySkips,
+      todos,
+      events,
     };
   }
 
@@ -345,6 +406,8 @@ export class LifestyleService {
       intents: [...data.intents].sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
       dailyMoods: data.dailyMoods,
       dailySkips: data.dailySkips,
+      todos: [...data.todos].sort(compareTodos),
+      events: [...data.events].sort(compareEvents),
       networkItems,
       networkStatus: {
         loading: false,
@@ -377,6 +440,8 @@ export class LifestyleService {
       intents: [...data.intents].sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
       dailyMoods: data.dailyMoods,
       dailySkips: data.dailySkips,
+      todos: [...data.todos].sort(compareTodos),
+      events: [...data.events].sort(compareEvents),
     });
   }
 
@@ -675,6 +740,8 @@ export class LifestyleService {
       done: false,
       completedAt: null,
       linkedFavoriteId: draft.linkedFavoriteId ?? null,
+      customCategory:
+        draft.category === 'other' ? (draft.customCategory ?? '').trim().slice(0, 20) || null : null,
       createdAt: now,
       updatedAt: now,
     };
@@ -708,6 +775,8 @@ export class LifestyleService {
       imageId,
       note: patch.note.trim().slice(0, 300),
       targetDate: patch.targetDate || null,
+      customCategory:
+        patch.category === 'other' ? (patch.customCategory ?? '').trim().slice(0, 20) || null : null,
       updatedAt: this.nowIso(),
     };
     try {
@@ -738,6 +807,175 @@ export class LifestyleService {
     await this.db.delete('wishes', id);
     this.replaceState({ wishes: this.state.wishes.filter((w) => w.id !== id) });
     if (current.imageId) await this.gcImages([current.imageId]);
+  }
+
+  // —— 待办（3.0.6 首页工作台） ——
+  private nextTodoOrder(date: DateKey): number {
+    const sameDay = this.state.todos.filter((t) => t.date === date);
+    return sameDay.length ? Math.max(...sameDay.map((t) => t.order)) + 1 : 0;
+  }
+
+  async addTodo(draft: TodoDraft): Promise<Todo> {
+    const title = draft.title.trim();
+    if (!title) throw new Error('写下待办标题');
+    const date = draft.date && isValidDateKey(draft.date) ? draft.date : todayKey();
+    const now = this.nowIso();
+    const todo: Todo = {
+      id: newId('td'),
+      title: title.slice(0, 80),
+      date,
+      note: (draft.note ?? '').trim().slice(0, 300),
+      priority: draft.priority ?? 'normal',
+      done: false,
+      completedAt: null,
+      order: this.nextTodoOrder(date),
+      createdAt: now,
+      updatedAt: now,
+    };
+    await this.db.put('todos', todo);
+    this.replaceState({ todos: [...this.state.todos, todo].sort(compareTodos) });
+    return todo;
+  }
+
+  async updateTodo(id: string, patch: TodoUpdate): Promise<void> {
+    const current = this.state.todos.find((t) => t.id === id);
+    if (!current) throw new Error('这个待办已经不存在了');
+    const title = patch.title.trim();
+    if (!title) throw new Error('写下待办标题');
+    if (!isValidDateKey(patch.date)) throw new Error('待办日期格式不正确');
+    const dateChanged = patch.date !== current.date;
+    const next: Todo = {
+      ...current,
+      title: title.slice(0, 80),
+      date: patch.date,
+      note: (patch.note ?? '').trim().slice(0, 300),
+      priority: patch.priority,
+      order: dateChanged ? this.nextTodoOrder(patch.date) : current.order,
+      updatedAt: this.nowIso(),
+    };
+    await this.db.put('todos', next);
+    this.replaceState({
+      todos: this.state.todos.map((t) => (t.id === id ? next : t)).sort(compareTodos),
+    });
+  }
+
+  async toggleTodo(id: string): Promise<void> {
+    const current = this.state.todos.find((t) => t.id === id);
+    if (!current) return;
+    const now = this.nowIso();
+    const next: Todo = current.done
+      ? { ...current, done: false, completedAt: null, updatedAt: now }
+      : { ...current, done: true, completedAt: now, updatedAt: now };
+    await this.db.put('todos', next);
+    this.replaceState({
+      todos: this.state.todos.map((t) => (t.id === id ? next : t)).sort(compareTodos),
+    });
+  }
+
+  async deleteTodo(id: string): Promise<void> {
+    const current = this.state.todos.find((t) => t.id === id);
+    if (!current) return;
+    await this.db.delete('todos', id);
+    const remaining = this.state.todos.filter((t) => t.date === current.date && t.id !== id);
+    const sorted = [...remaining].sort(compareTodos);
+    const updated: Todo[] = [];
+    for (let i = 0; i < sorted.length; i += 1) {
+      if (sorted[i].order !== i) updated.push({ ...sorted[i], order: i });
+    }
+    for (const item of updated) await this.db.put('todos', item);
+    this.replaceState({
+      todos: [...this.state.todos.filter((t) => t.date !== current.date), ...sorted.map((t, i) => ({ ...t, order: i }))].sort(compareTodos),
+    });
+  }
+
+  /** 在同一天、同一完成状态的分组里上移/下移一项。 */
+  async moveTodo(id: string, direction: -1 | 1): Promise<void> {
+    const current = this.state.todos.find((t) => t.id === id);
+    if (!current) return;
+    const group = this.state.todos
+      .filter((t) => t.date === current.date && t.done === current.done)
+      .sort(compareTodos);
+    const index = group.findIndex((t) => t.id === id);
+    const target = index + direction;
+    if (index < 0 || target < 0 || target >= group.length) return;
+    const a = group[index];
+    const b = group[target];
+    const now = this.nowIso();
+    const nextA: Todo = { ...a, order: b.order === a.order ? target : b.order, updatedAt: now };
+    const nextB: Todo = { ...b, order: b.order === a.order ? index : a.order, updatedAt: now };
+    await this.db.put('todos', nextA);
+    await this.db.put('todos', nextB);
+    this.replaceState({
+      todos: this.state.todos
+        .map((t) => (t.id === nextA.id ? nextA : t.id === nextB.id ? nextB : t))
+        .sort(compareTodos),
+    });
+  }
+
+  // —— 日程（与待办独立的数据类型） ——
+  private normalizeEventDraft(draft: EventDraft) {
+    const title = draft.title.trim();
+    if (!title) throw new Error('写下日程标题');
+    if (!isValidDateKey(draft.date)) throw new Error('日程必须有明确日期');
+    let startTime: string | null = null;
+    let endTime: string | null = null;
+    if (!draft.allDay) {
+      if (!isValidTime(draft.startTime)) throw new Error('非全天日程请填写开始时间');
+      if (draft.endTime !== null && draft.endTime !== '' && !isValidTime(draft.endTime)) {
+        throw new Error('结束时间格式不正确');
+      }
+      const end = draft.endTime && draft.endTime !== '' ? draft.endTime : null;
+      if (end && timeToMinutes(end) <= timeToMinutes(draft.startTime)) {
+        throw new Error('结束时间要晚于开始时间');
+      }
+      startTime = draft.startTime;
+      endTime = end;
+    }
+    return {
+      title: title.slice(0, 100),
+      date: draft.date,
+      allDay: Boolean(draft.allDay),
+      startTime,
+      endTime,
+      location: (draft.location ?? '').trim().slice(0, 80),
+      note: (draft.note ?? '').trim().slice(0, 500),
+    };
+  }
+
+  async addEvent(draft: EventDraft): Promise<CalendarEvent> {
+    const clean = this.normalizeEventDraft(draft);
+    const now = this.nowIso();
+    const event: CalendarEvent = {
+      id: newId('ev'),
+      ...clean,
+      createdAt: now,
+      updatedAt: now,
+    };
+    await this.db.put('events', event);
+    this.replaceState({ events: [...this.state.events, event].sort(compareEvents) });
+    return event;
+  }
+
+  async updateEvent(id: string, draft: EventDraft): Promise<void> {
+    const current = this.state.events.find((e) => e.id === id);
+    if (!current) throw new Error('这个日程已经不存在了');
+    const next: CalendarEvent = {
+      ...current,
+      ...this.normalizeEventDraft(draft),
+      updatedAt: this.nowIso(),
+    };
+    await this.db.put('events', next);
+    this.replaceState({
+      events: this.state.events.map((e) => (e.id === id ? next : e)).sort(compareEvents),
+    });
+  }
+
+  /** 只删除日程本身，不会触碰任何待办。 */
+  async deleteEvent(id: string): Promise<void> {
+    const current = this.state.events.find((e) => e.id === id);
+    if (!current) return;
+    await this.db.delete('events', id);
+    this.replaceState({ events: this.state.events.filter((e) => e.id !== id) });
   }
 
   // —— 生活清单 ——
@@ -809,7 +1047,24 @@ export class LifestyleService {
     this.replaceState({ lists: this.state.lists.map((l) => (l.id === listId ? next : l)) });
   }
 
-  async addListItem(listId: string, text: string): Promise<void> {
+  private cleanDetails(details: ListItemDetails): Pick<LifestyleListItem, 'quantity' | 'unit' | 'price' | 'note'> {
+    const out: Pick<LifestyleListItem, 'quantity' | 'unit' | 'price' | 'note'> = {};
+    if (details.quantity !== undefined && details.quantity !== null) {
+      if (!Number.isFinite(details.quantity) || details.quantity <= 0) throw new Error('数量要大于 0');
+      out.quantity = Math.round(details.quantity * 100) / 100;
+    }
+    if (details.price !== undefined && details.price !== null) {
+      if (!Number.isFinite(details.price) || details.price < 0) throw new Error('价格不能小于 0');
+      out.price = Math.round(details.price * 100) / 100;
+    } else if (details.price === null) {
+      out.price = null;
+    }
+    if (details.unit !== undefined) out.unit = details.unit.trim().slice(0, 10);
+    if (details.note !== undefined) out.note = details.note.trim().slice(0, 120);
+    return out;
+  }
+
+  async addListItem(listId: string, text: string, details?: ListItemDetails): Promise<void> {
     const clean = text.trim();
     if (!clean) throw new Error('写下要加入清单的事项');
     if (!this.state.lists.some((l) => l.id === listId)) throw new Error('这个清单已经不存在了');
@@ -820,6 +1075,7 @@ export class LifestyleService {
       text: clean.slice(0, 120),
       done: false,
       order: this.nextOrder(listId),
+      ...(details ? this.cleanDetails(details) : {}),
       createdAt: now,
       updatedAt: now,
     };
@@ -828,12 +1084,30 @@ export class LifestyleService {
     await this.touchList(listId);
   }
 
-  async updateListItem(id: string, text: string): Promise<void> {
+  async updateListItemDetails(id: string, details: ListItemDetails): Promise<void> {
+    const current = this.state.listItems.find((i) => i.id === id);
+    if (!current) throw new Error('这个事项已经不存在了');
+    const next: LifestyleListItem = {
+      ...current,
+      ...this.cleanDetails(details),
+      updatedAt: this.nowIso(),
+    };
+    await this.db.put('listItems', next);
+    this.replaceState({ listItems: this.state.listItems.map((i) => (i.id === id ? next : i)) });
+    await this.touchList(current.listId);
+  }
+
+  async updateListItem(id: string, text: string, details?: ListItemDetails): Promise<void> {
     const current = this.state.listItems.find((i) => i.id === id);
     if (!current) return;
     const clean = text.trim();
     if (!clean) throw new Error('清单事项不能为空');
-    const next = { ...current, text: clean.slice(0, 120), updatedAt: this.nowIso() };
+    const next: LifestyleListItem = {
+      ...current,
+      text: clean.slice(0, 120),
+      ...(details ? this.cleanDetails(details) : {}),
+      updatedAt: this.nowIso(),
+    };
     await this.db.put('listItems', next);
     this.replaceState({ listItems: this.state.listItems.map((i) => (i.id === id ? next : i)) });
     await this.touchList(current.listId);
@@ -1037,6 +1311,8 @@ export class LifestyleService {
         intents: this.state.intents,
         dailyMoods: this.state.dailyMoods,
         dailySkips: this.state.dailySkips,
+        todos: this.state.todos,
+        events: this.state.events,
         images,
       };
       const file: BackupFile = {
@@ -1090,6 +1366,8 @@ export class LifestyleService {
     for (const row of d.intents) await this.db.put('intents', row);
     for (const row of d.dailyMoods) await this.db.put('dailyMoods', row);
     for (const row of d.dailySkips) await this.db.put('dailySkips', row);
+    for (const row of d.todos ?? []) await this.db.put('todos', row);
+    for (const row of d.events ?? []) await this.db.put('events', row);
     for (const img of d.images) {
       const record: StoredImage = {
         id: img.id,
@@ -1125,7 +1403,7 @@ export class LifestyleService {
         }
         return {
           ok: true,
-          message: `已恢复：${backup.data.moments.length} 条生活片段、${backup.data.favorites.length} 条收藏、${backup.data.wishes.length} 个心愿、${backup.data.lists.length} 个清单、${backup.data.images.length} 张图片。`,
+          message: `已恢复：${backup.data.moments.length} 条生活片段、${backup.data.favorites.length} 条收藏、${backup.data.wishes.length} 个心愿、${backup.data.lists.length} 个清单、${backup.data.todos?.length ?? 0} 条待办、${backup.data.events?.length ?? 0} 条日程、${backup.data.images.length} 张图片。`,
         };
       } catch (error) {
         try {

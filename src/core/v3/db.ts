@@ -2,7 +2,8 @@
 // 测试用 MemoryLifestyleDB 驱动同一套接口，业务层不直接碰浏览器 API。
 
 export const LIFESTYLE_DB_NAME = 'life-handbook-3';
-export const LIFESTYLE_DB_VERSION = 1;
+/** v2（3.0.6）：新增 todos / events 两个独立 store；升级只补建缺失 store，不碰已有数据。 */
+export const LIFESTYLE_DB_VERSION = 2;
 
 export type StoreName =
   | 'profile'
@@ -19,6 +20,8 @@ export type StoreName =
   | 'intents'
   | 'dailyMoods'
   | 'dailySkips'
+  | 'todos'
+  | 'events'
   | 'meta';
 
 export const STORE_KEY_PATHS: Record<StoreName, string> = {
@@ -36,6 +39,8 @@ export const STORE_KEY_PATHS: Record<StoreName, string> = {
   intents: 'id',
   dailyMoods: 'date',
   dailySkips: 'id',
+  todos: 'id',
+  events: 'id',
   meta: 'key',
 };
 
