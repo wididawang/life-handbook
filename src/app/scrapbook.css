@@ -1,0 +1,140 @@
+/* scrapbook.css —— 手绘贴纸风视觉（scrapbook-ui 规范）。
+   在所有皮肤样式（base / tech-theme / future / simple / content）之后加载，
+   只加视觉、不改任何业务逻辑；浅色与深色两套主题分别适配。 */
+
+/* —— A. 底部 / 侧边页签图标 —— */
+.tab .tab-ico {
+  width: 22px;
+  height: 22px;
+}
+
+/* 选中态：图标轻轻上提一点，柔和克制 */
+@media (prefers-reduced-motion: no-preference) {
+  .tab .tab-ico {
+    transition: transform 220ms cubic-bezier(0.22, 0.8, 0.3, 1);
+  }
+  .tab.on .tab-ico {
+    transform: translateY(-1px);
+  }
+  .tab:active .tab-ico {
+    transform: scale(0.94);
+  }
+}
+
+/* 浅色主题：给贴纸图标一层很淡的落影，纸片感更足 */
+html[data-theme='light'] .tab-ico {
+  filter: drop-shadow(0 1px 1px rgba(57, 51, 89, 0.18));
+}
+
+/* 深色星云（默认主题）：深底上让贴纸图标带一点暖光边，深靛描边不融进背景。
+   simple.css 里对 .tab-ico 写了 filter: none !important，这里用同等优先级 + 后加载覆盖。 */
+html[data-theme='dark'] .tab-ico {
+  filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.55)) drop-shadow(0 0 2.5px rgba(255, 247, 230, 0.24)) !important;
+}
+
+/* —— B. 页眉手绘字标「生活手帐」 —— */
+.topbar .brand {
+  padding-left: 0;
+}
+.topbar .brand::before {
+  content: none;
+}
+.brand-mark {
+  display: block;
+  width: 96px;
+  height: auto;
+}
+.brand .brand-en {
+  font-size: 9px;
+  letter-spacing: 0.26em;
+}
+/* 窄屏只留字标，顶栏高度不涨 */
+@media (max-width: 599px) {
+  .topbar .brand-en {
+    display: none;
+  }
+}
+@media (min-width: 600px) {
+  .brand-mark {
+    width: 112px;
+  }
+}
+
+/* —— B. 首页卡片标签：手账胶带 ——
+   只作用于首页卡片头里的 .os-kicker，标题 h3 与层级不动；三种颜色按卡片错开。 */
+.cockpit-card .os-kicker {
+  --tape-bg: #e6dfff;
+  --tape-ink: #463a8f;
+  --tape-dot: rgba(255, 255, 255, 0.78);
+  display: inline-block;
+  margin: 0 0 8px;
+  padding: 2px 13px;
+  font-size: 10.5px;
+  line-height: 1.55;
+  letter-spacing: 0.1em;
+  border-radius: 2px;
+  color: var(--tape-ink);
+  background-color: var(--tape-bg);
+  background-image: radial-gradient(var(--tape-dot) 1.1px, transparent 1.3px);
+  background-size: 7px 7px;
+  transform: rotate(-1.8deg);
+  transform-origin: left center;
+  clip-path: polygon(0 22%, 2.6% 0, 100% 0, 97.4% 22%, 100% 44%, 97.4% 66%, 100% 100%, 0 100%, 2.6% 78%, 0 56%, 2.6% 34%);
+}
+.cockpit-card[aria-label='今日时间线'] .os-kicker,
+.cockpit-card[aria-label='生活状态'] .os-kicker {
+  --tape-bg: #ffe7b0;
+  --tape-ink: #7a4a15;
+}
+.cockpit-card[aria-label='目标进展'] .os-kicker,
+.cockpit-card[aria-label='今日收尾'] .os-kicker {
+  --tape-bg: #ffd6cc;
+  --tape-ink: #94412e;
+}
+/* 深色星云：胶带改成低饱和半透 + 同色系浅字，融进深底但不丢手账感 */
+html[data-theme='dark'] .cockpit-card .os-kicker {
+  --tape-bg: rgba(156, 145, 255, 0.2);
+  --tape-ink: #d9d2ff;
+  --tape-dot: rgba(255, 255, 255, 0.2);
+}
+html[data-theme='dark'] .cockpit-card[aria-label='今日时间线'] .os-kicker,
+html[data-theme='dark'] .cockpit-card[aria-label='生活状态'] .os-kicker {
+  --tape-bg: rgba(241, 183, 119, 0.16);
+  --tape-ink: #ffe0b0;
+}
+html[data-theme='dark'] .cockpit-card[aria-label='目标进展'] .os-kicker,
+html[data-theme='dark'] .cockpit-card[aria-label='今日收尾'] .os-kicker {
+  --tape-bg: rgba(255, 135, 148, 0.17);
+  --tape-ink: #ffc9c2;
+}
+
+/* —— B. 首页空状态：克制的四芒星 + 一枚贴纸角标 ——
+   只装饰首页卡片里的 .os-empty，不动 EmptyState 组件与交互。 */
+.cockpit-card .os-empty {
+  position: relative;
+  overflow: hidden;
+}
+.cockpit-card .os-empty::after {
+  content: '';
+  position: absolute;
+  top: 10px;
+  right: 11px;
+  width: 19px;
+  height: 19px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-1 -1 37 36' fill='%23ffd04f' stroke='white' stroke-width='1.6'%3E%3Cpath d='M9 1Q10 11 19 12Q10 14 9 24Q7 14 0 12Q8 11 9 1M26 16Q27 23 34 24Q27 26 26 33Q24 26 19 24Q25 23 26 16'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+  pointer-events: none;
+}
+.cockpit-card[aria-label='今日重点'] .os-empty::before {
+  content: '';
+  position: absolute;
+  right: -6px;
+  bottom: -8px;
+  width: 46px;
+  height: 48px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-5 -7 90 95' fill='%23fff8e7' stroke='%23263961' stroke-width='3.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 13H64V55Q64 64 55 64H14Z' transform='rotate(14 38 40)' fill='%238797fc'/%3E%3Cpath d='M11 10H51L64 23V68H11Z'/%3E%3Cpath d='M51 10V23H64' fill='%23b5bffc'/%3E%3Cpath d='M22 26H40M22 36H51M22 46H35' fill='none'/%3E%3Ccircle cx='56' cy='57' r='15' fill='%23ffcb4f'/%3E%3Cpath d='M49 56L54 61L63 51' fill='none'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+  transform: rotate(-10deg);
+  opacity: 0.94;
+  pointer-events: none;
+}

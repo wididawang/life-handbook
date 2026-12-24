@@ -20,6 +20,8 @@ import { applyUpdate, subscribeUpdate } from '../core/update';
 import { blocksSwipe, stepTab, swipeDir, type SwipeDir } from '../ui/swipe';
 import { pickTab } from './tablink';
 import QuickCapture from '../features/quick/QuickCapture';
+import { MoreIcon, NoteIcon, PlanIcon, ReviewIcon, TodayIcon } from '../ui/scrapbook-icons';
+import { Wordmark } from '../ui/scrapbook-brand';
 import './lifeos.css';
 
 const TodayPage = lazy(() => import('../features/today/TodayPage'));
@@ -31,75 +33,12 @@ const MorePage = lazy(() => import('../features/more/MorePage'));
 
 type Tab = 'today' | 'plan' | 'note' | 'diet' | 'review' | 'more';
 
-const ico = {
-  className: 'tab-ico',
-  viewBox: '0 0 24 24',
-  'aria-hidden': true,
-  fill: 'none',
-  stroke: 'currentColor',
-  strokeWidth: 1.7,
-  strokeLinecap: 'round' as const,
-  strokeLinejoin: 'round' as const,
-};
-
 const TABS: { id: Tab; label: string; icon: ReactNode }[] = [
-  {
-    id: 'today',
-    label: '今天',
-    icon: (
-      <svg {...ico}>
-        <rect x="4.5" y="5.5" width="15" height="14" rx="3" />
-        <path d="M8 3.5v4M16 3.5v4M4.5 10h15M9 14.5l2 2 4-4" />
-      </svg>
-    ),
-  },
-  {
-    id: 'plan',
-    label: '计划',
-    icon: (
-      <svg {...ico}>
-        <path d="M8.5 7h11M8.5 12h11M8.5 17h7" />
-        <path d="M4.5 7h.01M4.5 12h.01M4.5 17h.01" />
-      </svg>
-    ),
-  },
-  {
-    id: 'note',
-    label: '记录',
-    icon: (
-      <svg {...ico}>
-        <path d="M6 4.5h12v15H6z" />
-        <path d="M9 9h6M9 13h4" />
-      </svg>
-    ),
-  },
-  {
-    id: 'review',
-    label: '复盘',
-    icon: (
-      <svg {...ico}>
-        <path d="M4.5 19h15" />
-        <path d="M7.5 15.5v-4M12 15.5v-8M16.5 15.5v-6" />
-      </svg>
-    ),
-  },
-  {
-    id: 'more',
-    label: '更多',
-    icon: (
-      <svg {...ico}>
-        <circle cx="6.5" cy="6.5" r="1.3" fill="currentColor" stroke="none" />
-        <circle cx="12" cy="6.5" r="1.3" fill="currentColor" stroke="none" />
-        <circle cx="17.5" cy="6.5" r="1.3" fill="currentColor" stroke="none" />
-        <circle cx="6.5" cy="12" r="1.3" fill="currentColor" stroke="none" />
-        <circle cx="12" cy="12" r="1.3" fill="currentColor" stroke="none" />
-        <circle cx="17.5" cy="12" r="1.3" fill="currentColor" stroke="none" />
-        <circle cx="6.5" cy="17.5" r="1.3" fill="currentColor" stroke="none" />
-        <circle cx="12" cy="17.5" r="1.3" fill="currentColor" stroke="none" />
-        <circle cx="17.5" cy="17.5" r="1.3" fill="currentColor" stroke="none" />
-      </svg>
-    ),
-  },
+  { id: 'today', label: '今天', icon: <TodayIcon /> },
+  { id: 'plan', label: '计划', icon: <PlanIcon /> },
+  { id: 'note', label: '记录', icon: <NoteIcon /> },
+  { id: 'review', label: '复盘', icon: <ReviewIcon /> },
+  { id: 'more', label: '更多', icon: <MoreIcon /> },
 ];
 
 const TAB_IDS = TABS.map((item) => item.id);
@@ -322,7 +261,7 @@ export default function App() {
         <div className="brand">
           <div className="brand-text">
             <span className="brand-en">AURORA · LIFE OS</span>
-            <span className="brand-cn">生活手帐</span>
+            <Wordmark />
           </div>
         </div>
         <div className="topbar-meta">

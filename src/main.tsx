@@ -38,6 +38,7 @@ import './app/tech-theme.css';
 import './app/future.css';
 import './app/simple.css';
 import './app/content.css';
+import './app/scrapbook.css';
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Missing #root element');
@@ -290,7 +291,7 @@ document.addEventListener('visibilitychange', () => {
 window.addEventListener('vite:preloadError', (event) => {
   event.preventDefault();
   const KEY = 'lc_chunk_reload_v1';
-  let last: string | null = null;
+  let last: string | null;
   try {
     last = window.sessionStorage.getItem(KEY);
   } catch {
