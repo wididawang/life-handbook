@@ -32,34 +32,24 @@ const DIFF_DIR = path.join(ROOT, 'visual/diff');
 /** 固定「今天」，不然日期、周次、进度每天都不一样，基线第二天就红了。 */
 const FIXED_TIME = '2026-12-06T15:00:00+08:00';
 
-/** 有数据态的种子：一份用了几个月的手帐，字段形状和 normalizeState 对得上。 */
-const SEED = await fs.readFile(path.join(HERE, 'seed.json'), 'utf8');
-
-const TABS = ['today', 'plan', 'note', 'diet', 'review', 'more'];
+const TABS = ['today', 'inspire', 'life', 'me'];
 const SIZES = [
   [320, 568],
   [390, 844],
 ];
 const THEMES = ['light', 'dark'];
 /**
- * 每个页面拍两种数据状态：
- * empty = 只有模板和空列表，full = 塞进一份用了几个月的真实数据。
- * 空态能测出「元素没了」的问题，但「内容变长把东西挤出去」只有 full 才测得到。
+ * 3.0 起所有个人数据都在 IndexedDB，旧的 localStorage 种子不再适用。
+ * 空态覆盖四个一级栏目在全新安装下的真实界面，有数据态由 e2e 流程覆盖。
  */
-const DATASETS = ['empty', 'full'];
+const DATASETS = ['empty'];
 
 /**
  * 专项用例：只有 1 张，专门照那些「偶尔才出现、但一出现就难看」的状态。
- * empty/full 矩阵测不到它们，因为要改的是运行环境本身。
  */
 const SPECIAL = [
-  // 停在旧版本的人会看到「有新版本」横条，它压在内容上面，得确认不挡字。
-  { name: 'today-320x568-light-update', tab: 'today', w: 320, h: 568, theme: 'light', data: 'full', prep: 'update' },
-  // Safari 无痕 / 关掉 Cookie：localStorage 不可用，引导页每次都出现，只能截视口——
-  // 引导是全屏 fixed 层，整页截图会把它只画在上半屏，下面透出内容，看着像布局塌了。
-  { name: 'today-320x568-light-privacy', tab: 'today', w: 320, h: 568, theme: 'light', data: 'empty', prep: 'nostorage', flat: true },
   // 系统开了「减少动效」：进场动画被关掉，元素该在的位置不能变。
-  { name: 'today-320x568-light-calm', tab: 'today', w: 320, h: 568, theme: 'light', data: 'full', prep: 'calm' },
+  { name: 'today-320x568-light-calm', tab: 'today', w: 320, h: 568, theme: 'light', data: 'empty', prep: 'calm' },
 ];
 
 /** 小于这个占比当没变：字体抗锯齿总会有几十个像素的抖动。 */
@@ -307,7 +297,7 @@ async function shoot(browser, base, item) {
         // 存不下也不影响这次截图，主题还有 index.html 的兜底。
       }
     },
-    [item.theme, item.data === 'full' ? SEED : null, item.prep ?? null],
+    [item.theme, null, item.prep ?? null],
   );
 
   await page.clock.setFixedTime(new Date(FIXED_TIME));

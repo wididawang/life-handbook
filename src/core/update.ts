@@ -31,7 +31,8 @@ export function subscribeUpdate(listener: Listener): () => void {
 export function initServiceWorker(): void {
   if (!('serviceWorker' in navigator) || !import.meta.env.PROD) return;
 
-  window.addEventListener('load', () => {
+  const register = (): void => {
+    if (registration) return;
     const swUrl = `${import.meta.env.BASE_URL}sw.js`;
     navigator.serviceWorker
       .register(swUrl, { updateViaCache: 'none' })
@@ -58,7 +59,11 @@ export function initServiceWorker(): void {
       .catch(() => {
         // 注册失败不影响使用。
       });
-  });
+  };
+
+  // 3.0 启动前要先校验旧数据与 IndexedDB，可能在 load 之后才调用；两种情况都要能注册。
+  if (document.readyState === 'complete') register();
+  else window.addEventListener('load', register, { once: true });
 }
 
 /** 检查结果：有新版 / 已是最新 / 没查成（离线或线上文件读不出来）。 */

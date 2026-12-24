@@ -1,0 +1,223 @@
+{
+  "feed": "生活手帐 · 周末刊",
+  "generatedAt": "2026-12-22T08:00:00.000Z",
+  "description": "生活手帐编辑部维护的静态网络内容源，用于演示和提供可更新的生活方式灵感；所有条目均为原创编辑内容。",
+  "items": [
+    {
+      "id": "net-01",
+      "category": "style",
+      "title": "冬日通勤的三层叠穿法",
+      "summary": "薄打底、保暖中层和防风外层，在温差大的日子里更好穿脱。",
+      "body": "冬天通勤最怕室内外温差大。贴身选一件轻薄透气的打底，中间加针织衫或薄抓绒，最外面穿防风外套或大衣。进办公室脱掉外层，仍然是一套完整的搭配。\n\n颜色上让中层承担提亮作用，外层保持基础色，围巾和袜子可以呼应其中一个颜色。多层不等于臃肿，关键是每一层都合身、不紧绷。",
+      "cover": "covers/style.svg",
+      "tags": ["冬季", "叠穿", "通勤"],
+      "status": "published",
+      "dailySuitable": true,
+      "source": {
+        "kind": "network",
+        "name": "生活手帐 · 周末刊",
+        "url": "https://wididawang.github.io/life-handbook/content/feed.json",
+        "publishedAt": "2026-12-20T02:00:00.000Z",
+        "updatedAt": "2026-12-22T08:00:00.000Z"
+      }
+    },
+    {
+      "id": "net-02",
+      "category": "food",
+      "title": "一锅热汤面，下班后的十分钟",
+      "summary": "用现成蔬菜和鸡蛋，煮一碗有菜有蛋白的热汤面。",
+      "body": "小锅里加两碗水煮开，放一把青菜、几片香菇或番茄，再下面条。面快熟时打一个鸡蛋，盖盖焖一会儿，最后加一点盐、生抽和几滴香油。\n\n想让汤更鲜，可以先用少许油把番茄炒软再加水。一碗热汤面下肚，身子暖了，晚上的节奏也会慢下来。",
+      "cover": "covers/food.svg",
+      "tags": ["汤面", "快手菜", "晚餐"],
+      "status": "published",
+      "dailySuitable": true,
+      "source": {
+        "kind": "network",
+        "name": "生活手帐 · 周末刊",
+        "url": "https://wididawang.github.io/life-handbook/content/feed.json",
+        "publishedAt": "2026-12-20T02:00:00.000Z",
+        "updatedAt": "2026-12-22T08:00:00.000Z"
+      }
+    },
+    {
+      "id": "net-03",
+      "category": "city",
+      "title": "把周末交给一条河岸步道",
+      "summary": "找一段沿河或湖边、可以随时停下的步道，慢慢走一个下午。",
+      "body": "河岸步道通常比热门景点安静，也更容易找到休息的长椅。出发前在地图上确认步道出入口和洗手间位置，带一瓶水，穿一双舒服的鞋。\n\n走累了就坐下来看看水流和来往的人，不必走到终点。具体开放情况和交通路线以当地公园或地图实时信息为准。",
+      "cover": "covers/city.svg",
+      "tags": ["河岸", "散步", "周末"],
+      "status": "published",
+      "dailySuitable": true,
+      "source": {
+        "kind": "network",
+        "name": "生活手帐 · 周末刊",
+        "url": "https://wididawang.github.io/life-handbook/content/feed.json",
+        "publishedAt": "2026-12-20T02:00:00.000Z",
+        "updatedAt": "2026-12-22T08:00:00.000Z"
+      }
+    },
+    {
+      "id": "net-04",
+      "category": "home",
+      "title": "阴天房间的灯光小调整",
+      "summary": "关掉顶灯，用两处局部光源把房间照得柔和一些。",
+      "body": "阴天或天黑得早时，只开顶灯容易让房间显得冷硬。可以把桌灯放在书桌，落地灯放在沙发或床边，两处暖光形成高低错落，空间会立刻温柔下来。\n\n灯泡色温选偏暖的，亮度以能看清书页为准。睡前提前把灯光调暗，也能帮助身体进入休息状态。",
+      "cover": "covers/home.svg",
+      "tags": ["灯光", "氛围", "冬季"],
+      "status": "published",
+      "dailySuitable": true,
+      "source": {
+        "kind": "network",
+        "name": "生活手帐 · 周末刊",
+        "url": "https://wididawang.github.io/life-handbook/content/feed.json",
+        "publishedAt": "2026-12-20T02:00:00.000Z",
+        "updatedAt": "2026-12-22T08:00:00.000Z"
+      }
+    },
+    {
+      "id": "net-05",
+      "category": "growth",
+      "title": "把想学的东西拆成十分钟",
+      "summary": "与其等一整晚，不如每天拆出十分钟练习一个小步骤。",
+      "body": "想学一门新技能时，先写下最小的第一步：学三个单词、练两个和弦、修一张照片。每天十分钟，只做这一小步，做完就合上。\n\n一周后再回头看，你会发现自己已经跨过了最开始的门槛。学习不一定要整块时间，持续的少量接触同样能积累感觉。",
+      "cover": "covers/growth.svg",
+      "tags": ["学习", "十分钟", "微习惯"],
+      "status": "published",
+      "dailySuitable": true,
+      "source": {
+        "kind": "network",
+        "name": "生活手帐 · 周末刊",
+        "url": "https://wididawang.github.io/life-handbook/content/feed.json",
+        "publishedAt": "2026-12-20T02:00:00.000Z",
+        "updatedAt": "2026-12-22T08:00:00.000Z"
+      }
+    },
+    {
+      "id": "net-06",
+      "category": "emotion",
+      "title": "给自己安排一个不社交的晚上",
+      "summary": "提前说明今晚想安静待着，然后做几件真正放松的小事。",
+      "body": "推掉一个可去可不去的约，把晚上还给自己。可以先洗个热水澡，做一顿简单的饭，再选一部一直想看的电影或读几页书。\n\n如果担心别人等消息，可以提前说一句“今晚想早点休息，明天联系”。独处不是拒绝世界，只是给心里的电量充充电。",
+      "cover": "covers/emotion.svg",
+      "tags": ["独处", "夜晚", "放松"],
+      "status": "published",
+      "dailySuitable": true,
+      "source": {
+        "kind": "network",
+        "name": "生活手帐 · 周末刊",
+        "url": "https://wididawang.github.io/life-handbook/content/feed.json",
+        "publishedAt": "2026-12-20T02:00:00.000Z",
+        "updatedAt": "2026-12-22T08:00:00.000Z"
+      }
+    },
+    {
+      "id": "net-07",
+      "category": "style",
+      "title": "围巾和外套的颜色怎么呼应",
+      "summary": "从外套里找一个颜色交给围巾，整体就不会乱。",
+      "body": "黑色或灰色大衣配一条带暖色条纹的围巾，能让脸色显得更有精神；驼色外套则适合米白、棕色或低饱和的蓝色围巾。\n\n如果外套本身颜色很亮，围巾就选素色。全身颜色控制在三种以内，围巾的图案再活泼也不会显得杂乱。",
+      "cover": "covers/style.svg",
+      "tags": ["围巾", "配色", "冬季"],
+      "status": "published",
+      "dailySuitable": false,
+      "source": {
+        "kind": "network",
+        "name": "生活手帐 · 周末刊",
+        "url": "https://wididawang.github.io/life-handbook/content/feed.json",
+        "publishedAt": "2026-12-20T02:00:00.000Z",
+        "updatedAt": "2026-12-22T08:00:00.000Z"
+      }
+    },
+    {
+      "id": "net-08",
+      "category": "food",
+      "title": "周末烤一盘根茎蔬菜",
+      "summary": "南瓜、胡萝卜和土豆切块拌油，交给烤箱慢慢烤。",
+      "body": "把根茎类蔬菜切成大小相近的块，拌一点橄榄油、盐和黑胡椒，平铺在烤盘上，不要堆得太厚。烤到边缘微焦、内部软糯即可。\n\n出锅前可以撒一点香草碎或芝士粉，配面包、鸡蛋或一份沙拉都合适。具体烘烤温度与时间按自家烤箱调整。",
+      "cover": "covers/food.svg",
+      "tags": ["烤箱", "蔬菜", "周末"],
+      "status": "published",
+      "dailySuitable": false,
+      "source": {
+        "kind": "network",
+        "name": "生活手帐 · 周末刊",
+        "url": "https://wididawang.github.io/life-handbook/content/feed.json",
+        "publishedAt": "2026-12-20T02:00:00.000Z",
+        "updatedAt": "2026-12-22T08:00:00.000Z"
+      }
+    },
+    {
+      "id": "net-09",
+      "category": "city",
+      "title": "逛一逛本地的周末市集",
+      "summary": "带少量现金和布袋，慢慢看摊位，不急着买很多。",
+      "body": "周末市集适合不抱目的地闲逛：看看手作小物、当季农产品和旧书摊，和摊主聊两句东西的来历。\n\n市集的时间、地点和摊位安排常会调整，请以主办方官方账号或当地官方信息为准。买之前想清楚是否真的会用，避免因为热闹带回家一堆不需要的东西。",
+      "cover": "covers/city.svg",
+      "tags": ["市集", "周末", "本地"],
+      "status": "published",
+      "dailySuitable": false,
+      "source": {
+        "kind": "network",
+        "name": "生活手帐 · 周末刊",
+        "url": "https://wididawang.github.io/life-handbook/content/feed.json",
+        "publishedAt": "2026-12-20T02:00:00.000Z",
+        "updatedAt": "2026-12-22T08:00:00.000Z"
+      }
+    },
+    {
+      "id": "net-10",
+      "category": "home",
+      "title": "书桌旁添一盆耐阴植物",
+      "summary": "选一盆对光照要求不高的植物，给工作角一点生气。",
+      "body": "书桌或书架离窗较远时，可以选绿萝、虎皮兰或吊兰这类耐阴植物。放在有散射光的位置，盆土干了再浇，不要让托盘长期积水。\n\n每周顺手擦一下叶片上的灰尘，植物看起来会更有精神。照顾一盆小植物，也能成为工作间隙的短暂休息。",
+      "cover": "covers/home.svg",
+      "tags": ["绿植", "书桌", "耐阴"],
+      "status": "published",
+      "dailySuitable": false,
+      "source": {
+        "kind": "network",
+        "name": "生活手帐 · 周末刊",
+        "url": "https://wididawang.github.io/life-handbook/content/feed.json",
+        "publishedAt": "2026-12-20T02:00:00.000Z",
+        "updatedAt": "2026-12-22T08:00:00.000Z"
+      }
+    },
+    {
+      "id": "net-11",
+      "category": "growth",
+      "title": "用一个小本子做观察练习",
+      "summary": "每天记下一个新发现，培养对生活的敏感度。",
+      "body": "随身带一本小本子，每天写下一个今天才注意到的细节：窗外树叶的颜色、同事换了一个杯子、楼下新开了一家店。\n\n不需要写得漂亮，一句话就够。观察练习能让我们从自动驾驶的日常里抬起头来，也会成为以后写作和拍照的素材。",
+      "cover": "covers/growth.svg",
+      "tags": ["观察", "小本子", "记录"],
+      "status": "published",
+      "dailySuitable": false,
+      "source": {
+        "kind": "network",
+        "name": "生活手帐 · 周末刊",
+        "url": "https://wididawang.github.io/life-handbook/content/feed.json",
+        "publishedAt": "2026-12-20T02:00:00.000Z",
+        "updatedAt": "2026-12-22T08:00:00.000Z"
+      }
+    },
+    {
+      "id": "net-12",
+      "category": "emotion",
+      "title": "和朋友约一次散步聊天",
+      "summary": "比起隔桌坐着，边走边聊有时更容易说出心里话。",
+      "body": "约一个熟悉的朋友在公园或河边见面，不带明确的目的地，走到哪里算哪里。并排走路比面对面坐着轻松，沉默也不会尴尬。\n\n可以聊聊最近的小事，也可以什么都不说。见面结束后不用总结收获，能一起走一段路、吹吹风，就已经是很好的陪伴。",
+      "cover": "covers/emotion.svg",
+      "tags": ["朋友", "散步", "聊天"],
+      "status": "published",
+      "dailySuitable": false,
+      "source": {
+        "kind": "network",
+        "name": "生活手帐 · 周末刊",
+        "url": "https://wididawang.github.io/life-handbook/content/feed.json",
+        "publishedAt": "2026-12-20T02:00:00.000Z",
+        "updatedAt": "2026-12-22T08:00:00.000Z"
+      }
+    }
+  ]
+}

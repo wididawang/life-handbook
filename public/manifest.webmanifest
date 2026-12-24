@@ -1,15 +1,15 @@
 {
-  "name": "生活手帐",
+  "name": "生活手帐 · Life Handbook 3.0",
   "short_name": "生活手帐",
-  "description": "本地保存的生活计划、打卡、饮食与复盘手帐。",
+  "description": "生活方式型个人生活空间：把普通日子，过得更有意思。",
   "lang": "zh-CN",
   "id": "/life-handbook/",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#f6efe3",
-  "theme_color": "#f6efe3",
+  "background_color": "#0d0b1a",
+  "theme_color": "#0d0b1a",
   "icons": [
     {
       "src": "icon-192.png",
@@ -32,24 +32,24 @@
   ],
   "shortcuts": [
     {
-      "name": "写一条记录",
+      "name": "记录生活",
       "short_name": "记录",
-      "description": "直接打开记录页",
-      "url": "./?tab=note",
+      "description": "打开生活片段",
+      "url": "./?tab=life&section=moments",
       "icons": [{ "src": "icon-192.png", "sizes": "192x192", "type": "image/png" }]
     },
     {
-      "name": "看今天的计划",
-      "short_name": "计划",
-      "description": "直接打开计划页",
-      "url": "./?tab=plan",
+      "name": "看今天的灵感",
+      "short_name": "今天",
+      "description": "打开今天首页",
+      "url": "./?tab=today",
       "icons": [{ "src": "icon-192.png", "sizes": "192x192", "type": "image/png" }]
     },
     {
-      "name": "本周复盘",
-      "short_name": "复盘",
-      "description": "直接打开复盘页",
-      "url": "./?tab=review",
+      "name": "我的收藏",
+      "short_name": "收藏",
+      "description": "打开我的收藏",
+      "url": "./?tab=life&section=favorites",
       "icons": [{ "src": "icon-192.png", "sizes": "192x192", "type": "image/png" }]
     }
   ]

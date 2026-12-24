@@ -1,0 +1,496 @@
+import { useEffect, useRef, useState } from 'react';
+import { useLifeApp } from './app-context';
+import { EmptyState, PhotoThumb, SectionTitle } from './common';
+import { CATEGORIES } from '../../content/categories';
+import { SERIOUS_NOTE } from '../../content/categories';
+import { downloadText } from '../../core/download';
+import { APP_BUILD, APP_VERSION } from '../../core/version';
+import { setThemeMode, setThemePreset, THEME_MODES, THEME_PRESETS } from '../../core/theme';
+import { formatDateTime, todayKey } from '../../core/time';
+import type { CategoryId, ThemeMode, ThemePreset } from '../../core/v3/types';
+
+function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / 1024 / 1024).toFixed(2)} MB`;
+}
+
+export function MePage() {
+  const {
+    service,
+    state,
+    toast,
+    goLife,
+    goInspire,
+    openBootSettings,
+  } = useLifeApp();
+  const [nickname, setNickname] = useState(state.profile.nickname);
+  const [bio, setBio] = useState(state.profile.bio);
+  const [savingProfile, setSavingProfile] = useState(false);
+  const avatarInputRef = useRef<HTMLInputElement>(null);
+  const restoreInputRef = useRef<HTMLInputElement>(null);
+  const [exporting, setExporting] = useState(false);
+  const [importing, setImporting] = useState(false);
+
+  useEffect(() => {
+    setNickname(state.profile.nickname);
+    setBio(state.profile.bio);
+  }, [state.profile.nickname, state.profile.bio]);
+
+  const saveProfile = async () => {
+    setSavingProfile(true);
+    try {
+      await service.updateProfile({ nickname, bio });
+      toast('个人资料已保存');
+    } catch (error) {
+      toast(error instanceof Error ? error.message : '保存失败');
+    } finally {
+      setSavingProfile(false);
+    }
+  };
+
+  const changeAvatar = async (file: File | undefined) => {
+    if (!file) return;
+    try {
+      await service.setAvatar(file);
+      toast('头像已更新');
+    } catch (error) {
+      toast(error instanceof Error ? error.message : '头像更新失败');
+    }
+  };
+
+  const toggleInterest = async (id: CategoryId) => {
+    const current = state.profile.interests;
+    const next = current.includes(id) ? current.filter((x) => x !== id) : [...current, id];
+    try {
+      await service.updateProfile({ interests: next });
+    } catch (error) {
+      toast(error instanceof Error ? error.message : '偏好保存失败');
+    }
+  };
+
+  const changeThemeMode = async (mode: ThemeMode) => {
+    try {
+      await service.updatePreferences({ theme: mode });
+      if (typeof document !== 'undefined') setThemeMode(mode);
+      toast('主题已切换');
+    } catch (error) {
+      toast(error instanceof Error ? error.message : '主题切换失败');
+    }
+  };
+
+  const changeThemePreset = async (preset: ThemePreset) => {
+    try {
+      await service.updatePreferences({ themePreset: preset });
+      if (typeof document !== 'undefined') setThemePreset(preset);
+      toast('配色预设已切换');
+    } catch (error) {
+      toast(error instanceof Error ? error.message : '配色切换失败');
+    }
+  };
+
+  const exportData = async () => {
+    setExporting(true);
+    try {
+      const result = await service.exportBackup();
+      if (!result.ok || !result.json) {
+        toast(result.error ?? '导出失败');
+        return;
+      }
+      downloadText(`生活手帐3.0备份-${todayKey()}.json`, result.json, 'application/json');
+      toast(`备份已导出：${formatBytes(result.bytes ?? 0)}，含 ${result.imageCount ?? 0} 张图片`);
+    } catch (error) {
+      toast(error instanceof Error ? error.message : '导出失败');
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const importData = async (file: File | undefined) => {
+    if (!file) return;
+    if (file.size > 64 * 1024 * 1024) {
+      toast('文件超过 64 MB，无法作为备份导入');
+      return;
+    }
+    setImporting(true);
+    try {
+      const text = await file.text();
+      const result = await service.importBackup(text);
+      toast(result.message);
+    } catch (error) {
+      toast(error instanceof Error ? error.message : '导入失败');
+    } finally {
+      setImporting(false);
+      if (restoreInputRef.current) restoreInputRef.current.value = '';
+    }
+  };
+
+  const downloadLegacyBackup = async () => {
+    try {
+      const stored = await service.getLegacyBackup();
+      if (!stored) {
+        toast('没有找到旧版数据备份');
+        return;
+      }
+      downloadText(`生活手帐-旧版数据备份-${stored.savedAt.slice(0, 10)}.json`, stored.envelope, 'application/json');
+      toast('旧版数据备份已导出');
+    } catch (error) {
+      toast(error instanceof Error ? error.message : '旧版备份导出失败');
+    }
+  };
+
+  const historyItems = state.history.slice(0, 5);
+  const pool = service.contentPool();
+  const legacy = state.legacyReport;
+
+  return (
+    <div className="v3-page v3-me">
+      <section className="v3-page-head">
+        <div>
+          <p className="v3-kicker">ME · 我的</p>
+          <h1>把这里变成你的生活空间</h1>
+          <p className="v3-page-sub">个人资料、内容偏好、主题和数据管理都在这一页。</p>
+        </div>
+      </section>
+
+      <section className="card v3-profile-card">
+        <div className="v3-profile-top">
+          <div className="v3-avatar-wrap">
+            {state.profile.avatarImageId ? (
+              <PhotoThumb id={state.profile.avatarImageId} alt="我的头像" className="v3-avatar" />
+            ) : (
+              <span className="v3-avatar v3-avatar-placeholder" aria-hidden="true">
+                {state.profile.nickname.trim().slice(0, 1) || '生'}
+              </span>
+            )}
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => avatarInputRef.current?.click()}
+            >
+              换头像
+            </button>
+            {state.profile.avatarImageId && (
+              <button
+                type="button"
+                className="v3-text-danger"
+                onClick={() => {
+                  void service
+                    .setAvatar(null)
+                    .then(() => toast('头像已移除'))
+                    .catch((error) => toast(error instanceof Error ? error.message : '移除失败'));
+                }}
+              >
+                移除
+              </button>
+            )}
+            <input
+              ref={avatarInputRef}
+              type="file"
+              accept="image/*"
+              hidden
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                event.target.value = '';
+                void changeAvatar(file);
+              }}
+            />
+          </div>
+          <div className="v3-form v3-profile-form">
+            <label className="field">
+              <span>昵称</span>
+              <input
+                type="text"
+                maxLength={24}
+                value={nickname}
+                placeholder="想让首页怎么称呼你？"
+                onChange={(event) => setNickname(event.target.value)}
+              />
+            </label>
+            <label className="field">
+              <span>个人简介</span>
+              <textarea
+                rows={2}
+                maxLength={120}
+                value={bio}
+                placeholder="一句话介绍此刻的自己（可留空）"
+                onChange={(event) => setBio(event.target.value)}
+              />
+            </label>
+            <div>
+              <button type="button" className="btn btn-primary btn-sm" disabled={savingProfile} onClick={() => void saveProfile()}>
+                {savingProfile ? '保存中…' : '保存资料'}
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="card v3-pref-card">
+        <SectionTitle title="内容偏好" hint="选几个你感兴趣的类别，首页和灵感会优先推荐" />
+        <div className="v3-chip-wrap">
+          {CATEGORIES.map((cat) => {
+            const active = state.profile.interests.includes(cat.id);
+            return (
+              <button
+                key={cat.id}
+                type="button"
+                className={`chip${active ? ' on' : ''}`}
+                aria-pressed={active}
+                onClick={() => void toggleInterest(cat.id)}
+              >
+                {cat.name}
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      <div className="v3-me-grid">
+        <button type="button" className="card v3-entry-card" onClick={() => goLife('favorites')}>
+          <span className="v3-entry-ico" aria-hidden="true">★</span>
+          <div>
+            <strong>我的收藏</strong>
+            <small>{state.favorites.length} 条灵感、建议和主题</small>
+          </div>
+          <span aria-hidden="true">→</span>
+        </button>
+        <button type="button" className="card v3-entry-card" onClick={() => goInspire('recent')}>
+          <span className="v3-entry-ico" aria-hidden="true">◷</span>
+          <div>
+            <strong>浏览记录</strong>
+            <small>{state.history.length ? `最近浏览 ${state.history.length} 条` : '还没有浏览记录'}</small>
+          </div>
+          <span aria-hidden="true">→</span>
+        </button>
+      </div>
+
+      {historyItems.length > 0 && (
+        <section className="card v3-recent-mini">
+          <h3>最近看过</h3>
+          <ul>
+            {historyItems.map((h) => {
+              const item = pool.find((c) => c.id === h.contentId);
+              return (
+                <li key={h.contentId}>
+                  <span>{item?.title ?? '已失效的网络内容'}</span>
+                  <small>{formatDateTime(h.viewedAt)}</small>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
+
+      <section className="card v3-settings-card">
+        <SectionTitle title="通知与显示" hint="只在本机生效，不会发送系统推送" />
+        <label className="v3-switch-row">
+          <div>
+            <strong>每日内容提示</strong>
+            <small>每天打开应用时，在「今天」页显示一条内容已更新的提示。</small>
+          </div>
+          <input
+            type="checkbox"
+            checked={state.preferences.notifyDaily}
+            onChange={(event) => {
+              void service
+                .updatePreferences({ notifyDaily: event.target.checked })
+                .then(() => toast(event.target.checked ? '已打开每日内容提示' : '已关闭每日内容提示'))
+                .catch((error) => toast(error instanceof Error ? error.message : '保存失败'));
+            }}
+          />
+        </label>
+        <label className="v3-switch-row">
+          <div>
+            <strong>紧凑显示</strong>
+            <small>让卡片间距和字号更紧凑，适合想看更多内容时。</small>
+          </div>
+          <input
+            type="checkbox"
+            checked={state.preferences.displayDensity === 'compact'}
+            onChange={(event) => {
+              void service
+                .updatePreferences({ displayDensity: event.target.checked ? 'compact' : 'comfy' })
+                .then(() => toast(event.target.checked ? '已切换为紧凑显示' : '已恢复舒展显示'))
+                .catch((error) => toast(error instanceof Error ? error.message : '保存失败'));
+            }}
+          />
+        </label>
+      </section>
+
+      <section className="card v3-settings-card">
+        <SectionTitle title="主题与配色" hint="和现有主题体系保持一致" />
+        <div className="v3-setting-block">
+          <span className="v3-setting-label">深浅模式</span>
+          <div className="v3-chip-wrap">
+            {THEME_MODES.map((mode) => (
+              <button
+                key={mode.id}
+                type="button"
+                className={`chip${state.preferences.theme === mode.id ? ' on' : ''}`}
+                onClick={() => void changeThemeMode(mode.id)}
+              >
+                {mode.label}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="v3-setting-block">
+          <span className="v3-setting-label">配色预设</span>
+          <div className="v3-preset-grid">
+            {THEME_PRESETS.map((preset) => (
+              <button
+                key={preset.id}
+                type="button"
+                className={`v3-preset-btn${state.preferences.themePreset === preset.id ? ' on' : ''}`}
+                onClick={() => void changeThemePreset(preset.id)}
+              >
+                <strong>{preset.label}</strong>
+                <small>{preset.desc}</small>
+              </button>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section className="card v3-settings-card">
+        <SectionTitle title="网络灵感源" hint="内置精选始终可用，联网时再补充新内容" />
+        <label className="v3-switch-row">
+          <div>
+            <strong>联网更新灵感内容</strong>
+            <small>读取公开的静态 JSON 内容源；失败或断网时自动使用本地缓存和内置内容。</small>
+          </div>
+          <input
+            type="checkbox"
+            checked={state.preferences.networkEnabled}
+            onChange={(event) => {
+              void service
+                .updatePreferences({ networkEnabled: event.target.checked })
+                .then(() => toast(event.target.checked ? '已开启联网更新' : '已关闭联网更新'))
+                .catch((error) => toast(error instanceof Error ? error.message : '保存失败'));
+            }}
+          />
+        </label>
+        <dl className="v3-meta-list">
+          <div>
+            <dt>内容源</dt>
+            <dd>{state.networkStatus.sourceName}</dd>
+          </div>
+          <div>
+            <dt>数据地址</dt>
+            <dd className="v3-break">{state.preferences.feedUrl || 'content/feed.json'}</dd>
+          </div>
+          <div>
+            <dt>最近状态</dt>
+            <dd>
+              {state.networkStatus.lastError || state.networkStatus.lastResult}
+              {state.networkStatus.lastFetchedAt ? ` · ${formatDateTime(state.networkStatus.lastFetchedAt)}` : ''}
+            </dd>
+          </div>
+        </dl>
+        <div className="v3-setting-actions">
+          <button
+            type="button"
+            className="btn btn-sm"
+            disabled={state.networkStatus.loading}
+            onClick={() => {
+              void service
+                .refreshNetwork()
+                .then((result) => toast(result.message))
+                .catch((error) => toast(error instanceof Error ? error.message : '刷新失败'));
+            }}
+          >
+            {state.networkStatus.loading ? '刷新中…' : '刷新网络内容'}
+          </button>
+          <span className="v3-soft-tip">内容源使用同源静态 JSON，不需要也不会在前端保存任何密钥。</span>
+        </div>
+      </section>
+
+      <section className="card v3-settings-card">
+        <SectionTitle title="数据与备份" hint="个人生活数据默认只保存在这台设备" />
+        <div className="v3-setting-actions">
+          <button type="button" className="btn btn-primary btn-sm" disabled={exporting} onClick={() => void exportData()}>
+            {exporting ? '正在生成备份…' : '导出个人数据备份'}
+          </button>
+          <button
+            type="button"
+            className="btn btn-sm"
+            disabled={importing}
+            onClick={() => restoreInputRef.current?.click()}
+          >
+            {importing ? '正在恢复…' : '从备份恢复数据'}
+          </button>
+          <input
+            ref={restoreInputRef}
+            type="file"
+            accept="application/json,.json"
+            hidden
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              void importData(file);
+            }}
+          />
+        </div>
+        <p className="v3-soft-tip">
+          备份包含个人资料、生活片段与图片、收藏、心愿、生活清单、足迹记录和设置；导出前会检查 64 MB 体积上限，导入前会校验结构并在失败时回滚。
+        </p>
+
+        <div className="v3-legacy-box">
+          <h3>旧版数据归档</h3>
+          {legacy ? (
+            <p className="v3-soft-tip">{legacy.message}</p>
+          ) : (
+            <EmptyState title="没有旧版数据记录" hint="如果这台设备从未安装过旧版，3.0 会直接从空白个人空间开始。" />
+          )}
+          {legacy?.backedUpKeys ? (
+            <p className="v3-soft-tip">
+              归档时间 {formatDateTime(legacy.at)} · 本地键 {legacy.backedUpKeys} 个 · 旧照片 {legacy.backedUpPhotos} 张
+              {legacy.backedUpNativeFiles ? ` · 本机镜像 ${legacy.backedUpNativeFiles} 个` : ''} · 校验码 {legacy.backupChecksum}
+            </p>
+          ) : null}
+          {state.legacyBackupAvailable && (
+            <button type="button" className="btn btn-sm" onClick={() => void downloadLegacyBackup()}>
+              下载旧版数据备份
+            </button>
+          )}
+        </div>
+      </section>
+
+      <section className="card v3-settings-card">
+        <SectionTitle title="隐私说明" />
+        <ul className="v3-privacy-list">
+          <li>个人资料、照片、生活片段、收藏、心愿和清单默认只保存在本机 IndexedDB，不上传到第三方。</li>
+          <li>网络内容只请求内容源 JSON，不上传你的私人照片或生活记录。</li>
+          <li>不提供社区、公开主页、聊天或云同步功能。</li>
+          <li>{SERIOUS_NOTE}</li>
+        </ul>
+      </section>
+
+      <section className="card v3-settings-card">
+        <SectionTitle title="启动画面与关于" />
+        <div className="v3-setting-actions">
+          <button type="button" className="btn btn-sm" onClick={openBootSettings}>
+            启动动画设置
+          </button>
+        </div>
+        <dl className="v3-meta-list">
+          <div>
+            <dt>应用</dt>
+            <dd>Life Handbook 3.0 · 生活手帐</dd>
+          </div>
+          <div>
+            <dt>版本</dt>
+            <dd>
+              {APP_VERSION}（{APP_BUILD}）
+            </dd>
+          </div>
+          <div>
+            <dt>定位</dt>
+            <dd>生活方式型个人生活空间：把普通日子，过得更有意思。</dd>
+          </div>
+        </dl>
+        <p className="v3-soft-tip">启动动画、离线缓存、主题和手帐视觉沿用原有能力。</p>
+      </section>
+    </div>
+  );
+}

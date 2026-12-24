@@ -1,0 +1,330 @@
+// 3.0 备份结构校验：恢复前检查 schemaVersion、实体字段、图片数据与引用关系。
+import { base64ToBytes } from './images';
+import { isValidDateKey } from '../time';
+import type {
+  AppPreferences,
+  BackupFile,
+  BackupImage,
+  BrowseHistory,
+  ChallengeProgress,
+  ContentCollection,
+  DailyIntent,
+  DailyMood,
+  DailySkip,
+  FavoriteSourceType,
+  LifeMoment,
+  LifestyleList,
+  LifestyleListItem,
+  ListCategory,
+  MoodId,
+  UserProfile,
+  WishCategory,
+  Wishlist,
+} from './types';
+import {
+  CATEGORY_IDS,
+  LIST_CATEGORIES,
+  MOOD_IDS,
+  WISH_CATEGORIES,
+} from './types';
+
+export const BACKUP_KIND = 'life-handbook-backup';
+export const BACKUP_SCHEMA_VERSION = 3;
+export const MAX_BACKUP_BYTES = 64 * 1024 * 1024;
+
+type Obj = Record<string, unknown>;
+const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
+const isStr = (v: unknown): v is string => typeof v === 'string';
+const isNonEmpty = (v: unknown): v is string => typeof v === 'string' && v.trim().length > 0;
+const isIso = (v: unknown): v is string => typeof v === 'string' && !Number.isNaN(new Date(v).getTime());
+const isTheme = (v: unknown): boolean => v === 'auto' || v === 'light' || v === 'dark';
+const isPreset = (v: unknown): boolean => v === 'aurora' || v === 'nebula' || v === 'daylight';
+const isMood = (v: unknown): v is MoodId => typeof v === 'string' && (MOOD_IDS as string[]).includes(v);
+const isWishCat = (v: unknown): v is WishCategory =>
+  typeof v === 'string' && WISH_CATEGORIES.some((c) => c.id === v);
+const isListCat = (v: unknown): v is ListCategory =>
+  typeof v === 'string' && LIST_CATEGORIES.some((c) => c.id === v);
+const isFavoriteType = (v: unknown): v is FavoriteSourceType =>
+  v === 'content' || v === 'theme' || v === 'advice';
+
+const ok = (backup: BackupFile) => ({ ok: true as const, backup });
+const fail = (error: string) => ({ ok: false as const, error });
+
+export function isBackupFile(raw: unknown): raw is BackupFile {
+  return isObj(raw) && raw.kind === BACKUP_KIND;
+}
+
+/** 严格但给出可读错误：导入失败时不改动现有数据。 */
+export function validateBackupFile(raw: unknown): ReturnType<typeof ok> | ReturnType<typeof fail> {
+  if (!isObj(raw)) return fail('备份文件不是有效 JSON 对象');
+  if (raw.kind !== BACKUP_KIND) return fail('这不是 Life Handbook 3.0 的备份文件');
+  if (raw.schemaVersion !== BACKUP_SCHEMA_VERSION) {
+    return fail(`备份版本 ${String(raw.schemaVersion)} 与当前 3.0 不兼容`);
+  }
+  if (!isIso(raw.exportedAt)) return fail('备份缺少有效的导出时间');
+  if (!isStr(raw.appVersion)) return fail('备份缺少应用版本');
+  if (!isObj(raw.data)) return fail('备份缺少数据体');
+  const d = raw.data;
+
+  // profile
+  if (!isObj(d.profile) || d.profile.id !== 'me') return fail('个人资料结构不正确');
+  const p = d.profile;
+  if (
+    !isStr(p.nickname) ||
+    !isStr(p.bio) ||
+    !(p.avatarImageId === null || isStr(p.avatarImageId)) ||
+    !Array.isArray(p.interests) ||
+    !p.interests.every((i) => typeof i === 'string' && (CATEGORY_IDS as string[]).includes(i)) ||
+    !isIso(p.updatedAt)
+  ) {
+    return fail('个人资料字段不正确');
+  }
+  const profile = p as unknown as UserProfile;
+
+  // preferences
+  if (!isObj(d.preferences) || d.preferences.id !== 'app') return fail('设置结构不正确');
+  const prefRaw = d.preferences;
+  if (
+    !isTheme(prefRaw.theme) ||
+    !isPreset(prefRaw.themePreset) ||
+    typeof prefRaw.notifyDaily !== 'boolean' ||
+    (prefRaw.displayDensity !== 'comfy' && prefRaw.displayDensity !== 'compact') ||
+    typeof prefRaw.networkEnabled !== 'boolean' ||
+    !isStr(prefRaw.feedUrl) ||
+    !isIso(prefRaw.updatedAt)
+  ) {
+    return fail('设置字段不正确');
+  }
+  const preferences = prefRaw as unknown as AppPreferences;
+
+  // images
+  if (!Array.isArray(d.images)) return fail('备份缺少图片列表');
+  const images: BackupImage[] = [];
+  const imageIds = new Set<string>();
+  for (const img of d.images) {
+    if (!isObj(img) || !isNonEmpty(img.id) || !isNonEmpty(img.mime) || !isStr(img.dataBase64)) {
+      return fail('图片数据不完整');
+    }
+    if (imageIds.has(img.id)) return fail('图片 ID 重复');
+    try {
+      const bytes = base64ToBytes(img.dataBase64);
+      if (!bytes.length) return fail('存在空图片数据');
+    } catch {
+      return fail(`图片 ${img.id} 数据损坏`);
+    }
+    imageIds.add(img.id);
+    images.push({ id: img.id, mime: img.mime, dataBase64: img.dataBase64 });
+  }
+
+  const checkImageRef = (id: unknown, allowNull = true): boolean => {
+    if (id === null && allowNull) return true;
+    return typeof id === 'string' && imageIds.has(id);
+  };
+
+  if (profile.avatarImageId && !imageIds.has(profile.avatarImageId)) {
+    return fail('头像引用的图片不存在');
+  }
+
+  const uniqueIds = (items: unknown[]): Set<string> | null => {
+    const set = new Set<string>();
+    for (const row of items) {
+      if (!isObj(row) || !isNonEmpty(row.id)) return null;
+      if (set.has(row.id)) return null;
+      set.add(row.id);
+    }
+    return set;
+  };
+
+  // moments
+  if (!Array.isArray(d.moments)) return fail('备份缺少生活片段列表');
+  const momentIds = uniqueIds(d.moments);
+  if (!momentIds) return fail('生活片段记录缺少 ID 或 ID 重复');
+  for (const row of d.moments) {
+    const m = row as Obj;
+    if (
+      !isStr(m.text) ||
+      !Array.isArray(m.imageIds) ||
+      !m.imageIds.every((id) => checkImageRef(id, false)) ||
+      !(m.mood === null || isMood(m.mood)) ||
+      !Array.isArray(m.tags) ||
+      !m.tags.every(isStr) ||
+      !isValidDateKey(m.date) ||
+      !isIso(m.createdAt) ||
+      !isIso(m.updatedAt)
+    ) {
+      return fail('生活片段字段不正确');
+    }
+    if (!m.text.trim() && m.imageIds.length === 0) return fail('生活片段既没有文字也没有图片');
+  }
+  const moments = d.moments as unknown as LifeMoment[];
+
+  // wishes
+  if (!Array.isArray(d.wishes)) return fail('备份缺少心愿清单');
+  const wishIds = uniqueIds(d.wishes);
+  if (!wishIds) return fail('心愿记录缺少 ID 或 ID 重复');
+  for (const row of d.wishes) {
+    const w = row as Obj;
+    if (
+      !isNonEmpty(w.title) ||
+      !isWishCat(w.category) ||
+      !checkImageRef(w.imageId) ||
+      !isStr(w.note) ||
+      !(w.targetDate === null || isValidDateKey(w.targetDate)) ||
+      typeof w.done !== 'boolean' ||
+      !(w.completedAt === null || isIso(w.completedAt)) ||
+      !(w.linkedFavoriteId === null || isStr(w.linkedFavoriteId)) ||
+      !isIso(w.createdAt) ||
+      !isIso(w.updatedAt)
+    ) {
+      return fail('心愿字段不正确');
+    }
+  }
+  const wishes = d.wishes as unknown as Wishlist[];
+
+  // lists & listItems
+  if (!Array.isArray(d.lists)) return fail('备份缺少生活清单');
+  const listIds = uniqueIds(d.lists);
+  if (!listIds) return fail('生活清单记录缺少 ID 或 ID 重复');
+  for (const row of d.lists) {
+    const l = row as Obj;
+    if (!isNonEmpty(l.name) || !isListCat(l.category) || !isIso(l.createdAt) || !isIso(l.updatedAt)) {
+      return fail('生活清单字段不正确');
+    }
+  }
+  const lists = d.lists as unknown as LifestyleList[];
+  if (!Array.isArray(d.listItems)) return fail('备份缺少清单项目');
+  const itemIds = uniqueIds(d.listItems);
+  if (!itemIds) return fail('清单项目缺少 ID 或 ID 重复');
+  for (const row of d.listItems) {
+    const it = row as Obj;
+    if (
+      !isStr(it.listId) ||
+      !listIds.has(it.listId) ||
+      !isNonEmpty(it.text) ||
+      typeof it.done !== 'boolean' ||
+      typeof it.order !== 'number' ||
+      !Number.isFinite(it.order) ||
+      !isIso(it.createdAt) ||
+      !isIso(it.updatedAt)
+    ) {
+      return fail('清单项目字段不正确');
+    }
+  }
+  const listItems = d.listItems as unknown as LifestyleListItem[];
+
+  // favorites
+  if (!Array.isArray(d.favorites)) return fail('备份缺少收藏列表');
+  const favIds = uniqueIds(d.favorites);
+  if (!favIds) return fail('收藏记录缺少 ID 或 ID 重复');
+  for (const row of d.favorites) {
+    const f = row as Obj;
+    if (!isFavoriteType(f.sourceType) || !isNonEmpty(f.sourceId) || !isIso(f.savedAt) || !isObj(f.snapshot)) {
+      return fail('收藏字段不正确');
+    }
+    const s = f.snapshot;
+    if (
+      !isStr(s.title) ||
+      !isStr(s.summary) ||
+      !isStr(s.body) ||
+      !Array.isArray(s.tags) ||
+      !s.tags.every(isStr) ||
+      !isStr(s.sourceName) ||
+      !(s.category === undefined || (typeof s.category === 'string' && (CATEGORY_IDS as string[]).includes(s.category))) ||
+      !(s.sourceUrl === undefined || isStr(s.sourceUrl)) ||
+      !(s.updatedAt === undefined || isStr(s.updatedAt)) ||
+      !(s.cover === undefined || isStr(s.cover))
+    ) {
+      return fail('收藏快照字段不正确');
+    }
+  }
+  const favorites = d.favorites as unknown as ContentCollection[];
+
+  // history
+  if (!Array.isArray(d.history)) return fail('备份缺少浏览记录');
+  for (const row of d.history) {
+    if (!isObj(row) || !isNonEmpty(row.contentId) || !isIso(row.viewedAt)) return fail('浏览记录字段不正确');
+  }
+  const history = d.history as unknown as BrowseHistory[];
+
+  // challenges
+  if (!Array.isArray(d.challengeState)) return fail('备份缺少挑战记录');
+  for (const row of d.challengeState) {
+    if (!isObj(row) || !isNonEmpty(row.challengeId) || typeof row.joined !== 'boolean') {
+      return fail('挑战记录字段不正确');
+    }
+    if (!(row.joinedAt === null || isIso(row.joinedAt))) return fail('挑战记录时间不正确');
+    if (!Array.isArray(row.completions) || !row.completions.every(isValidDateKey)) {
+      return fail('挑战完成记录不正确');
+    }
+  }
+  const challengeState = d.challengeState as unknown as ChallengeProgress[];
+
+  // intents
+  if (!Array.isArray(d.intents)) return fail('备份缺少今日想做的事');
+  for (const row of d.intents) {
+    if (
+      !isObj(row) ||
+      !isNonEmpty(row.id) ||
+      !isValidDateKey(row.date) ||
+      !isStr(row.text) ||
+      !row.text.trim() ||
+      typeof row.done !== 'boolean' ||
+      !isIso(row.createdAt)
+    ) {
+      return fail('今日想做的事字段不正确');
+    }
+  }
+  const intents = d.intents as unknown as DailyIntent[];
+
+  // dailyMoods
+  if (!Array.isArray(d.dailyMoods)) return fail('备份缺少心情记录');
+  for (const row of d.dailyMoods) {
+    if (!isObj(row) || !isValidDateKey(row.date) || !isMood(row.mood) || !isIso(row.updatedAt)) {
+      return fail('心情记录字段不正确');
+    }
+  }
+  const dailyMoods = d.dailyMoods as unknown as DailyMood[];
+
+  // dailySkips
+  if (!Array.isArray(d.dailySkips)) return fail('备份缺少每日跳过记录');
+  for (const row of d.dailySkips) {
+    if (
+      !isObj(row) ||
+      !isStr(row.id) ||
+      !isValidDateKey(row.date) ||
+      (row.kind !== 'content' && row.kind !== 'advice' && row.kind !== 'theme') ||
+      !Array.isArray(row.skippedIds) ||
+      !row.skippedIds.every(isStr)
+    ) {
+      return fail('每日跳过记录字段不正确');
+    }
+  }
+  const dailySkips = d.dailySkips as unknown as DailySkip[];
+
+  const backup: BackupFile = {
+    kind: BACKUP_KIND,
+    schemaVersion: BACKUP_SCHEMA_VERSION,
+    appVersion: raw.appVersion,
+    exportedAt: raw.exportedAt,
+    data: {
+      profile,
+      moments,
+      favorites,
+      wishes,
+      lists,
+      listItems,
+      history,
+      challengeState,
+      preferences,
+      intents,
+      dailyMoods,
+      dailySkips,
+      images,
+    },
+  };
+  return ok(backup);
+}
+
+export function backupByteLength(text: string): number {
+  return new TextEncoder().encode(text).length;
+}

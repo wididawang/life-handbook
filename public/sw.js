@@ -13,6 +13,12 @@ const CORE_OPTIONAL = [
   './icon-512.png',
   './icon-maskable-512.png',
   './favicon-32.png',
+  './covers/style.svg',
+  './covers/food.svg',
+  './covers/city.svg',
+  './covers/home.svg',
+  './covers/growth.svg',
+  './covers/emotion.svg',
 ];
 
 async function putAll(cache, urls, label, required = false) {
