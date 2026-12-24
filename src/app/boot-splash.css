@@ -163,6 +163,18 @@
   pointer-events: none;
 }
 
+.boot-version-tag {
+  position: absolute;
+  right: 2.4%;
+  bottom: 2.2%;
+  font-family: 'Segoe UI', 'PingFang SC', sans-serif;
+  font-size: clamp(9px, 0.95vw, 14px);
+  line-height: 1;
+  letter-spacing: 0.04em;
+  color: rgb(232 224 242 / 0.42);
+  pointer-events: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .boot-video {
     transition-duration: 0.01s;

@@ -65,18 +65,20 @@ async function precache() {
 }
 
 self.addEventListener('install', (event) => {
-  // 不直接 skipWaiting：等用户点「刷新」再接管。
+  // 预缓存成功后直接接管（新版本不需要用户手动点刷新）；任何资源失败则放弃本次安装、保留旧缓存。
   event.waitUntil(
-    precache().catch(async (error) => {
-      console.warn('[sw] 预缓存失败，放弃这次安装；旧缓存保持不动', String(error));
-      try {
-        // 只清本次构建的新缓存；旧版本的缓存绝不碰。
-        await caches.delete(CACHE_VERSION);
-      } catch {
-        // 清理失败也要让安装失败，不能激活半残版本。
-      }
-      throw error;
-    }),
+    precache()
+      .then(() => self.skipWaiting())
+      .catch(async (error) => {
+        console.warn('[sw] 预缓存失败，放弃这次安装；旧缓存保持不动', String(error));
+        try {
+          // 只清本次构建的新缓存；旧版本的缓存绝不碰。
+          await caches.delete(CACHE_VERSION);
+        } catch {
+          // 清理失败也要让安装失败，不能激活半残版本。
+        }
+        throw error;
+      }),
   );
 });
 
@@ -107,13 +109,17 @@ self.addEventListener('fetch', (event) => {
   // 知识包和构建清单要拿最新版，直接走网络。
   if (url.pathname.endsWith('/plan-kb.json') || url.pathname.endsWith('/health-kb.json') || url.pathname.endsWith('/precache-manifest.json')) return;
 
-  // 启动动画视频不经过 Service Worker：Safari 对 SW 转发的 Range 视频请求支持不稳，
-  // 直接交给浏览器原生媒体栈加载；离线时加载失败会由 BootSplash 直接放行进入首页。
-  if (url.pathname.endsWith('/boot/aemeath_startup.mp4') || url.pathname.endsWith('/boot/aemeath_startup-mobile.mp4')) return;
+  // 启动动画视频与逐帧兜底图片不经过 Service Worker：Safari 对 SW 转发的 Range 视频/大图支持不稳，
+  // 直接交给浏览器原生加载与缓存；离线时加载失败会由 BootSplash 直接放行进入首页。
+  if (
+    url.pathname.endsWith('/boot/aemeath_startup.mp4') ||
+    url.pathname.endsWith('/boot/aemeath_startup-mobile.mp4') ||
+    url.pathname.includes('/boot/boot-frames-')
+  ) return;
 
   if (request.mode === 'navigate') {
     event.respondWith(
-      fetch(request)
+      fetch(request, { cache: 'no-store' })
         .then((response) => {
           if (!response.ok) throw new Error(`navigation ${response.status}`);
           const copy = response.clone();

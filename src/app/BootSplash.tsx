@@ -6,25 +6,31 @@
 import { Component, useCallback, useEffect, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { loadBootConfig, type BootConfig } from './bootConfig';
+import { APP_VERSION } from '../core/version';
 import './boot-splash.css';
 
 /** 原片 7.5 秒，按倍速换算兜底超时 */
 const CLIP_DURATION_S = 7.5;
-/** 逐帧兜底：与 public/boot/boot-frames-*.webp 的抽帧规格一致 */
-const FRAME_FPS = 15;
-const FRAME_TOTAL = 114;
+/** 逐帧动画：与 public/boot/boot-frames-*.jpg 的抽帧规格一致 */
+const FRAME_FPS = 20;
+const FRAME_TOTAL = 151;
 const FRAME_W = 480;
 const FRAME_H = 270;
 const SHEET_COLS = 5;
 const FRAME_PER_SHEET = 60;
+const FRAME_SHEETS = ['boot-frames-1.jpg', 'boot-frames-2.jpg', 'boot-frames-3.jpg'];
 
-function pickVideoSrc(): string {
-  const base = import.meta.env.BASE_URL;
-  const smallScreen =
+/** 手机/小屏直接走逐帧 Canvas，不依赖浏览器视频自动播放；桌面仍播 4K 原片视频。 */
+function isSmallScreen(): boolean {
+  return (
     typeof window !== 'undefined' &&
     typeof window.matchMedia === 'function' &&
-    window.matchMedia('(max-width: 900px)').matches;
-  return `${base}boot/${smallScreen ? 'aemeath_startup-mobile.mp4' : 'aemeath_startup.mp4'}`;
+    window.matchMedia('(max-width: 1024px)').matches
+  );
+}
+
+function pickVideoSrc(): string {
+  return `${import.meta.env.BASE_URL}boot/aemeath_startup.mp4`;
 }
 
 interface Props {
@@ -34,7 +40,8 @@ interface Props {
 function SplashInner({ onDone }: Props) {
   const [config] = useState<BootConfig>(loadBootConfig);
   const [leaving, setLeaving] = useState(false);
-  const [fallback, setFallback] = useState(false);
+  const [frameMode] = useState<boolean>(() => isSmallScreen());
+  const [fallback, setFallback] = useState<boolean>(() => isSmallScreen());
   const hostRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
@@ -96,8 +103,9 @@ function SplashInner({ onDone }: Props) {
   }, [skipActive]);
 
   // 播放原片：监听 ended / error，任何加载或解码失败都切到逐帧兜底；二次挂载会重新播放。
+  // 手机/小屏不走视频（直接 Canvas 逐帧），避免 iOS 主屏幕 PWA 的视频自动播放限制。
   useEffect(() => {
-    if (!skipActive) return;
+    if (!skipActive || frameMode) return;
     const video = hostRef.current?.querySelector('video') ?? null;
     if (!video) return;
     let cancelled = false;
@@ -165,9 +173,9 @@ function SplashInner({ onDone }: Props) {
       document.removeEventListener('visibilitychange', onForeground);
       video.pause();
     };
-  }, [skipActive, finish, startFallback, config.playbackRate]);
+  }, [skipActive, frameMode, finish, startFallback, config.playbackRate]);
 
-  // 逐帧 Canvas 兜底动画：两张精灵图（各 5×12 格，480×270），按 15fps 播放 7.5 秒。
+  // 逐帧 Canvas 动画（手机/小屏主路径，桌面视频失败时也走这里）：三张 JPEG 精灵图（各 5×12 格，480×270），按 20fps 播放 7.5 秒。
   useEffect(() => {
     if (!fallback || !skipActive) return;
     const canvas = canvasRef.current;
@@ -178,10 +186,10 @@ function SplashInner({ onDone }: Props) {
     }
     let cancelled = false;
     const base = import.meta.env.BASE_URL;
-    const sheets = [`${base}boot/boot-frames-1.webp`, `${base}boot/boot-frames-2.webp`].map((src) => {
+    const sheets = FRAME_SHEETS.map((name) => {
       const img = new Image();
       img.decoding = 'async';
-      img.src = src;
+      img.src = `${base}boot/${name}`;
       return img;
     });
     sheets[0].onerror = () => {
@@ -197,22 +205,24 @@ function SplashInner({ onDone }: Props) {
         return;
       }
       let index = Math.min(FRAME_TOTAL - 1, Math.floor(elapsed * FRAME_FPS));
-      const sheetIndex = index >= FRAME_PER_SHEET ? 1 : 0;
-      let img = sheets[sheetIndex];
+      let sheetIndex = Math.floor(index / FRAME_PER_SHEET);
       const ready = (im: HTMLImageElement): boolean => im.complete && im.naturalWidth > 0;
-      if (!ready(img) && sheetIndex === 1 && ready(sheets[0])) {
-        index = FRAME_PER_SHEET - 1;
-        img = sheets[0];
-      }
-      if (!ready(img)) {
-        raf = window.requestAnimationFrame(draw);
-        return;
+      if (!ready(sheets[sheetIndex])) {
+        // 后面的精灵图还没加载完：先用已就绪的最后一张，避免黑屏或跳帧。
+        let prev = sheetIndex - 1;
+        while (prev >= 0 && !ready(sheets[prev])) prev--;
+        if (prev < 0) {
+          raf = window.requestAnimationFrame(draw);
+          return;
+        }
+        sheetIndex = prev;
+        index = (prev + 1) * FRAME_PER_SHEET - 1;
       }
       if (start === null) start = now;
       const local = index % FRAME_PER_SHEET;
       const sx = (local % SHEET_COLS) * FRAME_W;
       const sy = Math.floor(local / SHEET_COLS) * FRAME_H;
-      ctx.drawImage(img, sx, sy, FRAME_W, FRAME_H, 0, 0, FRAME_W, FRAME_H);
+      ctx.drawImage(sheets[sheetIndex], sx, sy, FRAME_W, FRAME_H, 0, 0, FRAME_W, FRAME_H);
       raf = window.requestAnimationFrame(draw);
     };
     raf = window.requestAnimationFrame(draw);
@@ -244,8 +254,10 @@ function SplashInner({ onDone }: Props) {
 
   const title = config.title.trim();
   const skipHint = config.skipHint.trim();
-  // 原始 HTML 写法确保 muted / playsinline 在元素插入前就是真实特性，iOS 主屏幕 PWA 才会允许自动播放。
-  const videoHtml = `<video class="boot-video-el" src="${pickVideoSrc()}" muted autoplay playsinline webkit-playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>`;
+  // 桌面端才创建 video；手机/小屏走 Canvas 逐帧，不请求 4K/1080p 视频。
+  const videoHtml = frameMode
+    ? ''
+    : `<video class="boot-video-el" src="${pickVideoSrc()}" muted autoplay playsinline webkit-playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>`;
   const stageStyle = {
     '--boot-title-scale': String(config.titleScale),
   } as CSSProperties;
@@ -286,6 +298,7 @@ function SplashInner({ onDone }: Props) {
           <i className="boot-glow" />
         </div>
         {config.showSkipHint && skipHint ? <span className="boot-skip-text">{skipHint}</span> : null}
+        <span className="boot-version-tag">v{APP_VERSION}</span>
       </div>
     </div>
   );

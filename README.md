@@ -8,18 +8,19 @@
 
 ## 当前版本
 
-当前版本：**3.0.6**（Android `versionCode 63`）。版本号唯一来源是 `src/core/version.ts` 的 `APP_VERSION`；`package.json` 的 `version` 与 `android/app/build.gradle` 的 `versionName` 必须与它一致（`src/core/version.test.ts` 在 `npm test` 里校验）。`docs/last-version.json` 记录最近一次**已发布**版本（3.0.6 / 63）。
+当前版本：**3.0.7**（Android `versionCode 64`）。版本号唯一来源是 `src/core/version.ts` 的 `APP_VERSION`；`package.json` 的 `version` 与 `android/app/build.gradle` 的 `versionName` 必须与它一致（`src/core/version.test.ts` 在 `npm test` 里校验）。`docs/last-version.json` 记录最近一次**已发布**版本（3.0.7 / 64）。
 
-验证基线（2026-12-24，v3.0.6，Node v22.23.2）：
+验证基线（2026-12-24，v3.0.7，Node v22.23.2）：
 
 - `npm run typecheck`：0 error
 - `npm run lint`：0 error / 0 warning
 - `npm test`：11 个测试文件，81 个用例全部通过（新增 `home.test.ts` 22 个：待办 / 日程 / 日历 / 购物 / 首页聚合 / 备份兼容）
-- `npm run build`：成功（Vite 6.4.6，75 modules；输出 `assets/index-u8F5NTtc.js`、`assets/index-C_2JEfvz.css` 等）
+- `npm run build`：成功（Vite 6.4.6，75 modules；输出 `assets/index-CZ_9aurt.js`、`assets/index-C_2JEfvz.css` 等）
 - `npm run check:precache`：通过（清单 4 项、入口 6 项本地资源全部 HEAD 200）
 - `node scripts/e2e/smoke.mjs`：79 项全部通过（首页工作台全流程、日历三视图、购物清单、PWA 安装条件、SW 接管、离线重开与离线新增待办、IndexedDB v1→v2 升级数据不丢）
+- 启动动画浏览器实测：9 项通过（手机 390×844 无 video、Canvas 直接出帧且 3 秒后画面明显变化、约 8.0 秒播完进首页、Esc 跳过、无报错；桌面 1280×800 仍播 4K 视频不触发逐帧；桌面视频被拒可切逐帧）
 - 视觉自检（`node scripts/visual/run.mjs --shots`）：4 栏 × 320/390 × 深浅主题 + 1 专项共 17 用例，横向溢出 0、裁切 0
-- Android：`npx cap sync android` 成功；`dist/` 28 个文件与 `android/app/src/main/assets/public/` 对应文件 SHA-256 全部一致（Android 目录另有 Capacitor 生成的 `cordova.js`、`cordova_plugins.js` 2 个额外文件）
+- Android：`npx cap sync android` 成功；`dist/` 26 个文件与 `android/app/src/main/assets/public/` 对应文件 SHA-256 全部一致（Android 目录另有 Capacitor 生成的 `cordova.js`、`cordova_plugins.js` 2 个额外文件）
 
 各段历史轮次里的测试数字（如 0.16.x 的 268 用例 / 29 项 smoke / 51 视觉用例）都是旧版快照，3.0 以本节为准。首页改造详细报告见 `docs/v3.0.6-home-workbench-report.md`，3.0.0 初始架构报告见 `docs/v3.0-delivery-report.md`。
 
@@ -54,18 +55,17 @@
 - 备份格式：`{ kind: 'life-handbook-backup', schemaVersion: 3, exportedAt, data }`；3.0.6 起 `data` 增加 `todos` / `events`（旧备份缺失时按空数组导入）；导出前 64 MB 体积检查；导入严格校验 schema、结构与图片引用，先建当前数据保护点，失败回滚，不部分成功。
 - 旧版数据（`lc_*` 业务 localStorage 键与 IndexedDB `lc-photos`）在 3.0 首次启动时：先完整读取 → 写入新库 `meta.legacyBackup` 并做校验和回读 → 校验通过才清理旧业务数据；保留主题、安装提示与运行恢复键（`lc_theme_v1`、`lc_theme_preset_v1`、`lc_install_asked_v1`、`lc_chunk_reload_v1`）。旧线稿版启动配置 `lc_boot_cfg_v1` 已废弃，按旧数据归档后清理，并在读取新启动配置时兜底删除。旧数据不迁移进新产品，3.0 从空白个人空间 + 内置内容开始。备份失败时绝不清理旧数据。
 
-## 启动动画（3.0.5 视频版 + 逐帧兜底）
+## 启动动画（3.0.7 手机逐帧主路径 + 桌面 4K 视频）
 
 - 按用户要求整体替换为冷却塔项目同款的启动动画：原版 4K 60fps `public/boot/aemeath_startup.mp4`（7.5 秒，89,263,739 字节，SHA-256 `26c506c078862d059fa8736ffe23c93e3a568ae25de4afe98768899a4ed9f7e9`，来源见 `docs/boot-splash-license.txt`）。
-- 手机/小屏（视口宽度 ≤ 900px）自动改播同一影片的 **1080p H.264** 版本 `public/boot/aemeath_startup-mobile.mp4`（2.23 MB，1920×1080 60fps，faststart），桌面仍播 4K 原片；画面、时长、遮罩和标题位置一致。
-- `<video>` 由原始 HTML 创建，`muted` / `autoplay` / `playsinline` / `webkit-playsinline` 特性在插入 DOM 前就存在，满足 iOS Safari 与主屏幕 PWA 的自动播放策略。
-- 启动动画**每次打开都播**，不再因系统「减少动效」跳过（自动化测试浏览器仍直接跳过）；点击任意处或按 Esc 仍可跳过，视频结束自动淡出进入应用；关闭开关、加载/解码失败、硬超时都会直接放行到业务界面，不会卡死。
-- 视频请求不经过 Service Worker（Safari 对 SW 转发的 Range 视频支持不稳），直接交给浏览器原生媒体栈加载；视频不预缓存，离线时加载失败会直接切逐帧兜底或进入首页。
-- **逐帧 Canvas 兜底**：若视频自动播放被 iOS 拒绝（NotAllowedError）、解码失败或 1 秒内没有真正开始播放，自动切到由同一影片抽帧生成的两张 WebP 精灵图（`public/boot/boot-frames-{1,2}.webp`，15fps / 114 帧 / 480×270），用 requestAnimationFrame 播放完整 7.5 秒动画，仍受遮罩与「生活手账」标题叠加，不再黑屏等到超时。
-- 交互：点击任意处或按 Esc 跳过；视频结束自动淡出进入应用；减少动效、关闭开关、加载/解码失败、硬超时都会直接放行到业务界面，不会卡死在启动页。
-- 启动动画设置（我的 → 启动动画设置）：启用开关、主标题（最多 20 字）、主标题字号（70%–130%）、跳过提示显示与文字（最多 24 字）、播放速度（0.5×–1.5×）、淡出时长（0–1000ms）；保存并预览会立即重播。
+- **手机/小屏（视口宽度 ≤ 1024px）直接走 Canvas 逐帧动画**：由同一影片抽出的 151 帧 JPEG 画面（20fps、7.5 秒、每帧 480×270，三张 5×12 格精灵图 `public/boot/boot-frames-{1,2,3}.jpg`，共约 3.4 MB），用 requestAnimationFrame 播放；**手机端完全不创建 `<video>`、不请求视频**，从根上绕开 iOS 主屏幕 PWA 的视频自动播放/解码/图层渲染限制。
+- 桌面端仍播 4K 原片 `<video>`；若自动播放被拒、解码失败或 1 秒内未开播，同样自动切到上述逐帧 Canvas，不黑屏等到超时。
+- 启动动画**每次打开都播**，不再因系统「减少动效」跳过（自动化测试浏览器仍直接跳过）；点击任意处或按 Esc 仍可跳过，播放结束自动淡出进入应用；关闭开关、加载/解码失败、硬超时都会直接放行到业务界面，不会卡死。
+- 启动层右下角显示当前版本号（如 `v3.0.7`），一眼可确认手机实际加载到哪一版。
+- 启动动画视频与逐帧精灵图请求不经过 Service Worker，直接交给浏览器原生加载与缓存；离线时第一张精灵图未缓存会在加载失败后放行进入首页。
+- **PWA 自动更新**：`public/sw.js` 预缓存成功后 `skipWaiting()`，`activate` 清旧缓存并 `clients.claim()`；页面导航请求 `cache: 'no-store'` 拿最新入口；`update.ts` 冷启动首次检查发现线上资源名变化时自动刷新一次（sessionStorage 记录目标构建防循环），并继续保留更新提示条兜底。
+- 交互：点击任意处或按 Esc 跳过；播放结束自动淡出进入应用；启动动画设置（我的 → 启动动画设置）仍控制开关、主标题、字号、跳过提示、播放速度（0.5×–1.5×）、淡出时长。
 - 配置保存在本机 `lc_boot_cfg_v2`；旧线稿版配置 `lc_boot_cfg_v1` 不再读取并会被删除，旧背景图/头像/自动线稿设置及相关代码已移除。
-- 视频不加入首屏预缓存；首次在线打开时加载，播放后由现有 Service Worker 按需缓存。离线且尚未缓存时会跳过视频直接进入首页。
 - 说明：3.0.0 文档里的 11 文件 SHA-256 锁定基线（`docs/boot-animation-diff-v3.0.md`、`docs/boot-animation-lock-v3.0.sha256`）只作历史记录，已随本次用户指令替换而失效。
 
 ## 快速开始
@@ -106,20 +106,28 @@ src/
 public/         covers/*.svg、content/feed.json、sw.js、manifest.webmanifest、boot/aemeath_startup.mp4
 docs/           v3.0 交付报告、启动动画来源说明与历史哈希对照
 scripts/        e2e/smoke.mjs、visual/run.mjs、check-precache.mjs
-android/        Capacitor Android 工程（versionCode 63 / versionName 3.0.6）
+android/        Capacitor Android 工程（versionCode 64 / versionName 3.0.7）
 ```
 
 ## 已知限制与待办
 
 - 本轮不做云账户、服务端、跨设备同步与社区；仅保留本地数据服务边界，未建设无用同步架构。
 - 网络内容目前使用自有静态 `feed.json`；如需扩充在线来源（合法 RSS/公开 API），需要部署可访问的内容源或代理服务，客户端不得内置密钥；当前无需额外部署即可离线使用全部内置内容。
-- 桌面端启动视频为 4K 原片，约 85 MB，首次在线打开需要下载；手机/小屏走 1080p 版本（约 2.2 MB），加载快且兼容性更好。视频均不预缓存、离线时加载失败会跳过动画进入首页。
-- 部分低端手机可能无法流畅解码 4K 视频；已保留错误与硬超时兜底，不会卡死启动页。
-- 本机没有 JDK / Android SDK，因此只完成了 Web 构建、`npx cap sync android` 与 dist/Android 资源逐文件哈希核对，**未在本机构建 APK、未在 Android 真机运行**；仓库已有 `android.yml` 在推送 tag `v3.0.6` 或手动触发时用 GitHub Actions 构建签名 APK。
+- 桌面端启动视频为 4K 原片，约 85 MB，首次在线打开需要下载；手机/小屏走 Canvas 逐帧动画（约 3.4 MB JPEG，20fps），不依赖视频自动播放。
+- 本机没有 JDK / Android SDK，因此只完成了 Web 构建、`npx cap sync android` 与 dist/Android 资源逐文件哈希核对，**未在本机构建 APK、未在 Android 真机运行**；仓库已有 `android.yml` 在推送 tag `v3.0.7` 或手动触发时用 GitHub Actions 构建签名 APK。
 - 旧数据归档/清理在浏览器里用模拟旧键与旧照片验证通过；真实用户设备上的旧数据会在首次打开 3.0 时按同一逻辑自动归档后清理，建议首次打开前仍保留一份 `G:\lc\AI产出\_backup\life-handbook_before_v3_20261224.zip` 作为独立归档。
-- 3.0.6 发布后 `docs/last-version.json` 记录为 3.0.6 / 63；本地已提交并推送 `main`，线上由 GitHub Actions Pages 发布。
+- 3.0.7 发布后 `docs/last-version.json` 记录为 3.0.7 / 64；本地已提交并推送 `main`，线上由 GitHub Actions Pages 发布。
 
 ## 版本记录
+
+### 3.0.7｜手机启动动画改为 Canvas 逐帧主路径 + 自动更新
+
+- 现象：iPhone 主屏幕 PWA 上启动层只有黑底 +「生活手账」标题，视频始终不出画面，等待硬超时后进首页；3.0.5 的逐帧兜底只有在检测到视频失败时触发，仍依赖部分 iOS 上不稳定的视频状态判断。
+- 手机/小屏（≤1024px）不再创建 `<video>`、不再请求视频，直接播放同片源抽帧的 JPEG 精灵图（20fps / 151 帧 / 480×270 / 3 张共约 3.4 MB）；桌面端仍播 4K 原片，失败时同样切逐帧 Canvas。
+- 启动层右下角新增淡色版本号（如 `v3.0.7`），用来一眼确认手机实际加载到的版本。
+- PWA 更新机制加强：`sw.js` 预缓存成功后 `skipWaiting()`，激活后 `clients.claim()` 并清理旧缓存；页面导航 `cache: 'no-store'`；冷启动首次检查到线上入口变化自动刷新一次（sessionStorage 记录防循环），解决 iPhone 主屏幕 PWA 长期用旧 JS 的问题。
+- 本地模拟 iPhone 390×844（开启减少动效）实测：无 video 元素、Canvas 直接出帧，3 秒后画面明显变化，约 8.0 秒播完自动进首页；Esc 跳过正常；桌面 1280×800 仍播 4K 视频不触发逐帧。
+- 版本 3.0.7 / versionCode 64；`docs/last-version.json` 更新为 3.0.7 / 64。
 
 ### 3.0.6｜首页改为实用型生活工作台（待办 / 日历日程 / 购物清单）
 

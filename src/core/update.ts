@@ -7,6 +7,8 @@ type Listener = (ready: boolean) => void;
 let ready = false;
 let registration: ServiceWorkerRegistration | null = null;
 let reloading = false;
+let initialCheckDone = false;
+const AUTO_KEY = 'lc_auto_update_v1';
 const listeners = new Set<Listener>();
 
 function emit(): void {
@@ -115,9 +117,32 @@ export async function checkForUpdate(): Promise<UpdateCheck> {
   } catch {
     html = null;
   }
+  const onlineAssets = html ? assetNames(html) : [];
   const result = evaluateUpdate(html, local);
   void registration?.update();
-  if (result === 'fresh') markReady();
+  if (result === 'fresh') {
+    markReady();
+    const signature = onlineAssets.join('|');
+    // 冷启动首次检查到新版时自动刷新一次，让 PWA 不必等用户手动点更新；
+    // 用 sessionStorage 记录目标构建，避免缓存未换新时反复刷新。
+    if (!initialCheckDone && signature) {
+      try {
+        if (sessionStorage.getItem(AUTO_KEY) !== signature) {
+          sessionStorage.setItem(AUTO_KEY, signature);
+          applyUpdate();
+        }
+      } catch {
+        // sessionStorage 不可用时不自动刷新，只显示更新提示。
+      }
+    }
+  } else if (result === 'current') {
+    try {
+      sessionStorage.removeItem(AUTO_KEY);
+    } catch {
+      // 忽略
+    }
+  }
+  initialCheckDone = true;
   return result;
 }
 
