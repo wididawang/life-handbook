@@ -30,6 +30,17 @@ function SplashInner({ onDone }: Props) {
   const [config] = useState<BootConfig>(loadBootConfig);
   const [leaving, setLeaving] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
+  // iOS Safari / 主屏幕 PWA 的自动播放策略看的是 muted 内容属性；Preact 只设 muted 属性对象，
+  // 不会输出 muted 特性，导致 iOS 认为视频没静音而拒绝自动播放。这里在挂载时显式补齐。
+  const attachVideo = useCallback((el: HTMLVideoElement | null) => {
+    videoRef.current = el;
+    if (!el) return;
+    el.defaultMuted = true;
+    el.muted = true;
+    el.setAttribute('muted', '');
+    el.setAttribute('playsinline', '');
+    el.setAttribute('webkit-playsinline', '');
+  }, []);
 
   const doneRef = useRef(onDone);
   doneRef.current = onDone;
@@ -77,6 +88,9 @@ function SplashInner({ onDone }: Props) {
     const video = videoRef.current;
     if (!video) return;
     let cancelled = false;
+    video.defaultMuted = true;
+    video.muted = true;
+    video.setAttribute('muted', '');
     const onEnded = (): void => finish();
     const onError = (): void => {
       if (!cancelled) finish();
@@ -157,7 +171,7 @@ function SplashInner({ onDone }: Props) {
     >
       <div className="boot-stage" style={stageStyle}>
         <video
-          ref={videoRef}
+          ref={attachVideo}
           className="boot-video-el"
           src={videoSrc}
           muted

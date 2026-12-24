@@ -8,9 +8,9 @@
 
 ## 当前版本
 
-当前版本：**3.0.2**（Android `versionCode 59`）。版本号唯一来源是 `src/core/version.ts` 的 `APP_VERSION`；`package.json` 的 `version` 与 `android/app/build.gradle` 的 `versionName` 必须与它一致（`src/core/version.test.ts` 在 `npm test` 里校验）。`docs/last-version.json` 记录最近一次**已发布**版本（3.0.2 / 59）。
+当前版本：**3.0.3**（Android `versionCode 60`）。版本号唯一来源是 `src/core/version.ts` 的 `APP_VERSION`；`package.json` 的 `version` 与 `android/app/build.gradle` 的 `versionName` 必须与它一致（`src/core/version.test.ts` 在 `npm test` 里校验）。`docs/last-version.json` 记录最近一次**已发布**版本（3.0.3 / 60）。
 
-验证基线（2026-12-24，v3.0.2，Node v22.23.2）：
+验证基线（2026-12-24，v3.0.3，Node v22.23.2）：
 
 - `npm run typecheck`：0 error
 - `npm run lint`：0 error / 0 warning
@@ -53,7 +53,7 @@
 - 备份格式：`{ kind: 'life-handbook-backup', schemaVersion: 3, exportedAt, data }`，导出前 64 MB 体积检查；导入严格校验 schema、结构与图片引用，先建当前数据保护点，失败回滚，不部分成功。
 - 旧版数据（`lc_*` 业务 localStorage 键与 IndexedDB `lc-photos`）在 3.0 首次启动时：先完整读取 → 写入新库 `meta.legacyBackup` 并做校验和回读 → 校验通过才清理旧业务数据；保留主题、安装提示与运行恢复键（`lc_theme_v1`、`lc_theme_preset_v1`、`lc_install_asked_v1`、`lc_chunk_reload_v1`）。旧线稿版启动配置 `lc_boot_cfg_v1` 已废弃，按旧数据归档后清理，并在读取新启动配置时兜底删除。旧数据不迁移进新产品，3.0 从空白个人空间 + 内置内容开始。备份失败时绝不清理旧数据。
 
-## 启动动画（3.0.2 视频版）
+## 启动动画（3.0.3 视频版）
 
 - 按用户要求整体替换为冷却塔项目同款的启动动画：原版 4K 60fps `public/boot/aemeath_startup.mp4`（7.5 秒，89,263,739 字节，SHA-256 `26c506c078862d059fa8736ffe23c93e3a568ae25de4afe98768899a4ed9f7e9`，来源见 `docs/boot-splash-license.txt`）。
 - 画面按 16:9 居中完整显示；原片烧录标题与左下角提示由 CSS 遮罩盖住，再叠加可配置文字：默认主标题「生活手账」，默认**隐藏**左下角跳过提示文字（遮罩仍会盖掉原片自带提示；Esc 与点击跳过继续有效，可在设置里重新打开显示）。
@@ -101,7 +101,7 @@ src/
 public/         covers/*.svg、content/feed.json、sw.js、manifest.webmanifest、boot/aemeath_startup.mp4
 docs/           v3.0 交付报告、启动动画来源说明与历史哈希对照
 scripts/        e2e/smoke.mjs、visual/run.mjs、check-precache.mjs
-android/        Capacitor Android 工程（versionCode 59 / versionName 3.0.2）
+android/        Capacitor Android 工程（versionCode 60 / versionName 3.0.3）
 ```
 
 ## 已知限制与待办
@@ -110,11 +110,17 @@ android/        Capacitor Android 工程（versionCode 59 / versionName 3.0.2）
 - 网络内容目前使用自有静态 `feed.json`；如需扩充在线来源（合法 RSS/公开 API），需要部署可访问的内容源或代理服务，客户端不得内置密钥；当前无需额外部署即可离线使用全部内置内容。
 - 启动视频为 4K 原片，约 85 MB：首次在线打开需要下载（本地/宽带很快，移动网络可能等待数秒）；未加入首屏预缓存，首次播放后由 Service Worker 按需缓存；离线且尚未缓存时视频加载失败会直接跳过进入首页。
 - 部分低端手机可能无法流畅解码 4K 视频；已保留错误与硬超时兜底，不会卡死启动页。
-- 本机没有 JDK / Android SDK，因此只完成了 Web 构建、`npx cap sync android` 与 dist/Android 资源逐文件哈希核对，**未在本机构建 APK、未在 Android 真机运行**；仓库已有 `android.yml` 在推送 tag `v3.0.2` 或手动触发时用 GitHub Actions 构建签名 APK。
+- 本机没有 JDK / Android SDK，因此只完成了 Web 构建、`npx cap sync android` 与 dist/Android 资源逐文件哈希核对，**未在本机构建 APK、未在 Android 真机运行**；仓库已有 `android.yml` 在推送 tag `v3.0.3` 或手动触发时用 GitHub Actions 构建签名 APK。
 - 旧数据归档/清理在浏览器里用模拟旧键与旧照片验证通过；真实用户设备上的旧数据会在首次打开 3.0 时按同一逻辑自动归档后清理，建议首次打开前仍保留一份 `G:\lc\AI产出\_backup\life-handbook_before_v3_20261224.zip` 作为独立归档。
-- 3.0.2 发布后 `docs/last-version.json` 记录为 3.0.2 / 59；本地已提交并推送 `main`，线上由 GitHub Actions Pages 发布。
+- 3.0.3 发布后 `docs/last-version.json` 记录为 3.0.3 / 60；本地已提交并推送 `main`，线上由 GitHub Actions Pages 发布。
 
 ## 版本记录
+
+### 3.0.3｜修复 iPhone 主屏幕 PWA 不播放启动动画
+
+- 根因：Preact 只设置 `<video>` 的 `muted` 对象属性，没有输出 `muted` HTML 特性；iOS Safari / 主屏幕 PWA 的自动播放策略检查内容属性，认为视频未静音而拒绝自动播放，视频停在黑屏并被硬超时送入首页。
+- 修复：`BootSplash.tsx` 在 `ref` 挂载和播放 effect 中显式设置 `defaultMuted = true`、`muted = true`，补上 `muted` / `playsinline` / `webkit-playsinline` 特性；实测渲染出的 `<video>` 已包含 `muted=""` 与 `webkit-playsinline=""`。
+- 版本 3.0.3 / versionCode 60；`docs/last-version.json` 更新为 3.0.3 / 60。iPhone 主屏幕 PWA 需重新打开/刷新一次让 Service Worker 拉取新构建。
 
 ### 3.0.2｜隐藏启动动画左下角跳过提示文字
 
