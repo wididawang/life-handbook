@@ -13,6 +13,7 @@ const CORE_OPTIONAL = [
   './icon-512.png',
   './icon-maskable-512.png',
   './favicon-32.png',
+  './boot/boot-cover.jpg',
   './covers/style.svg',
   './covers/food.svg',
   './covers/city.svg',

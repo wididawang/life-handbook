@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 import type { ToastAction } from '../../ui/Toast';
 import type { LifestyleService, LifeState } from '../../core/v3/lifestyle';
+import type { WeatherState } from '../../core/weather/types';
 import type {
   CalendarEvent,
   FavoriteSnapshot,
@@ -61,6 +62,9 @@ export interface LifeAppContextValue {
   openShopping: (options?: ShoppingOpenOptions) => void;
   openMomentDetail: (moment: LifeMoment) => void;
   refreshNetwork: () => Promise<void>;
+  weather: WeatherState;
+  refreshWeather: () => Promise<void>;
+  online: boolean;
   lifeSection: LifeSection;
   setLifeSection: (section: LifeSection) => void;
   inspireMode: InspireMode;

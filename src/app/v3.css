@@ -3312,10 +3312,10 @@ html[data-theme='dark'] .v3-fab {
   flex-direction: column;
   align-items: center;
   justify-content: flex-start;
-  gap: 3px;
+  gap: 2px;
   min-width: 0;
-  min-height: 46px;
-  padding: 6px 2px 4px;
+  min-height: 56px;
+  padding: 5px 1px 4px;
   border: 1.5px solid transparent;
   border-radius: 10px;
   background: var(--surface);
@@ -3365,6 +3365,45 @@ html[data-theme='dark'] .v3-fab {
 
 .v3-cal-dot-event {
   background: var(--warm);
+}
+
+/* 日期格短标签：只放一个短名称/小标记，完整名称与分类在选中日期详情展示 */
+.v3-cal-fact {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 9px;
+  font-weight: 650;
+  line-height: 1.25;
+  color: var(--text-muted);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.v3-cal-fact.is-lunar {
+  font-weight: 500;
+  color: var(--text-faint);
+}
+
+.v3-cal-fact.is-holiday {
+  color: var(--accent-strong);
+}
+
+.v3-cal-fact.is-rest {
+  color: var(--accent-2);
+}
+
+.v3-cal-fact.is-work {
+  color: var(--success);
+}
+
+.v3-cal-fact.is-traditional,
+.v3-cal-fact.is-jp {
+  color: var(--warm);
+}
+
+.v3-cal-fact.is-term {
+  color: var(--text);
 }
 
 .v3-cal-week {
@@ -3469,6 +3508,69 @@ html[data-theme='dark'] .v3-fab {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+}
+
+.v3-cal-date-info {
+  padding: 9px 11px;
+  border: 1px solid var(--border-strong);
+  border-radius: 11px;
+  background: var(--surface-2);
+}
+
+.v3-cal-date-lunar {
+  margin: 0 0 6px;
+  font-size: 12.5px;
+  font-weight: 650;
+  line-height: 1.45;
+  color: var(--text);
+}
+
+.v3-cal-date-facts {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.v3-cal-fact-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 3px 8px;
+  min-width: 0;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.v3-cal-fact-item-name {
+  font-weight: 650;
+  color: var(--text);
+}
+
+.v3-cal-fact-item.is-holiday .v3-cal-fact-item-name {
+  color: var(--accent-strong);
+}
+
+.v3-cal-fact-item.is-traditional .v3-cal-fact-item-name,
+.v3-cal-fact-item.is-jp .v3-cal-fact-item-name {
+  color: var(--warm);
+}
+
+.v3-cal-fact-item.is-term .v3-cal-fact-item-name {
+  color: var(--accent-2);
+}
+
+.v3-cal-fact-item-meta {
+  font-size: 10.5px;
+  color: var(--text-muted);
+}
+
+.v3-cal-fact-item-note {
+  flex-basis: 100%;
+  font-size: 10.5px;
+  color: var(--text-faint);
 }
 
 .v3-cal-block {

@@ -15,8 +15,8 @@ const CSP = [
   "font-src 'self'",
   // 同源媒体资源。
   "media-src 'self'",
-  // App 里知识包、版本清单、意见表单都要从线上拉，放行这几个源。
-  "connect-src 'self' https://wididawang.github.io https://api.github.com https://formspree.io https://cdn.jsdelivr.net https://github.com https://objects.githubusercontent.com",
+  // App 里知识包、版本清单、意见表单、天气 API 要从线上拉，只放行必要域名。
+  "connect-src 'self' https://wididawang.github.io https://api.github.com https://formspree.io https://cdn.jsdelivr.net https://github.com https://objects.githubusercontent.com https://api.open-meteo.com",
   "object-src 'none'",
   "base-uri 'none'",
   "form-action 'none'",

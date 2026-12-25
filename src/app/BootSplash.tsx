@@ -1,4 +1,4 @@
-// 启动动画：桌面端播放冷却塔项目同款 4K 60fps 原版影片（7.5 秒）；手机/小屏直接用同一影片的逐帧图片
+// 启动动画：桌面端播放 1080p 版本（7.5 秒）；手机/小屏直接用同一影片的逐帧图片
 // （public/boot/frames/f001.jpg … f151.jpg，20fps / 480×270 / 每帧约 20 KB）以 <img> 轮播，完全不创建 <video>、
 // 不用 Canvas，绕开 iOS 主屏幕 PWA 的视频自动播放、Canvas 大图解码和图层限制。
 // 原片烧录的标题与左下提示由遮罩盖掉，再叠加「生活手账」等可配置文字；其余画面保持原样。
@@ -20,10 +20,14 @@ function frameUrl(index: number): string {
 }
 
 function pickVideoSrc(): string {
-  return `${import.meta.env.BASE_URL}boot/aemeath_startup.mp4`;
+  return `${import.meta.env.BASE_URL}boot/aemeath_startup-mobile.mp4`;
 }
 
-/** 手机/小屏直接用逐帧图片，不依赖视频自动播放也不依赖 Canvas 绘制；桌面仍播 4K 原片视频。 */
+function coverUrl(): string {
+  return `${import.meta.env.BASE_URL}boot/boot-cover.jpg`;
+}
+
+/** 手机/小屏直接用逐帧图片，不依赖视频自动播放也不依赖 Canvas 绘制；桌面仍播 1080p 视频。 */
 function isSmallScreen(): boolean {
   return (
     typeof window !== 'undefined' &&
@@ -41,6 +45,7 @@ function SplashInner({ onDone }: Props) {
   const [leaving, setLeaving] = useState(false);
   const [frameMode] = useState<boolean>(() => isSmallScreen());
   const [fallback, setFallback] = useState<boolean>(() => isSmallScreen());
+  const [coverHidden, setCoverHidden] = useState(false);
   const hostRef = useRef<HTMLDivElement>(null);
   const frameImgRef = useRef<HTMLImageElement>(null);
 
@@ -114,6 +119,7 @@ function SplashInner({ onDone }: Props) {
     };
     const onPlaying = (): void => {
       videoStartedRef.current = true;
+      setCoverHidden(true);
     };
     const applyRate = (): void => {
       try {
@@ -293,7 +299,7 @@ function SplashInner({ onDone }: Props) {
   // 桌面端才创建 video；手机/小屏走逐帧图片，不请求视频。
   const videoHtml = frameMode
     ? ''
-    : `<video class="boot-video-el" src="${pickVideoSrc()}" muted autoplay playsinline webkit-playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>`;
+    : `<video class="boot-video-el" src="${pickVideoSrc()}" poster="${coverUrl()}" muted autoplay playsinline webkit-playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>`;
   const stageStyle = {
     '--boot-title-scale': String(config.titleScale),
   } as CSSProperties;
@@ -312,6 +318,14 @@ function SplashInner({ onDone }: Props) {
           className="boot-video-el-host"
           dangerouslySetInnerHTML={{ __html: videoHtml }}
         />
+        {!fallback ? (
+          <img
+            className={`boot-cover-img${coverHidden ? ' is-hidden' : ''}`}
+            src={coverUrl()}
+            alt=""
+            draggable={false}
+          />
+        ) : null}
         {fallback ? (
           <img
             ref={frameImgRef}

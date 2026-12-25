@@ -1,5 +1,6 @@
 // Life Handbook 3.0 数据模型：生活方式内容 + 私人生活空间。
 // 日期统一用本地日历键 YYYY-MM-DD；时间戳统一用 UTC ISO 字符串。
+import type { WeatherPlace } from '../weather/types';
 
 export type DateKey = string;
 export type Instant = string;
@@ -28,7 +29,11 @@ export type ListCategory =
   | 'custom';
 
 export type ThemeMode = 'auto' | 'light' | 'dark';
-export type ThemePreset = 'aurora' | 'nebula' | 'daylight';
+export type ThemePreset = 'business' | 'aurora' | 'nebula' | 'daylight';
+/** 节日日历可选地区：天气所在地与节日地区相互独立。 */
+export type HolidayRegion = 'CN' | 'JP';
+/** INTL=国际纪念日；CALENDAR=不随地区开关隐藏的历法事实（二十四节气）。 */
+export type ObservanceRegion = HolidayRegion | 'INTL' | 'CALENDAR';
 
 export interface UserProfile {
   id: 'me';
@@ -153,15 +158,17 @@ export interface Todo {
   updatedAt: Instant;
 }
 
-/** 日程：与待办相互独立的数据类型，必须有明确日期；全天日程没有起止时间。 */
+/** 日程：与待办相互独立的数据类型；date 为开始日期，endDate 为可选结束日期（含当天），缺省按单日。 */
 export interface CalendarEvent {
   id: string;
   title: string;
   date: DateKey;
+  /** 跨天日程的结束日期（含当天）；缺失或等于 date 表示单日。 */
+  endDate?: DateKey;
   allDay: boolean;
   /** 本地时间 HH:mm；全天日程为 null。 */
   startTime: string | null;
-  /** 可选，本地时间 HH:mm；全天日程为 null。 */
+  /** 可选，本地时间 HH:mm；全天日程为 null。跨天定时日程必须填写。 */
   endTime: string | null;
   location: string;
   note: string;
@@ -208,6 +215,10 @@ export interface AppPreferences {
   displayDensity: 'comfy' | 'compact';
   networkEnabled: boolean;
   feedUrl: string;
+  /** 节日日历地区：可同时开启中国与日本；旧数据缺省时按设备语言补默认值。 */
+  holidayRegions?: HolidayRegion[];
+  /** 天气城市（可选）：独立于 holidayRegions；必须来自内置城市目录。旧偏好缺省时按未选择处理。 */
+  weatherLocation?: WeatherPlace | null;
   updatedAt: Instant;
 }
 

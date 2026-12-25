@@ -55,7 +55,7 @@ function ConfirmInline({
 
 // —— 生活片段 ——
 function MomentsSection() {
-  const { state, service, toast, openMoment } = useLifeApp();
+  const { state, service, toast, openMoment, openMomentDetail } = useLifeApp();
   const [query, setQuery] = useState('');
   const [tag, setTag] = useState('');
   const [month, setMonth] = useState('all');
@@ -221,6 +221,9 @@ function MomentsSection() {
                     />
                   ) : (
                     <div className="v3-moment-actions">
+                      <button type="button" className="btn btn-sm" onClick={() => openMomentDetail(moment)}>
+                        查看
+                      </button>
                       <button type="button" className="btn btn-sm" onClick={() => openMoment(moment)}>
                         编辑
                       </button>

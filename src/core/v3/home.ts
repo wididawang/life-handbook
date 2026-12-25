@@ -1,6 +1,6 @@
 // 首页工作台统一聚合服务：所有首页数字与列表都从这里计算，组件不直接拼查询逻辑。
 // 数据来源统一是 LifestyleService 的 IndexedDB 状态（todos / events / lists+listItems / wishes / moments / 内容池），不新建重复数据源。
-import { compareTodos, eventsOnDate, upcomingEvents, weekdayShortOf } from './calendar';
+import { compareTodos, eventEndDate, eventsOnDate, upcomingEvents, weekdayShortOf } from './calendar';
 import { buildDailyContext, type DailyContext } from './discovery';
 import type { LifeState } from './lifestyle';
 import type {
@@ -103,11 +103,19 @@ export function formatShoppingMeta(item: LifestyleListItem): string {
   return parts.join(' · ');
 }
 
-/** 日程列表的日期+时间摘要，如「明天 09:00–10:30」「12月28日 周一 全天」。 */
+/** 日程列表的日期+时间摘要，如「明天 09:00–10:30」「12月25日–12月28日 全天」。 */
 export function formatEventWhen(event: CalendarEvent, today: DateKey, timeLabel: string): string {
-  const [, m, d] = event.date.split('-').map(Number);
+  const end = eventEndDate(event);
+  const datePartOf = (key: DateKey, withYear: boolean): string => {
+    const [y, m, d] = key.split('-').map(Number);
+    return `${withYear ? `${y}年` : ''}${m}月${d}日 ${weekdayShortOf(key)}`;
+  };
+  if (end > event.date) {
+    const crossYear = event.date.slice(0, 4) !== end.slice(0, 4);
+    return `${datePartOf(event.date, crossYear)}–${datePartOf(end, crossYear)} ${timeLabel}`;
+  }
   const datePart =
-    event.date === today ? '今天' : `${m}月${d}日 ${weekdayShortOf(event.date)}`;
+    event.date === today ? '今天' : datePartOf(event.date, false);
   return `${datePart} ${timeLabel}`;
 }
 

@@ -7,7 +7,8 @@ import { downloadText } from '../../core/download';
 import { APP_BUILD, APP_VERSION } from '../../core/version';
 import { setThemeMode, setThemePreset, THEME_MODES, THEME_PRESETS } from '../../core/theme';
 import { formatDateTime, todayKey } from '../../core/time';
-import type { CategoryId, ThemeMode, ThemePreset } from '../../core/v3/types';
+import type { CategoryId, HolidayRegion, ThemeMode, ThemePreset } from '../../core/v3/types';
+import { HOLIDAY_REGION_OPTIONS } from '../../core/v3/almanac';
 
 function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
@@ -86,6 +87,24 @@ export function MePage() {
       toast('配色预设已切换');
     } catch (error) {
       toast(error instanceof Error ? error.message : '配色切换失败');
+    }
+  };
+
+  const activeHolidayRegions = state.preferences.holidayRegions ?? ['CN'];
+  const toggleHolidayRegion = async (region: HolidayRegion) => {
+    const has = activeHolidayRegions.includes(region);
+    if (has && activeHolidayRegions.length <= 1) {
+      toast('至少保留一个节日日历地区');
+      return;
+    }
+    const next = (['CN', 'JP'] as HolidayRegion[]).filter((item) =>
+      item === region ? !has : activeHolidayRegions.includes(item),
+    );
+    try {
+      await service.updatePreferences({ holidayRegions: next });
+      toast('节日日历地区已更新');
+    } catch (error) {
+      toast(error instanceof Error ? error.message : '节日地区保存失败');
     }
   };
 
@@ -353,6 +372,34 @@ export function MePage() {
         </div>
       </section>
 
+      <section className="card v3-settings-card" data-settings-section="holiday-region">
+        <SectionTitle
+          title="节日日历地区"
+          hint="与天气所在地无关，可同时开启中国和日本；法定假日、调休上班、传统节日、国际纪念日会分类标注"
+        />
+        <div className="v3-chip-wrap">
+          {HOLIDAY_REGION_OPTIONS.map((option) => {
+            const on = activeHolidayRegions.includes(option.id);
+            return (
+              <button
+                key={option.id}
+                type="button"
+                className={`chip${on ? ' on' : ''}`}
+                aria-pressed={on}
+                title={option.desc}
+                onClick={() => void toggleHolidayRegion(option.id)}
+              >
+                {on ? '✓ ' : ''}
+                {option.label}
+              </button>
+            );
+          })}
+        </div>
+        <p className="v3-soft-tip">
+          首次安装按设备语言默认：中文设备优先中国，日文设备优先日本；已有选择会一直保留，后续不会跟随天气定位自动切换。
+        </p>
+      </section>
+
       <section className="card v3-settings-card">
         <SectionTitle title="网络灵感源" hint="内置精选始终可用，联网时再补充新内容" />
         <label className="v3-switch-row">
@@ -476,7 +523,7 @@ export function MePage() {
         <dl className="v3-meta-list">
           <div>
             <dt>应用</dt>
-            <dd>Life Handbook 3.0 · 生活手帐</dd>
+            <dd>Life Handbook · 生活手帐</dd>
           </div>
           <div>
             <dt>版本</dt>
@@ -486,7 +533,7 @@ export function MePage() {
           </div>
           <div>
             <dt>定位</dt>
-            <dd>生活方式型个人生活空间：把普通日子，过得更有意思。</dd>
+            <dd>个人生活仪表盘：简洁、高级、实用。</dd>
           </div>
         </dl>
         <p className="v3-soft-tip">启动动画、离线缓存、主题和手帐视觉沿用原有能力。</p>

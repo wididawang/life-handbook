@@ -292,6 +292,8 @@ async function shoot(browser, base, item) {
       try {
         localStorage.setItem('lc_install_asked_v1', '9999999999999');
         localStorage.setItem('lc_theme_v1', theme);
+        // 3.1 视觉沿用旧版：浅色用例走晨雾、深色用例走星云，避免默认星云把浅色用例全部带成深色。
+        localStorage.setItem('lc_theme_preset_v1', theme === 'dark' ? 'nebula' : 'daylight');
         if (seed) localStorage.setItem('lc_life_v1', seed);
       } catch {
         // 存不下也不影响这次截图，主题还有 index.html 的兜底。

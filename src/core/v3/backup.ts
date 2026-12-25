@@ -1,6 +1,9 @@
 // 3.0 备份结构校验：恢复前检查 schemaVersion、实体字段、图片数据与引用关系。
 import { base64ToBytes } from './images';
 import { isValidDateKey } from '../time';
+import { normalizeHolidayRegions } from './almanac';
+import { normalizeWeatherPlace } from '../weather/cities';
+import { compareEventDateTime } from './calendar';
 import type {
   AppPreferences,
   BackupFile,
@@ -41,7 +44,8 @@ const isStr = (v: unknown): v is string => typeof v === 'string';
 const isNonEmpty = (v: unknown): v is string => typeof v === 'string' && v.trim().length > 0;
 const isIso = (v: unknown): v is string => typeof v === 'string' && !Number.isNaN(new Date(v).getTime());
 const isTheme = (v: unknown): boolean => v === 'auto' || v === 'light' || v === 'dark';
-const isPreset = (v: unknown): boolean => v === 'aurora' || v === 'nebula' || v === 'daylight';
+const isPreset = (v: unknown): boolean =>
+  v === 'business' || v === 'aurora' || v === 'nebula' || v === 'daylight';
 const isMood = (v: unknown): v is MoodId => typeof v === 'string' && (MOOD_IDS as string[]).includes(v);
 const isWishCat = (v: unknown): v is WishCategory =>
   typeof v === 'string' && WISH_CATEGORIES.some((c) => c.id === v);
@@ -105,7 +109,32 @@ export function validateBackupFile(raw: unknown): ReturnType<typeof ok> | Return
   ) {
     return fail('设置字段不正确');
   }
-  const preferences = prefRaw as unknown as AppPreferences;
+  const rawHolidayRegions = prefRaw.holidayRegions;
+  if (rawHolidayRegions !== undefined) {
+    if (
+      !Array.isArray(rawHolidayRegions) ||
+      rawHolidayRegions.length === 0 ||
+      rawHolidayRegions.some((region) => region !== 'CN' && region !== 'JP')
+    ) {
+      return fail('节日日历地区设置不正确');
+    }
+  }
+  const rawWeatherLocation = prefRaw.weatherLocation;
+  let weatherLocation: AppPreferences['weatherLocation'];
+  if (rawWeatherLocation !== undefined) {
+    if (rawWeatherLocation === null) {
+      weatherLocation = null;
+    } else {
+      const normalized = normalizeWeatherPlace(rawWeatherLocation);
+      if (!normalized) return fail('天气城市设置不正确');
+      weatherLocation = normalized;
+    }
+  }
+  const preferences = {
+    ...(prefRaw as unknown as AppPreferences),
+    holidayRegions: normalizeHolidayRegions(rawHolidayRegions),
+    ...(rawWeatherLocation !== undefined ? { weatherLocation } : {}),
+  };
 
   // images
   if (!Array.isArray(d.images)) return fail('备份缺少图片列表');
@@ -360,11 +389,19 @@ export function validateBackupFile(raw: unknown): ReturnType<typeof ok> | Return
     ) {
       return fail('日程字段不正确');
     }
+    if (e.endDate !== undefined && e.endDate !== null && !isValidDateKey(e.endDate)) {
+      return fail('日程结束日期格式不正确');
+    }
+    const endDate = e.endDate === undefined || e.endDate === null ? e.date : e.endDate;
+    if (endDate < e.date) return fail('日程结束日期不能早于开始日期');
     if (!e.allDay && !isTime(e.startTime)) return fail('非全天日程必须有开始时间');
     if (e.allDay && (e.startTime !== null || e.endTime !== null)) {
       return fail('全天日程不能带开始或结束时间');
     }
-    if (isTime(e.startTime) && isTime(e.endTime) && e.endTime <= e.startTime) {
+    if (!e.allDay && endDate > e.date && !isTime(e.endTime)) {
+      return fail('跨天日程必须有结束时间');
+    }
+    if (isTime(e.startTime) && isTime(e.endTime) && compareEventDateTime(endDate, e.endTime, e.date, e.startTime) <= 0) {
       return fail('日程结束时间要晚于开始时间');
     }
   }

@@ -1,0 +1,87 @@
+/* Life Handbook 3.1 商务配色（可选）：只提供低饱和色板。
+   不覆盖旧版点阵纸底、连续描边、贴纸图标、硬投影与页签样式；这些沿用 playa.css / scrapbook.css / tech-theme.css。 */
+
+html[data-skin='business'] {
+  --bg: #f4f6f9;
+  --surface: #ffffff;
+  --surface-2: #eef2f6;
+  --surface-glass: rgba(255, 255, 255, 0.9);
+  --text: #111827;
+  --text-muted: #5b6472;
+  --text-faint: #7b8494;
+  --border: #dce2ea;
+  --border-strong: #bdc7d4;
+  --border-soft: #e8edf3;
+  --accent: #1f4e79;
+  --accent-strong: #153c5c;
+  --accent-soft: rgba(31, 78, 121, 0.09);
+  --accent-2: #4b6b8a;
+  --accent-2-soft: rgba(75, 107, 138, 0.1);
+  --success: #2c7a6b;
+  --success-soft: rgba(44, 122, 107, 0.12);
+  --warm: #a66a2c;
+  --warm-soft: rgba(166, 106, 44, 0.12);
+  --danger: #b8433f;
+  --danger-soft: rgba(184, 67, 63, 0.1);
+  --on-accent: #ffffff;
+  --grad-accent: linear-gradient(135deg, #1f4e79, #3a6f9e);
+  --glow-accent: rgba(31, 78, 121, 0.14);
+  --scrim: rgba(15, 23, 42, 0.42);
+  --accent-rgb: 31 78 121;
+  --accent-strong-rgb: 21 60 92;
+  --accent2-rgb: 75 107 138;
+  --success-rgb: 44 122 107;
+  --warm-rgb: 166 106 44;
+  --danger-rgb: 184 67 63;
+  --ink-rgb: 17 24 39;
+  --muted-rgb: 91 100 114;
+  --border-rgb: 220 226 234;
+  --surface-rgb: 255 255 255;
+  --surface2-rgb: 238 242 246;
+}
+
+html[data-skin='business'][data-theme='dark'] {
+  --bg: #0b1220;
+  --surface: #111a2b;
+  --surface-2: #172235;
+  --surface-glass: rgba(17, 26, 43, 0.88);
+  --text: #e8eef7;
+  --text-muted: #a7b4c6;
+  --text-faint: #7f8ea3;
+  --border: rgba(160, 185, 215, 0.16);
+  --border-strong: rgba(160, 185, 215, 0.3);
+  --border-soft: rgba(160, 185, 215, 0.09);
+  --accent: #7fb2e5;
+  --accent-strong: #5b96d1;
+  --accent-soft: rgba(127, 178, 229, 0.12);
+  --accent-2: #9db4d0;
+  --accent-2-soft: rgba(157, 180, 208, 0.12);
+  --success: #63c2ad;
+  --success-soft: rgba(99, 194, 173, 0.14);
+  --warm: #d1a36f;
+  --warm-soft: rgba(209, 163, 111, 0.14);
+  --danger: #e28686;
+  --danger-soft: rgba(226, 134, 134, 0.14);
+  --on-accent: #08111f;
+  --grad-accent: linear-gradient(135deg, #7fb2e5, #5b96d1);
+  --glow-accent: rgba(127, 178, 229, 0.18);
+  --scrim: rgba(2, 8, 16, 0.68);
+  --accent-rgb: 127 178 229;
+  --accent-strong-rgb: 91 150 209;
+  --accent2-rgb: 157 180 208;
+  --success-rgb: 99 194 173;
+  --warm-rgb: 209 163 111;
+  --danger-rgb: 226 134 134;
+  --ink-rgb: 232 238 247;
+  --muted-rgb: 167 180 198;
+  --border-rgb: 160 185 215;
+  --surface-rgb: 17 26 43;
+  --surface2-rgb: 23 34 53;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-skin='business'] * {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}

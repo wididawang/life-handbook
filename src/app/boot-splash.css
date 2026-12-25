@@ -58,6 +58,25 @@
   pointer-events: none;
 }
 
+/* 静态封面：视频首帧到达前显示；开始播放后淡出，避免从 1.6 秒亮线稿直接跳回暗色首帧。 */
+.boot-cover-img {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  background: #000;
+  pointer-events: none;
+  user-select: none;
+  opacity: 1;
+  transition: opacity 240ms ease;
+}
+
+.boot-cover-img.is-hidden {
+  opacity: 0;
+}
+
 /* —— 盖掉原片烧录文字的遮罩 ——
    标题区：父层左右羽化 + 内层 .boot-glow 上下羽化并压暗，中间完整盖住原字；
    跳过提示：小而紧凑的磨砂玻璃胶囊，用 backdrop blur 抹掉原字，同时作为新提示的底座。 */

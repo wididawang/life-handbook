@@ -78,7 +78,7 @@ async function openApp(page, url) {
 const modalCount = (page) => page.locator('.v3-modal').count();
 const topModal = (page) => page.locator('.v3-modal').last();
 const statNums = async (page) =>
-  (await page.locator('.v3-stat-num').allTextContents()).map((text) => text.trim());
+  (await page.locator('.dash-stat strong').allTextContents()).map((text) => text.trim());
 const fieldIn = (scope, label) =>
   scope.locator('label.field', { hasText: label }).locator('input, select, textarea').first();
 async function waitModals(page, count) {
@@ -94,6 +94,37 @@ const TINY_PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
   'base64',
 );
+
+const pad2 = (n) => String(n).padStart(2, '0');
+const keyOfDate = (d) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+const smokeNow = new Date();
+const dayKeyAt = (offset) => keyOfDate(new Date(smokeNow.getFullYear(), smokeNow.getMonth(), smokeNow.getDate() + offset));
+
+async function eventRecordsByTitle(page, title) {
+  return page.evaluate(async (wanted) => {
+    const db = await new Promise((resolve, reject) => {
+      const req = indexedDB.open('life-handbook-3');
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+    const rows = await new Promise((resolve, reject) => {
+      const req = db.transaction('events', 'readonly').objectStore('events').getAll();
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+    db.close();
+    return rows
+      .filter((row) => row.title === wanted)
+      .map((row) => ({
+        id: row.id,
+        date: row.date,
+        endDate: row.endDate ?? null,
+        allDay: row.allDay,
+        startTime: row.startTime,
+        endTime: row.endTime,
+      }));
+  }, title);
+}
 
 async function main() {
   await fs.stat(path.join(DIST, 'index.html')).catch(() => {
@@ -138,55 +169,127 @@ async function main() {
     );
     check('四个页签都是贴纸线性图标', (await page.locator('.tab svg.tab-ico').count()) === 4);
 
-    // 首页结构与顺序
+    // 首页结构与顺序（3.1 个人生活仪表盘）
     const sectionOrder = await page.locator('[data-home-section]').evaluateAll((els) =>
       els.map((el) => el.getAttribute('data-home-section')),
     );
     check(
-      '首页模块顺序：日期 → 概览 → 待办 → 日历 → 工具 → 购物 → 心愿 → 记录 → 灵感',
-      JSON.stringify(sectionOrder) ===
-        JSON.stringify(['head', 'overview', 'todos', 'calendar', 'tools', 'shopping', 'wishes', 'moments', 'inspire']),
+      '首页模块顺序：今日信息 → 今日安排 → 今天是什么日子 → 未来几天 → 快捷入口',
+      JSON.stringify(sectionOrder) === JSON.stringify(['head', 'today', 'day', 'upcoming', 'tools']),
       sectionOrder.join(' → '),
     );
-    check('首页顶部有日期、星期与问候', (await page.locator('.v3-home-head h1').innerText()).trim().length > 0 && (await page.locator('.v3-home-today').innerText()).includes('周'));
-    check('首页有今日概览三项', (await page.locator('.v3-home-overview .v3-stat').count()) === 3);
-    check('新用户今日概览数字全为真实 0', JSON.stringify(await statNums(page)) === JSON.stringify(['0', '0', '0']), (await statNums(page)).join('/'));
-    const toolLabels = (await page.locator('.v3-tool-grid .v3-tool-btn strong').allTextContents()).map((t) => t.trim());
+    const themeState = await page.evaluate(() => ({
+      skin: document.documentElement.dataset.skin,
+      theme: document.documentElement.dataset.theme,
+      preset: localStorage.getItem('lc_theme_preset_v1'),
+      mode: localStorage.getItem('lc_theme_v1'),
+    }));
     check(
-      '常用生活工具六项齐全且顺序正确',
-      JSON.stringify(toolLabels) === JSON.stringify(['添加待办', '购物清单', '生活清单', '我的心愿', '记录生活', '添加日程']),
+      '首次安装默认星云深色主题（nebula / auto）',
+      themeState.skin === 'nebula' && themeState.theme === 'dark' && themeState.preset === 'nebula' && themeState.mode === 'auto',
+      JSON.stringify(themeState),
+    );
+    const oldLook = await page.evaluate(() => ({
+      bodyImage: getComputedStyle(document.body).backgroundImage,
+      wordmark: Boolean(document.querySelector('.dash-brand .brand-mark')),
+      sticker: Boolean(document.querySelector('.dash-brand .sticker-pal')),
+      navIcons: document.querySelectorAll('.tabs .tab .tab-ico').length,
+      shortcutIcons: document.querySelectorAll('.dash-shortcuts .tab-ico').length,
+    }));
+    check(
+      '首页沿用旧版点阵背景、手绘字标与贴纸图标',
+      oldLook.bodyImage.includes('radial-gradient') && oldLook.wordmark && oldLook.sticker && oldLook.navIcons === 4 && oldLook.shortcutIcons === 4,
+      JSON.stringify({ dots: oldLook.bodyImage.includes('radial-gradient'), wordmark: oldLook.wordmark, sticker: oldLook.sticker, navIcons: oldLook.navIcons, shortcutIcons: oldLook.shortcutIcons }),
+    );
+    check(
+      '首页顶部有日期、星期、农历与英文日期行',
+      (await page.locator('.dash-head h1').innerText()).includes('今天，星期') &&
+        (await page.locator('.dash-head-en').innerText()).includes('TODAY') &&
+        (await page.locator('.dash-date-cn').innerText()).includes('农历'),
+    );
+    const weatherInitial = await page.locator('.dash-weather').innerText();
+    const weatherFutureInitial = await page.locator('.dash-weather-future').innerText();
+    check(
+      '首页天气在未选择城市时显示真实提示，不显示虚构天气或温度',
+      weatherInitial.includes('未选择城市') &&
+        !/[°℃]|晴|多云|小雨|大雨|降雪|风/.test(weatherInitial) &&
+        weatherFutureInitial.includes('选择城市后查看'),
+    );
+    check('首页有今日概览三项', (await page.locator('.dash-overview .dash-stat').count()) === 3);
+    check('新用户今日概览数字全为真实 0', JSON.stringify(await statNums(page)) === JSON.stringify(['0', '0', '0']), (await statNums(page)).join('/'));
+    const toolLabels = (await page.locator('.dash-shortcut strong').allTextContents()).map((t) => t.trim());
+    check(
+      '快捷入口为当前真实可用能力：日历 / 待办 / 购物 / 记录生活',
+      JSON.stringify(toolLabels) === JSON.stringify(['日历', '待办', '购物', '记录生活']),
       toolLabels.join('·'),
     );
-    check('首页底部有少量生活灵感（1 条建议 + 1~2 条内容）', (await page.locator('.v3-home-advice').count()) === 1 && (await page.locator('.v3-home-insp-list li').count()) >= 1 && (await page.locator('.v3-home-insp-list li').count()) <= 2);
-    check('首页不再把每日推荐内容放在顶部大图位置', (await page.locator('.v3-daily-inspire, .v3-daily-feature, .v3-today-hero').count()) === 0);
+    check(
+      '今天是什么日子展示农历与日期事实（不把国际纪念日冒充法定假日）',
+      (await page.locator('[data-home-section="day"] .dash-lunar').innerText()).includes('农历') &&
+        (await page.locator('[data-home-section="day"]').count()) === 1 &&
+        (await page.locator('.v3-home-advice, .v3-home-insp-list').count()) === 0,
+    );
+    await page.locator('.tabs .tab', { hasText: '我的' }).click();
+    const holidaySetting = page.locator('[data-settings-section="holiday-region"]');
+    await holidaySetting.waitFor();
+    check(
+      '我的设置包含节日日历地区（中国/日本可独立开关）',
+      (await holidaySetting.locator('.chip').count()) === 2 &&
+        (await holidaySetting.locator('.chip.on').count()) === 1,
+    );
+    await holidaySetting.locator('.chip', { hasText: '日本' }).click();
+    await page.waitForFunction(() => document.querySelectorAll('[data-settings-section="holiday-region"] .chip.on').length === 2);
+    check('中国和日本节日地区可以同时开启', (await holidaySetting.locator('.chip.on').count()) === 2);
+    await holidaySetting.locator('.chip', { hasText: '中国' }).click();
+    await page.waitForFunction(() => {
+      const chips = [...document.querySelectorAll('[data-settings-section="holiday-region"] .chip')];
+      return chips.length === 2 && !chips[0].classList.contains('on') && chips[1].classList.contains('on');
+    });
+    check('节日地区只保留日本时中国关闭', (await holidaySetting.locator('.chip.on').innerText()).includes('日本'));
+    await holidaySetting.locator('.chip', { hasText: '中国' }).click();
+    await page.waitForFunction(() => document.querySelectorAll('[data-settings-section="holiday-region"] .chip.on').length === 2);
+    await page.locator('.tabs .tab', { hasText: '今天' }).click();
+    await page.waitForSelector('.dash-home');
 
     // —— 待办：新增、排序、编辑、逾期、完成、恢复、删除 ——
     const TODO1 = `冒烟待办A ${ts}`;
     const TODO2 = `冒烟待办B ${ts}`;
     const TODO1_EDITED = `${TODO1} 已编辑`;
     const OVERDUE = `冒烟逾期 ${ts}`;
-    const todoQuick = page.locator('.v3-home-todos .v3-home-quick-add input');
+    const todoQuick = page.locator('.dash-todos .v3-home-quick-add input');
     await todoQuick.fill(TODO1);
-    await page.locator('.v3-home-todos .v3-home-quick-add button', { hasText: '添加' }).click();
-    await page.waitForFunction((text) => document.querySelector('.v3-home-todos')?.textContent?.includes(text), TODO1);
+    await page.locator('.dash-todos .v3-home-quick-add button', { hasText: '添加' }).click();
+    await page.waitForFunction((text) => document.querySelector('.dash-todos')?.textContent?.includes(text), TODO1);
     await todoQuick.fill(TODO2);
-    await page.locator('.v3-home-todos .v3-home-quick-add button', { hasText: '添加' }).click();
-    await page.waitForFunction((text) => document.querySelector('.v3-home-todos')?.textContent?.includes(text), TODO2);
+    await page.locator('.dash-todos .v3-home-quick-add button', { hasText: '添加' }).click();
+    await page.waitForFunction((text) => document.querySelector('.dash-todos')?.textContent?.includes(text), TODO2);
     check('快速添加待办出现在今日待办并同步首页数字', (await statNums(page))[0] === '2', (await statNums(page))[0]);
 
-    let activeTitles = await page.locator('.v3-home-todos .v3-todo-row:not(.is-done) .v3-todo-title').allTextContents();
+    let activeTitles = await page.locator('.dash-todos .v3-todo-row:not(.is-done) .v3-todo-title').allTextContents();
     check('待办按添加顺序排列', activeTitles[0] === TODO1 && activeTitles[1] === TODO2, activeTitles.join(' / '));
-    await page.locator('.v3-home-todos .v3-todo-row', { hasText: TODO1 }).locator('button[aria-label="下移待办"]').click();
+    // 排序在「全部待办」列表中操作，避免首页信息过热；排序后首页顺序同步。
+    await page.locator('.dash-stat[aria-label^="今日待办"]').click();
+    await waitModals(page, 1);
+    let todoModal = topModal(page);
+    await todoModal.locator('.v3-todo-row', { hasText: TODO1 }).locator('button[aria-label="下移待办"]').click();
     await page.waitForFunction(
       ([a, b]) => {
-        const titles = [...document.querySelectorAll('.v3-home-todos .v3-todo-row:not(.is-done) .v3-todo-title')].map((el) => el.textContent);
+        const titles = [...document.querySelectorAll('.v3-modal .v3-todo-row:not(.is-done) .v3-todo-title')].map((el) => el.textContent);
         return titles[0] === b && titles[1] === a;
       },
       [TODO1, TODO2],
     );
     check('待办支持调整排序', true);
+    await closeTopModal(page);
+    await page.waitForFunction(
+      ([a, b]) => {
+        const titles = [...document.querySelectorAll('.dash-todos .v3-todo-row:not(.is-done) .v3-todo-title')].map((el) => el.textContent);
+        return titles[0] === b && titles[1] === a;
+      },
+      [TODO1, TODO2],
+    );
 
-    await page.locator('.v3-home-todos .v3-todo-row', { hasText: TODO1 }).locator('button[aria-label="编辑待办"]').click();
+    await page.locator('.dash-todos .v3-todo-row', { hasText: TODO1 }).locator('button[aria-label="编辑待办"]').click();
     await waitModals(page, 1);
     let modal = topModal(page);
     await modal.locator('input[type=text]').fill(TODO1_EDITED);
@@ -194,36 +297,44 @@ async function main() {
     await modal.locator('textarea').fill('记得带账单');
     await modal.locator('.v3-modal-foot button', { hasText: '保存' }).click();
     await waitModals(page, 0);
-    const editedRowText = await page.locator('.v3-home-todos .v3-todo-row', { hasText: TODO1_EDITED }).innerText();
+    const editedRowText = await page.locator('.dash-todos .v3-todo-row', { hasText: TODO1_EDITED }).innerText();
     check('待办可编辑标题、优先级和备注', editedRowText.includes('重要') && editedRowText.includes('记得带账单'));
 
-    await page.locator('.v3-home-todos .v3-section-title button', { hasText: '添加' }).click();
+    await page.locator('.dash-todo-done-line .dash-more-link').click();
     await waitModals(page, 1);
     modal = topModal(page);
     await modal.locator('input[type=text]').fill(OVERDUE);
     await modal.locator('input[type=date]').fill('2026-12-20');
     await modal.locator('.v3-modal-foot button', { hasText: '保存' }).click();
     await waitModals(page, 0);
-    check('逾期待办清晰但克制地展示', (await page.locator('.v3-todo-overdue').innerText()).includes(OVERDUE) && (await page.locator('.v3-home-overview').innerText()).includes('1 项逾期'));
+    check('逾期待办清晰但克制地展示', (await page.locator('.dash-overdue').innerText()).includes(OVERDUE) && (await page.locator('.dash-overview').innerText()).includes('1 项逾期'));
     check('逾期待办不计入今日待办数量', (await statNums(page))[0] === '2');
 
-    await page.locator('.v3-home-todos .v3-todo-row', { hasText: TODO2 }).locator('.v3-check').click();
-    await page.waitForFunction(() => document.querySelectorAll('.v3-home-todos .v3-todo-done .v3-todo-row').length === 1);
-    check('完成待办后移到今天已完成，数量同步', (await statNums(page))[0] === '1' && (await page.locator('.v3-home-todos .v3-todo-done').innerText()).includes(TODO2));
-    await page.locator('.v3-home-todos .v3-todo-done .v3-todo-row .v3-check').first().click();
-    await page.waitForFunction(() => document.querySelectorAll('.v3-home-todos .v3-todo-done .v3-todo-row').length === 0);
+    await page.locator('.dash-todos .v3-todo-row', { hasText: TODO2 }).locator('.v3-check').click();
+    await page.waitForFunction(() => document.querySelector('.dash-todo-done-line')?.textContent?.includes('今天已完成 1 项'));
+    check('完成待办后进入今天已完成统计，数量同步', (await statNums(page))[0] === '1' && (await page.locator('.dash-todo-done-line').innerText()).includes('今天已完成 1 项'));
+    // 在全部待办中恢复未完成。
+    await page.locator('.dash-stat[aria-label^="今日待办"]').click();
+    await waitModals(page, 1);
+    todoModal = topModal(page);
+    await todoModal.locator('.v3-todo-row', { hasText: TODO2 }).locator('.v3-check').click();
+    await page.waitForFunction(
+      (text) => document.querySelector('.v3-modal')?.textContent?.includes(`今天未完成 · ${2}`) && document.querySelector('.v3-modal')?.textContent?.includes(text),
+      TODO2,
+    );
+    await closeTopModal(page);
     check('待办可恢复未完成', (await statNums(page))[0] === '2');
 
-    await page.locator('.v3-todo-overdue .v3-todo-row', { hasText: OVERDUE }).locator('button', { hasText: '移到今天' }).click();
-    await page.waitForFunction(() => document.querySelectorAll('.v3-todo-overdue').length === 0);
+    await page.locator('.dash-overdue .v3-todo-row', { hasText: OVERDUE }).locator('button', { hasText: '移到今天' }).click();
+    await page.waitForFunction(() => document.querySelectorAll('.dash-overdue').length === 0);
     check('逾期待办可一键移到今天', (await statNums(page))[0] === '3', (await statNums(page))[0]);
 
-    await page.locator('.v3-home-todos .v3-todo-row', { hasText: OVERDUE }).locator('button[aria-label="删除待办"]').click();
-    await page.locator('.v3-home-todos .v3-todo-confirm button', { hasText: '删除' }).click();
-    await page.waitForFunction((text) => !document.querySelector('.v3-home-todos')?.textContent?.includes(text), OVERDUE);
+    await page.locator('.dash-todos .v3-todo-row', { hasText: OVERDUE }).locator('button[aria-label="删除待办"]').click();
+    await page.locator('.dash-todos .v3-todo-confirm button', { hasText: '删除' }).click();
+    await page.waitForFunction((text) => !document.querySelector('.dash-todos')?.textContent?.includes(text), OVERDUE);
     check('删除待办后列表与数字同步', (await statNums(page))[0] === '2');
 
-    await page.locator('.v3-home-todos .v3-section-title button', { hasText: '查看全部' }).click();
+    await page.locator('.dash-stat[aria-label^="今日待办"]').click();
     await waitModals(page, 1);
     check('全部待办列表支持筛选切换', (await topModal(page).locator('.v3-todo-tabs button').count()) === 4 && (await topModal(page).locator('.v3-todo-row').count()) >= 2);
     await closeTopModal(page);
@@ -234,7 +345,8 @@ async function main() {
     const EVENT_ALL = `全天日程 ${ts}`;
     const CAL_TODO = `日历待办 ${ts}`;
     const CAL_EVENT = `日历日程 ${ts}`;
-    await page.locator('.v3-home-calendar .v3-section-title button', { hasText: '日程' }).click();
+    const addEventBtn = page.locator('[data-home-section="today"] .dash-head-actions button', { hasText: '日程' });
+    await addEventBtn.click();
     await waitModals(page, 1);
     modal = topModal(page);
     await modal.locator('input[type=text]').nth(0).fill(EVENT1);
@@ -244,10 +356,10 @@ async function main() {
     await modal.locator('textarea').fill('带资料');
     await modal.locator('.v3-modal-foot button', { hasText: '保存' }).click();
     await waitModals(page, 0);
-    const eventRowText = await page.locator('.v3-home-calendar .v3-event-row', { hasText: EVENT1 }).innerText();
+    const eventRowText = await page.locator('.dash-events .v3-event-row', { hasText: EVENT1 }).innerText();
     check('创建有开始和结束时间的日程并显示在首页', eventRowText.includes('14:00–15:30') && eventRowText.includes('会议室') && (await statNums(page))[1] === '1');
 
-    await page.locator('.v3-tool-btn', { hasText: '添加日程' }).click();
+    await addEventBtn.click();
     await waitModals(page, 1);
     modal = topModal(page);
     await modal.locator('.v3-modal-foot button', { hasText: '保存' }).click();
@@ -256,24 +368,24 @@ async function main() {
     await modal.locator('.v3-check-inline input[type=checkbox]').check();
     await modal.locator('.v3-modal-foot button', { hasText: '保存' }).click();
     await waitModals(page, 0);
-    const todayEventTitles = await page.locator('.v3-home-calendar .v3-event-group').first().locator('.v3-event-title').allTextContents();
-    check('全天日程排在当天最前并标记全天', todayEventTitles[0] === EVENT_ALL && (await page.locator('.v3-home-calendar .v3-event-row', { hasText: EVENT_ALL }).innerText()).includes('全天'), todayEventTitles.join(' / '));
+    const todayEventTitles = await page.locator('.dash-events .v3-event-title').allTextContents();
+    check('全天日程排在当天最前并标记全天', todayEventTitles[0] === EVENT_ALL && (await page.locator('.dash-events .v3-event-row', { hasText: EVENT_ALL }).innerText()).includes('全天'), todayEventTitles.join(' / '));
     check('同一天可存在多条日程，首页数字同步', (await statNums(page))[1] === '2');
 
-    await page.locator('.v3-home-calendar .v3-event-row', { hasText: EVENT1 }).locator('button[aria-label="编辑日程"]').click();
+    await page.locator('.dash-events .v3-event-row', { hasText: EVENT1 }).locator('button[aria-label="编辑日程"]').click();
     await waitModals(page, 1);
     modal = topModal(page);
     await modal.locator('input[type=text]').nth(0).fill(EVENT1_EDITED);
     await modal.locator('.v3-modal-foot button', { hasText: '保存' }).click();
     await waitModals(page, 0);
-    check('日程可编辑', (await page.locator('.v3-home-calendar').innerText()).includes(EVENT1_EDITED));
+    check('日程可编辑', (await page.locator('.dash-events').innerText()).includes(EVENT1_EDITED));
 
-    await page.locator('.v3-home-calendar .v3-event-row', { hasText: EVENT_ALL }).locator('button[aria-label="删除日程"]').click();
-    await page.locator('.v3-home-calendar .v3-todo-confirm button', { hasText: '删除' }).click();
-    await page.waitForFunction((text) => !document.querySelector('.v3-home-calendar')?.textContent?.includes(text), EVENT_ALL);
-    check('删除日程不会误删待办', (await statNums(page))[1] === '1' && (await page.locator('.v3-home-todos').innerText()).includes(TODO1_EDITED));
+    await page.locator('.dash-events .v3-event-row', { hasText: EVENT_ALL }).locator('button[aria-label="删除日程"]').click();
+    await page.locator('.dash-events .v3-todo-confirm button', { hasText: '删除' }).click();
+    await page.waitForFunction((text) => !document.querySelector('.dash-events')?.textContent?.includes(text), EVENT_ALL);
+    check('删除日程不会误删待办', (await statNums(page))[1] === '1' && (await page.locator('.dash-todos').innerText()).includes(TODO1_EDITED));
 
-    await page.locator('.v3-home-calendar .v3-section-title button', { hasText: '打开完整日历' }).click();
+    await page.locator('[data-home-section="today"] .dash-head-actions button', { hasText: '日历' }).click();
     await waitModals(page, 1);
     const calModal = topModal(page);
     check('完整日历有三种视图', (await calModal.locator('.v3-cal-views button').count()) === 3);
@@ -318,13 +430,189 @@ async function main() {
     await waitModals(page, 0);
     check('其它日期创建的待办 / 日程不混入今天', (await statNums(page))[0] === '2' && (await statNums(page))[1] === '1');
 
+    // —— 跨天日程：单条记录、跨天覆盖、编辑/删除、日历节日/节气展示 ——
+    const CROSS = `跨天日程 ${ts}`;
+    const d0 = dayKeyAt(0);
+    const d1 = dayKeyAt(1);
+    const d2 = dayKeyAt(2);
+    const d3 = dayKeyAt(3);
+    await page.locator('[data-home-section="today"] .dash-head-actions button', { hasText: '日程' }).click();
+    await waitModals(page, 1);
+    modal = topModal(page);
+    await modal.locator('input[type=text]').nth(0).fill(CROSS);
+    const eventDateInputs = modal.locator('input[type=date]');
+    check(
+      '日程编辑器区分开始日期与结束日期',
+      (await eventDateInputs.count()) === 2 &&
+        (await eventDateInputs.nth(0).inputValue()) === d0 &&
+        (await eventDateInputs.nth(1).inputValue()) === d0,
+      `${await eventDateInputs.nth(0).inputValue()} → ${await eventDateInputs.nth(1).inputValue()}`,
+    );
+    await eventDateInputs.nth(1).fill(d2);
+    await modal.locator('.v3-check-inline input[type=checkbox]').check();
+    await modal.locator('.v3-modal-foot button', { hasText: '保存' }).click();
+    await waitModals(page, 0);
+    let crossRows = await eventRecordsByTitle(page, CROSS);
+    const crossId = crossRows[0]?.id;
+    check(
+      '跨三天日程数据库只有一条记录和一个 ID',
+      crossRows.length === 1 && crossRows[0].date === d0 && crossRows[0].endDate === d2 && Boolean(crossId),
+      JSON.stringify(crossRows),
+    );
+    check(
+      '今日日程识别跨天事件并显示开始日上下文',
+      (await page.locator('.dash-events .v3-event-row', { hasText: CROSS }).innerText()).includes('全天 · 第 1/3 天'),
+    );
+    const upcomingCross = await page.locator('.dash-upcoming .v3-event-row', { hasText: CROSS }).allInnerTexts();
+    check(
+      '未来 7 天包含进行中的跨天事件且只出现一条并显示完整日期范围',
+      upcomingCross.length === 1 && upcomingCross[0].includes('–') && upcomingCross[0].includes('全天'),
+      upcomingCross[0] ?? '',
+    );
+
+    await page.locator('[data-home-section="today"] .dash-head-actions button', { hasText: '日历' }).click();
+    await waitModals(page, 1);
+    const crossCal = topModal(page);
+    const monthCrossDots = await Promise.all(
+      [d0, d1, d2].map(async (d) => (await crossCal.locator(`.v3-cal-cell[data-date="${d}"] .v3-cal-dot-event`).count()) >= 1),
+    );
+    check('月视图跨天事件在三个涉及日期都显示标记', monthCrossDots.every(Boolean));
+    await crossCal.locator(`.v3-cal-cell[data-date="${d1}"]`).click();
+    check(
+      '月视图从中间日期打开只显示同一条事件与持续中上下文',
+      (await crossCal.locator('.v3-cal-panel .v3-event-row', { hasText: CROSS }).count()) === 1 &&
+        (await crossCal.locator('.v3-cal-panel').innerText()).includes('持续中 · 第 2/3 天'),
+    );
+
+    await crossCal.locator('.v3-cal-views button', { hasText: '周视图' }).click();
+    const weekCrossDots = await Promise.all(
+      [d0, d1, d2].map(async (d) => (await crossCal.locator(`.v3-cal-week-cell[data-date="${d}"] .v3-cal-dot-event`).count()) >= 1),
+    );
+    check('周视图跨天事件在涉及日期都显示标记', weekCrossDots.every(Boolean), `${d0}/${d1}/${d2}`);
+    await crossCal.locator(`.v3-cal-week-cell[data-date="${d1}"]`).click();
+    check(
+      '周视图选中中间日期只显示一条同 ID 事件',
+      (await crossCal.locator('.v3-cal-panel .v3-event-row', { hasText: CROSS }).count()) === 1 &&
+        (await crossCal.locator('.v3-cal-panel').innerText()).includes('持续中 · 第 2/3 天'),
+    );
+
+    await crossCal.locator('.v3-cal-views button', { hasText: '日视图' }).click();
+    check(
+      '日视图显示同一条跨天事件、农历与持续中上下文',
+      (await crossCal.locator('.v3-cal-panel .v3-event-row', { hasText: CROSS }).count()) === 1 &&
+        (await crossCal.locator('.v3-cal-panel').innerText()).includes('持续中 · 第 2/3 天') &&
+        (await crossCal.locator('.v3-cal-dayhero').innerText()).includes('农历'),
+    );
+
+    await crossCal.locator('.v3-cal-panel .v3-event-row', { hasText: CROSS }).locator('button[aria-label="编辑日程"]').click();
+    await waitModals(page, 2);
+    nested = topModal(page);
+    check(
+      '从中间日期编辑带入原始起止日期',
+      (await nested.locator('input[type=date]').nth(0).inputValue()) === d0 &&
+        (await nested.locator('input[type=date]').nth(1).inputValue()) === d2,
+    );
+    await nested.locator('input[type=date]').nth(1).fill(d3);
+    await nested.locator('.v3-modal-foot button', { hasText: '保存' }).click();
+    await waitModals(page, 1);
+    crossRows = await eventRecordsByTitle(page, CROSS);
+    check(
+      '从中间日期编辑一次后所有日期同步且仍为一条记录',
+      crossRows.length === 1 && crossRows[0].id === crossId && crossRows[0].endDate === d3,
+      JSON.stringify(crossRows),
+    );
+    check(
+      '编辑后当前中间日期同步更新持续天数',
+      (await crossCal.locator('.v3-cal-panel').innerText()).includes('持续中 · 第 2/4 天'),
+    );
+
+    await crossCal.locator('.v3-cal-views button', { hasText: '月视图' }).click();
+    check(
+      '编辑后新的结束日期在月视图出现标记',
+      (await crossCal.locator(`.v3-cal-cell[data-date="${d3}"] .v3-cal-dot-event`).count()) >= 1,
+    );
+    await crossCal.locator(`.v3-cal-cell[data-date="${d3}"]`).click();
+    check(
+      '结束日期显示结束日上下文',
+      (await crossCal.locator('.v3-cal-panel').innerText()).includes('全天 · 第 4/4 天'),
+    );
+    await crossCal.locator('.v3-cal-panel .v3-event-row', { hasText: CROSS }).locator('button[aria-label="删除日程"]').click();
+    await crossCal.locator('.v3-cal-panel .v3-todo-confirm button', { hasText: '删除' }).click();
+    await page.waitForFunction((text) => !document.querySelector('.v3-cal-panel')?.textContent?.includes(text), CROSS);
+    check(
+      '从任意一天删除跨天日程整条消失且数据库无残留',
+      (await eventRecordsByTitle(page, CROSS)).length === 0,
+    );
+    const monthAfterDeleteDots = await Promise.all(
+      [d1, d2, d3].map(async (d) => (await crossCal.locator(`.v3-cal-cell[data-date="${d}"] .v3-cal-dot-event`).count()) === 0),
+    );
+    check('删除后各关联日期均不再显示该日程标记', monthAfterDeleteDots.every(Boolean));
+
+    // 日历里的农历 / 节气 / 国际纪念日 / 中国法定节假日 / 日本法定休息日
+    const solarTermCell = crossCal.locator('.v3-cal-cell[data-date="2026-12-07"]');
+    check(
+      '月视图日期格显示农历短标签与节气短名',
+      (await solarTermCell.locator('.v3-cal-fact.is-term').innerText()).trim() === '大雪' &&
+        (await solarTermCell.locator('.v3-cal-fact').count()) >= 1,
+    );
+    await solarTermCell.click();
+    const solarTermFacts = await crossCal.locator('.v3-cal-date-facts').innerText();
+    check(
+      '选中日期详情展示农历与完整节气分类，节气不冒充法定假日',
+      (await crossCal.locator('.v3-cal-date-lunar').innerText()).includes('农历') &&
+        solarTermFacts.includes('大雪') &&
+        solarTermFacts.includes('节气') &&
+        !solarTermFacts.includes('法定节假日'),
+      solarTermFacts.replace(/\s+/g, ' ').slice(0, 120),
+    );
+
+    const humanRightsCell = crossCal.locator('.v3-cal-cell[data-date="2026-12-10"]');
+    const humanRightsMonthText = (await humanRightsCell.locator('.v3-cal-fact').allInnerTexts()).join(' ');
+    check('国际纪念日不在月视图日期格占用空间', !humanRightsMonthText.includes('世界人权日'), humanRightsMonthText);
+    await humanRightsCell.click();
+    const humanRightsFacts = await crossCal.locator('.v3-cal-date-facts').innerText();
+    check(
+      '国际纪念日只在选中日期详情显示并标注非假日',
+      humanRightsFacts.includes('世界人权日') && humanRightsFacts.includes('国际 · 国际纪念日'),
+    );
+
+    const newYearCell = crossCal.locator('.v3-cal-cell[data-date="2027-01-01"]');
+    check(
+      '月格只显示一个跨中日元旦短标签',
+      (await newYearCell.locator('.v3-cal-fact').count()) === 1 &&
+        (await newYearCell.locator('.v3-cal-fact').innerText()).includes('元旦'),
+    );
+    await newYearCell.click();
+    const newYearFacts = await crossCal.locator('.v3-cal-date-facts').innerText();
+    check(
+      '选中日详情区分中国法定节假日与日本法定休息日',
+      newYearFacts.includes('中国 · 法定节假日') &&
+        newYearFacts.includes('日本 · 日本法定休息日') &&
+        newYearFacts.includes('元旦'),
+      newYearFacts.replace(/\s+/g, ' ').slice(0, 160),
+    );
+
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.waitForTimeout(120);
+    const cal320 = await crossCal.evaluate((el) => ({
+      modal: el.scrollWidth - el.clientWidth,
+      cells: Math.max(...[...el.querySelectorAll('.v3-cal-cell')].map((c) => c.scrollWidth - c.clientWidth)),
+    }));
+    check('320px 日历月视图无横向溢出', cal320.modal <= 0 && cal320.cells <= 0, JSON.stringify(cal320));
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(80);
+
+    await crossCal.locator('.v3-modal-foot button', { hasText: '关闭' }).click();
+    await waitModals(page, 0);
+    check('跨天日程删除后首页数字恢复', JSON.stringify(await statNums(page)) === JSON.stringify(['2', '1', '1']), (await statNums(page)).join('/'));
+
     // —— 购物清单 ——
     const SHOP_LIST = `冒烟购物 ${ts}`;
     const SHOP_MILK = `牛奶${ts}`;
     const SHOP_BREAD = `面包${ts}`;
     const SHOP_APPLE = `苹果${ts}`;
     const SHOP2 = `第二清单 ${ts}`;
-    await page.locator('.v3-tool-btn', { hasText: '购物清单' }).click();
+    await page.locator('.dash-shortcut', { hasText: '购物' }).click();
     await waitModals(page, 1);
     modal = topModal(page);
     check('没有购物清单时先引导创建', (await modal.locator('.v3-shop-create').count()) === 1);
@@ -358,21 +646,22 @@ async function main() {
     await waitModals(page, 1);
     check('修改商品数量与价格', (await modal.locator('.v3-shop-row', { hasText: SHOP_MILK }).innerText()).includes('×3 盒 · ¥15'));
 
+    await fieldIn(modal, '商品名称').fill(SHOP_APPLE);
+    await modal.locator('.v3-shop-add-card button', { hasText: '添加商品' }).click();
+    await modal.locator('.v3-shop-row', { hasText: SHOP_APPLE }).waitFor();
+    check('购物清单内可快速添加商品并同步数量', (await modal.locator('.v3-shop-head').innerText()).includes('待购买 3 / 共 3 项'));
+    await modal.locator('.v3-shop-row', { hasText: SHOP_APPLE }).locator('.v3-check').click();
+    await page.waitForFunction(() => document.querySelectorAll('.v3-shop-row.is-done').length === 1);
+    check('购物清单内可勾选已购买并更新待购买数量', (await modal.locator('.v3-shop-head').innerText()).includes('待购买 2 / 共 3 项'));
     await modal.locator('.v3-modal-foot button', { hasText: '关闭' }).click();
     await waitModals(page, 0);
-    check('首页购物清单与首页待购买数字一致', (await statNums(page))[2] === '2' && (await page.locator('.v3-home-shopping').innerText()).includes(SHOP_MILK));
-    await page.locator('.v3-home-shopping .v3-home-quick-add input').fill(SHOP_APPLE);
-    await page.locator('.v3-home-shopping .v3-home-quick-add button', { hasText: '添加' }).click();
-    await page.waitForFunction((text) => document.querySelector('.v3-home-shopping')?.textContent?.includes(text), SHOP_APPLE);
-    check('首页可快速添加商品并同步数量', (await statNums(page))[2] === '3');
-    await page.locator('.v3-home-shopping .v3-shop-row', { hasText: SHOP_APPLE }).locator('.v3-check').click();
-    await page.waitForFunction(() => document.querySelectorAll('.v3-home-shopping .v3-shop-row.is-done').length === 1);
-    check('首页可勾选已购买并更新待购买数量', (await statNums(page))[2] === '2');
 
     // 新建第二个购物清单：最近使用的清单切换到新清单
-    await page.locator('.v3-home-shopping .v3-section-title button', { hasText: '新清单' }).click();
+    await page.locator('.dash-shortcut', { hasText: '购物' }).click();
     await waitModals(page, 1);
     modal = topModal(page);
+    check('首页购物快捷入口打开最近清单', (await modal.locator('.v3-shop-head').innerText()).includes(SHOP_LIST) && (await modal.locator('.v3-shop-head').innerText()).includes('待购买 2 / 共 3 项'));
+    await modal.locator('.v3-modal-foot button', { hasText: '新建清单' }).click();
     await modal.locator('.v3-shop-create input').fill(SHOP2);
     await modal.locator('.v3-shop-create button', { hasText: '创建购物清单' }).click();
     await modal.locator('.v3-shop-head').waitFor();
@@ -381,20 +670,20 @@ async function main() {
     await modal.locator('.v3-shop-row', { hasText: '牙膏' }).waitFor();
     await modal.locator('.v3-modal-foot button', { hasText: '关闭' }).click();
     await waitModals(page, 0);
-    check('首页显示最近使用的购物清单', (await page.locator('.v3-home-shopping').innerText()).includes(SHOP2) && (await page.locator('.v3-home-shopping').innerText()).includes('牙膏') && (await statNums(page))[2] === '1');
 
-    // 工具入口「购物清单」直接打开最近清单
-    await page.locator('.v3-tool-btn', { hasText: '购物清单' }).click();
+    // 快捷入口再次打开时直接落到最近使用的清单
+    await page.locator('.dash-shortcut', { hasText: '购物' }).click();
     await waitModals(page, 1);
     modal = topModal(page);
-    check('购物清单入口直接打开最近清单', (await modal.locator('.v3-shop-create').count()) === 0 && (await modal.locator('.v3-shop-head').innerText()).includes(SHOP2));
+    check('购物快捷入口直接打开最近使用的清单', (await modal.locator('.v3-shop-create').count()) === 0 && (await modal.locator('.v3-shop-head').innerText()).includes(SHOP2) && (await modal.locator('.v3-shop-head').innerText()).includes('待购买 1 / 共 1 项'));
     await closeTopModal(page);
 
     // —— 心愿 / 生活清单入口 / 生活记录 ——
     const WISH = `冒烟心愿 ${ts}`;
-    await page.locator('.v3-tool-btn', { hasText: '我的心愿' }).click();
+    await page.locator('.tabs .tab', { hasText: '生活' }).click();
     await page.waitForSelector('.v3-life');
-    check('工具「我的心愿」进入生活 · 心愿清单', (await page.locator('.v3-life-tab.on').innerText()).includes('心愿清单'));
+    await page.locator('.v3-life-tab', { hasText: '心愿清单' }).click();
+    check('生活页进入心愿清单', (await page.locator('.v3-life-tab.on').innerText()).includes('心愿清单'));
     await page.locator('.v3-section-title button', { hasText: '添加心愿' }).click();
     await waitModals(page, 1);
     modal = topModal(page);
@@ -405,47 +694,53 @@ async function main() {
     await waitModals(page, 0);
     await page.waitForSelector('.v3-wish-card');
     check('心愿支持自定义分类并保存', (await page.locator('.v3-wish-list').innerText()).includes(WISH) && (await page.locator('.v3-wish-list').innerText()).includes('想养花'));
-    await page.locator('.tabs .tab', { hasText: '今天' }).click();
-    await page.waitForSelector('.v3-home-wishes');
-    check('最近心愿同步显示在首页', (await page.locator('.v3-home-wishes').innerText()).includes(WISH) && (await page.locator('.v3-home-wishes').innerText()).includes('想养花'));
-    await page.locator('.v3-home-wishes .v3-home-wish', { hasText: WISH }).locator('.v3-check').click();
-    await page.waitForFunction(() => document.querySelector('.v3-home-wish.is-done') !== null);
-    check('首页心愿可标记完成', (await page.locator('.v3-home-wish.is-done').innerText()).includes(WISH));
+    await page.locator('.v3-wish-card', { hasText: WISH }).locator('.v3-wish-check').click();
+    await page.waitForFunction(() => document.querySelector('.v3-wish-card.is-done') !== null);
+    check('心愿可标记完成并在生活页保留', (await page.locator('.v3-wish-card.is-done').innerText()).includes(WISH));
 
-    await page.locator('.v3-tool-btn', { hasText: '生活清单' }).click();
-    await page.waitForSelector('.v3-life');
+    await page.locator('.v3-life-tab', { hasText: '生活清单' }).click();
     check(
-      '工具「生活清单」进入生活清单列表并提供新增入口',
+      '生活页进入生活清单列表并提供新增入口',
       (await page.locator('.v3-life-tab.on').innerText()).includes('生活清单') &&
         (await page.locator('.v3-section-title button', { hasText: '新建清单' }).count()) === 1,
     );
     await page.locator('.tabs .tab', { hasText: '今天' }).click();
-    await page.waitForSelector('.v3-home');
+    await page.waitForSelector('.dash-home');
 
     const MOMENT_TEXT = `冒烟生活记录一句话 ${ts}`;
-    await page.locator('.v3-tool-btn', { hasText: '记录生活' }).click();
+    await page.locator('.dash-shortcut', { hasText: '记录生活' }).click();
     await waitModals(page, 1);
     modal = topModal(page);
     await modal.locator('textarea').fill(MOMENT_TEXT);
     await modal.locator('.chip', { hasText: '平静' }).click();
     await modal.locator('.v3-modal-foot button', { hasText: '保存' }).click();
     await waitModals(page, 0);
-    check('新增纯文字生活记录并同步到首页', (await page.locator('.v3-home-moments').innerText()).includes(MOMENT_TEXT));
-    await page.locator('.v3-home-moment-main', { hasText: MOMENT_TEXT }).click();
+    await page.locator('.tabs .tab', { hasText: '生活' }).click();
+    await page.locator('.v3-life-tab', { hasText: '生活片段' }).click();
+    await page.waitForSelector('.v3-moment-card');
+    check('新增纯文字生活记录并保留在生活 · 生活片段', (await page.locator('.v3-moment-list').innerText()).includes(MOMENT_TEXT));
+    await page.locator('.v3-moment-card', { hasText: MOMENT_TEXT }).locator('button', { hasText: '查看' }).click();
     await waitModals(page, 1);
     check('点击生活记录可查看详情', (await topModal(page).locator('.v3-moment-detail').innerText()).includes(MOMENT_TEXT));
     await topModal(page).locator('.v3-modal-foot button', { hasText: '关闭' }).click();
     await waitModals(page, 0);
 
     // 只上传图片也能记录
-    await page.locator('.v3-tool-btn', { hasText: '记录生活' }).click();
+    await page.locator('.tabs .tab', { hasText: '今天' }).click();
+    await page.waitForSelector('.dash-home');
+    await page.locator('.dash-shortcut', { hasText: '记录生活' }).click();
     await waitModals(page, 1);
     modal = topModal(page);
     await modal.locator('input[type=file]').setInputFiles({ name: 'tiny.png', mimeType: 'image/png', buffer: TINY_PNG });
     await modal.locator('.v3-edit-photo').first().waitFor();
     await modal.locator('.v3-modal-foot button', { hasText: '保存' }).click();
     await waitModals(page, 0);
-    check('允许只上传图片完成记录', (await page.locator('.v3-home-moments').innerText()).includes('1 张图片') && (await page.locator('.v3-home-moment').first().innerText()).includes('1 张图片'));
+    await page.locator('.tabs .tab', { hasText: '生活' }).click();
+    await page.locator('.v3-life-tab', { hasText: '生活片段' }).click();
+    await page.waitForFunction(() => document.querySelectorAll('.v3-moment-card .v3-moment-photos').length >= 1);
+    check('允许只上传图片完成记录', (await page.locator('.v3-moment-card .v3-moment-photos').count()) >= 1 && (await page.locator('.v3-moment-card .v3-moment-photos img, .v3-moment-card .v3-moment-photos svg').count()) >= 1);
+    await page.locator('.tabs .tab', { hasText: '今天' }).click();
+    await page.waitForSelector('.dash-home');
 
     // —— 灵感收藏与旧主流程 ——
     await page.locator('.v3-fab').click();
@@ -469,16 +764,32 @@ async function main() {
 
     // —— 刷新后数据仍在，首页数字与真实数据一致 ——
     await openApp(page, `${base}/`);
-    const homeText = await page.locator('.v3-home').innerText();
+    const homeText = await page.locator('.dash-home').innerText();
     check(
-      '刷新后待办、日程、购物、心愿、生活记录仍在首页',
-      homeText.includes(TODO1_EDITED) && homeText.includes(EVENT1_EDITED) && homeText.includes('牙膏') && homeText.includes(WISH) && homeText.includes(MOMENT_TEXT),
+      '刷新后待办、日程仍在首页',
+      homeText.includes(TODO1_EDITED) && homeText.includes(EVENT1_EDITED),
     );
+    // CAL_TODO 建在过去的日期（12月6日），因此首页第三格“重要提醒”为 1 项逾期；今日待办仍 2 项。
     check('刷新后首页概览数字与真实数据一致', JSON.stringify(await statNums(page)) === JSON.stringify(['2', '1', '1']), (await statNums(page)).join('/'));
-    const todoActiveCount = await page.locator('.v3-home-todos .v3-todo-today .v3-todo-row:not(.is-done)').count();
-    const eventCount = await page.locator('.v3-home-calendar .v3-event-group').first().locator('.v3-event-row').count();
-    const shopPendingCount = await page.locator('.v3-home-shopping .v3-shop-row:not(.is-done)').count();
-    check('首页数字 = 各模块真实列表条数', todoActiveCount === Number((await statNums(page))[0]) && eventCount === Number((await statNums(page))[1]) && shopPendingCount === Number((await statNums(page))[2]), `${todoActiveCount}/${eventCount}/${shopPendingCount}`);
+    const todoActiveCount = await page.evaluate(
+      () => [...document.querySelectorAll('.dash-todos .v3-todo-row:not(.is-done)')].filter((el) => !el.closest('.dash-overdue')).length,
+    );
+    const eventCount = await page.locator('.dash-events .v3-event-row').count();
+    const overdueCount = await page.locator('.dash-overdue .v3-todo-row').count();
+    check(
+      '首页数字 = 各模块真实列表条数',
+      todoActiveCount === Number((await statNums(page))[0]) && eventCount === Number((await statNums(page))[1]) && overdueCount === Number((await statNums(page))[2]),
+      `${todoActiveCount}/${eventCount}/${overdueCount}`,
+    );
+    // 首页精简后，购物 / 心愿 / 生活记录仍保存在生活页，刷新不丢。
+    await page.locator('.tabs .tab', { hasText: '生活' }).click();
+    await page.locator('.v3-life-tab', { hasText: '生活清单' }).click();
+    const shopPersisted = (await page.locator('.v3-life').innerText()).includes(SHOP2);
+    await page.locator('.v3-life-tab', { hasText: '心愿清单' }).click();
+    const wishPersisted = (await page.locator('.v3-life').innerText()).includes(WISH);
+    await page.locator('.v3-life-tab', { hasText: '生活片段' }).click();
+    const momentPersisted = (await page.locator('.v3-life').innerText()).includes(MOMENT_TEXT);
+    check('刷新后购物、心愿、生活记录数据仍保留在生活页', shopPersisted && wishPersisted && momentPersisted, `${shopPersisted}/${wishPersisted}/${momentPersisted}`);
 
     await context.close();
 
@@ -582,7 +893,9 @@ async function main() {
       await installPage.reload({ waitUntil: 'load', timeout: 15000 });
       await installPage.waitForSelector('.v3-app', { timeout: 15000 });
       offlineTabs = await installPage.locator('.tab').count();
-      offlineOpened = (await installPage.locator('.v3-home-head h1').count()) === 1 && (await installPage.locator('.v3-stat').count()) === 3;
+      offlineOpened = (await installPage.locator('.dash-head h1').count()) === 1 && (await installPage.locator('.dash-stat').count()) === 3;
+      const weatherOffline = await installPage.locator('.dash-weather').innerText();
+      if (!weatherOffline.includes('未选择城市')) offlineOpened = false;
       const scriptSrc = await installPage.evaluate(() => {
         const el = document.querySelector('script[type="module"][src]');
         return el ? el.getAttribute('src') : '';
@@ -602,12 +915,12 @@ async function main() {
     // 离线时仍可新增待办，且离线刷新后数据还在
     let offlineTodoOk = false;
     try {
-      await installPage.locator('.v3-home-todos .v3-home-quick-add input').fill(`离线待办 ${ts}`);
-      await installPage.locator('.v3-home-todos .v3-home-quick-add button', { hasText: '添加' }).click();
-      await installPage.waitForFunction((text) => document.querySelector('.v3-home-todos')?.textContent?.includes(text), `离线待办 ${ts}`, { timeout: 8000 });
+      await installPage.locator('.dash-todos .v3-home-quick-add input').fill(`离线待办 ${ts}`);
+      await installPage.locator('.dash-todos .v3-home-quick-add button', { hasText: '添加' }).click();
+      await installPage.waitForFunction((text) => document.querySelector('.dash-todos')?.textContent?.includes(text), `离线待办 ${ts}`, { timeout: 8000 });
       await installPage.reload({ waitUntil: 'load', timeout: 15000 });
-      await installPage.waitForSelector('.v3-home-todos', { timeout: 15000 });
-      offlineTodoOk = (await installPage.locator('.v3-home-todos').innerText()).includes(`离线待办 ${ts}`);
+      await installPage.waitForSelector('.dash-todos', { timeout: 15000 });
+      offlineTodoOk = (await installPage.locator('.dash-todos').innerText()).includes(`离线待办 ${ts}`);
     } catch (error) {
       console.warn('offline todo failed', String(error));
     }
@@ -663,7 +976,8 @@ async function main() {
         req.onerror = () => reject(req.error);
       });
       const iso = '2026-12-20T08:00:00.000Z';
-      const tx = db.transaction(['profile', 'moments', 'wishes', 'lists', 'listItems', 'intents'], 'readwrite');
+      const tx = db.transaction(['profile', 'moments', 'wishes', 'lists', 'listItems', 'intents', 'preferences'], 'readwrite');
+      tx.objectStore('preferences').put({ id: 'app', theme: 'auto', themePreset: 'daylight', notifyDaily: true, displayDensity: 'comfy', networkEnabled: true, feedUrl: './content/feed.json', updatedAt: iso });
       tx.objectStore('profile').put({ id: 'me', nickname: '老用户', bio: '', avatarImageId: null, interests: [], updatedAt: iso });
       tx.objectStore('moments').put({ id: 'mo-old', text: '升级前的片段', imageIds: [], mood: null, tags: [], date: '2026-12-20', createdAt: iso, updatedAt: iso });
       tx.objectStore('wishes').put({ id: 'wi-old', title: '升级前的心愿', category: 'place', imageId: null, note: '', targetDate: null, done: false, completedAt: null, linkedFavoriteId: null, createdAt: iso, updatedAt: iso });
@@ -690,9 +1004,17 @@ async function main() {
           req.onsuccess = () => resolve(req.result);
           req.onerror = () => reject(req.error);
         });
+      const prefRows = await getAll('preferences');
       const out = {
         version: db.version,
         names,
+        skin: document.documentElement.dataset.skin,
+        uiTheme: document.documentElement.dataset.theme,
+        lsPreset: localStorage.getItem('lc_theme_preset_v1'),
+        lsMode: localStorage.getItem('lc_theme_v1'),
+        prefTheme: prefRows[0]?.theme,
+        prefPreset: prefRows[0]?.themePreset,
+        holidayRegions: prefRows[0]?.holidayRegions,
         moments: (await getAll('moments')).length,
         wishes: (await getAll('wishes')).length,
         lists: (await getAll('lists')).length,
@@ -706,12 +1028,24 @@ async function main() {
     });
     check('IndexedDB 从 v1 升级到 v2 并补齐 todos / events', upgradeInfo.version === 2 && upgradeInfo.names.includes('todos') && upgradeInfo.names.includes('events'), `v${upgradeInfo.version} · ${upgradeInfo.names.length} stores`);
     check('升级后旧 3.0 用户数据原样保留', upgradeInfo.moments === 1 && upgradeInfo.wishes === 1 && upgradeInfo.lists === 1 && upgradeInfo.listItems === 1 && upgradeInfo.intents === 1, JSON.stringify(upgradeInfo));
-    check('升级后首页显示旧用户的心愿与生活记录', (await upgradePage.locator('.v3-home-wishes').innerText()).includes('升级前的心愿') && (await upgradePage.locator('.v3-home-moments').innerText()).includes('升级前的片段'));
-    check('升级后首页问候使用旧用户昵称', (await upgradePage.locator('.v3-home-head h1').innerText()).includes('老用户'));
+    check(
+      '升级后已有用户主题保留（daylight 不被新默认覆盖）并按设备语言补 holidayRegions',
+      upgradeInfo.prefPreset === 'daylight' && upgradeInfo.prefTheme === 'auto' && upgradeInfo.skin === 'daylight' && upgradeInfo.uiTheme === 'light' && upgradeInfo.lsPreset === 'daylight' && upgradeInfo.lsMode === 'auto' && JSON.stringify(upgradeInfo.holidayRegions) === JSON.stringify(['CN']),
+      JSON.stringify({ skin: upgradeInfo.skin, uiTheme: upgradeInfo.uiTheme, lsPreset: upgradeInfo.lsPreset, lsMode: upgradeInfo.lsMode, holidayRegions: upgradeInfo.holidayRegions }),
+    );
+    await upgradePage.locator('.tabs .tab', { hasText: '生活' }).click();
+    await upgradePage.locator('.v3-life-tab', { hasText: '心愿清单' }).click();
+    const oldWishVisible = (await upgradePage.locator('.v3-life').innerText()).includes('升级前的心愿');
+    await upgradePage.locator('.v3-life-tab', { hasText: '生活片段' }).click();
+    const oldMomentVisible = (await upgradePage.locator('.v3-life').innerText()).includes('升级前的片段');
+    check('升级后旧用户的心愿与生活记录仍可在生活页查看', oldWishVisible && oldMomentVisible);
+    await upgradePage.locator('.tabs .tab', { hasText: '今天' }).click();
+    await upgradePage.waitForSelector('.dash-home');
+    check('升级后首页问候使用旧用户昵称', (await upgradePage.locator('.dash-greeting').innerText()).includes('老用户'));
     check('升级后首页数字仍按真实数据计算（新表为空 → 0）', JSON.stringify(await statNums(upgradePage)) === JSON.stringify(['0', '0', '0']));
-    await upgradePage.locator('.v3-home-todos .v3-home-quick-add input').fill('升级后新增待办');
-    await upgradePage.locator('.v3-home-todos .v3-home-quick-add button', { hasText: '添加' }).click();
-    await upgradePage.waitForFunction(() => document.querySelector('.v3-home-todos')?.textContent?.includes('升级后新增待办'));
+    await upgradePage.locator('.dash-todos .v3-home-quick-add input').fill('升级后新增待办');
+    await upgradePage.locator('.dash-todos .v3-home-quick-add button', { hasText: '添加' }).click();
+    await upgradePage.waitForFunction(() => document.querySelector('.dash-todos')?.textContent?.includes('升级后新增待办'));
     const afterUpgrade = await upgradePage.evaluate(async () => {
       const db = await new Promise((resolve, reject) => {
         const req = indexedDB.open('life-handbook-3');

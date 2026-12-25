@@ -3,7 +3,16 @@ import { BUILTIN_CONTENT } from '../../content/items';
 import type { LifeAdvice } from '../../content/dailyWisdom';
 import { newId } from '../ids';
 import { isValidDateKey, todayKey } from '../time';
-import { readTheme, readThemePreset, setThemeMode, setThemePreset } from '../theme';
+import {
+  readTheme,
+  readThemePreset,
+  setThemeMode,
+  setThemePreset,
+} from '../theme';
+import { normalizeHolidayRegions, sanitizeHolidayRegions } from './almanac';
+import { normalizeWeatherPlace } from '../weather/cities';
+import { WEATHER_CACHE_META_KEY, parseWeatherSnapshot } from '../weather/cache';
+import type { WeatherSnapshot } from '../weather/types';
 import { APP_VERSION } from '../version';
 import { BACKUP_KIND, BACKUP_SCHEMA_VERSION, MAX_BACKUP_BYTES, backupByteLength, validateBackupFile } from './backup';
 import type { LifestyleDB, StoreName, StoredImage } from './db';
@@ -58,7 +67,7 @@ import type {
   WishCategory,
   Wishlist,
 } from './types';
-import { compareEvents, compareTodos, isValidTime, timeToMinutes } from './calendar';
+import { compareEventDateTime, compareEvents, compareTodos, isValidTime } from './calendar';
 
 const USER_STORES: StoreName[] = [
   'profile',
@@ -103,6 +112,8 @@ export function defaultPreferences(nowIso: string): AppPreferences {
     displayDensity: 'comfy',
     networkEnabled: true,
     feedUrl: defaultFeedUrl(),
+    holidayRegions: normalizeHolidayRegions(undefined),
+    weatherLocation: null,
     updatedAt: nowIso,
   };
 }
@@ -186,6 +197,8 @@ export interface TodoUpdate {
 export interface EventDraft {
   title: string;
   date: DateKey;
+  /** 可选结束日期（含当天）；缺省或等于 date 为单日。 */
+  endDate?: DateKey | null;
   allDay: boolean;
   startTime: string | null;
   endTime: string | null;
@@ -374,6 +387,39 @@ export class LifestyleService {
     if (!preferences) {
       preferences = defaultPreferences(now);
       await this.db.put('preferences', preferences);
+    } else if (!Array.isArray(preferences.holidayRegions) || preferences.holidayRegions.length === 0) {
+      // 旧用户没有 holidayRegions 字段：首次补默认值时按设备语言处理；已有字段不覆盖。
+      preferences = {
+        ...preferences,
+        holidayRegions: normalizeHolidayRegions(undefined),
+        updatedAt: now,
+      };
+      await this.db.put('preferences', preferences);
+    } else {
+      const cleanRegions = sanitizeHolidayRegions(preferences.holidayRegions);
+      if (cleanRegions.length !== preferences.holidayRegions.length) {
+        preferences = { ...preferences, holidayRegions: cleanRegions, updatedAt: now };
+        await this.db.put('preferences', preferences);
+      }
+    }
+
+    if (preferences.weatherLocation !== undefined) {
+      const rawWeather = preferences.weatherLocation;
+      const normalizedWeather = normalizeWeatherPlace(rawWeather);
+      const sameWeather =
+        rawWeather === null
+          ? normalizedWeather === null
+          : normalizedWeather !== null &&
+            rawWeather.cityId === normalizedWeather.cityId &&
+            rawWeather.name === normalizedWeather.name &&
+            rawWeather.countryCode === normalizedWeather.countryCode &&
+            rawWeather.latitude === normalizedWeather.latitude &&
+            rawWeather.longitude === normalizedWeather.longitude &&
+            rawWeather.timezone === normalizedWeather.timezone;
+      if (!sameWeather) {
+        preferences = { ...preferences, weatherLocation: normalizedWeather, updatedAt: now };
+        await this.db.put('preferences', preferences);
+      }
     }
 
     const cacheRaw = await this.db.getAll<unknown>('contentCache');
@@ -420,6 +466,8 @@ export class LifestyleService {
       legacyBackupAvailable,
       storageWarning: this.storageWarning,
     };
+    // 已有用户的 IndexedDB 主题偏好优先于 theme-boot 的新默认值：同步并回写 localStorage，避免下次启动闪回默认主题。
+    this.syncThemeFromPreferences();
     this.emit();
   }
 
@@ -912,20 +960,31 @@ export class LifestyleService {
     });
   }
 
-  // —— 日程（与待办独立的数据类型） ——
+  // —— 日程（与待办独立的数据类型；一条记录支持 date..endDate 跨天） ——
   private normalizeEventDraft(draft: EventDraft) {
     const title = draft.title.trim();
     if (!title) throw new Error('写下日程标题');
     if (!isValidDateKey(draft.date)) throw new Error('日程必须有明确日期');
+    const rawEndDate = draft.endDate ?? null;
+    if (rawEndDate !== null && rawEndDate !== '' && !isValidDateKey(rawEndDate)) {
+      throw new Error('结束日期格式不正确');
+    }
+    const endDate = rawEndDate && rawEndDate !== '' ? rawEndDate : draft.date;
+    if (endDate < draft.date) throw new Error('结束日期不能早于开始日期');
+
     let startTime: string | null = null;
     let endTime: string | null = null;
     if (!draft.allDay) {
       if (!isValidTime(draft.startTime)) throw new Error('非全天日程请填写开始时间');
-      if (draft.endTime !== null && draft.endTime !== '' && !isValidTime(draft.endTime)) {
+      const rawEndTime = draft.endTime ?? null;
+      if (rawEndTime !== null && rawEndTime !== '' && !isValidTime(rawEndTime)) {
         throw new Error('结束时间格式不正确');
       }
-      const end = draft.endTime && draft.endTime !== '' ? draft.endTime : null;
-      if (end && timeToMinutes(end) <= timeToMinutes(draft.startTime)) {
+      const end = rawEndTime && rawEndTime !== '' ? rawEndTime : null;
+      if (endDate > draft.date && !end) {
+        throw new Error('跨天日程请填写结束时间');
+      }
+      if (end && compareEventDateTime(endDate, end, draft.date, draft.startTime) <= 0) {
         throw new Error('结束时间要晚于开始时间');
       }
       startTime = draft.startTime;
@@ -934,6 +993,7 @@ export class LifestyleService {
     return {
       title: title.slice(0, 100),
       date: draft.date,
+      ...(endDate > draft.date ? { endDate } : {}),
       allDay: Boolean(draft.allDay),
       startTime,
       endTime,
@@ -959,9 +1019,12 @@ export class LifestyleService {
   async updateEvent(id: string, draft: EventDraft): Promise<void> {
     const current = this.state.events.find((e) => e.id === id);
     if (!current) throw new Error('这个日程已经不存在了');
+    const clean = this.normalizeEventDraft(draft);
+    // 显式重建记录：改回单日时不能从 current 残留旧的 endDate。
     const next: CalendarEvent = {
-      ...current,
-      ...this.normalizeEventDraft(draft),
+      id: current.id,
+      ...clean,
+      createdAt: current.createdAt,
       updatedAt: this.nowIso(),
     };
     await this.db.put('events', next);
@@ -1196,6 +1259,20 @@ export class LifestyleService {
 
   // —— 设置 ——
   async updatePreferences(patch: Partial<Omit<AppPreferences, 'id' | 'updatedAt'>>): Promise<void> {
+    if (patch.holidayRegions !== undefined) {
+      const regions = sanitizeHolidayRegions(patch.holidayRegions);
+      if (regions.length === 0) throw new Error('至少保留一个节日日历地区');
+      patch = { ...patch, holidayRegions: regions };
+    }
+    if (patch.weatherLocation !== undefined) {
+      if (patch.weatherLocation === null) {
+        patch = { ...patch, weatherLocation: null };
+      } else {
+        const normalized = normalizeWeatherPlace(patch.weatherLocation);
+        if (!normalized) throw new Error('天气城市设置不正确');
+        patch = { ...patch, weatherLocation: normalized };
+      }
+    }
     const next: AppPreferences = { ...this.state.preferences, ...patch, updatedAt: this.nowIso() };
     await this.db.put('preferences', next);
     if (typeof document !== 'undefined') {
@@ -1203,6 +1280,25 @@ export class LifestyleService {
       if (patch.theme) setThemeMode(next.theme);
     }
     this.replaceState({ preferences: next });
+  }
+
+  // —— 天气缓存（meta，不进入用户备份） ——
+  async readWeatherCache(): Promise<WeatherSnapshot | null> {
+    try {
+      const row = await this.db.get<{ key: string; value: unknown }>('meta', WEATHER_CACHE_META_KEY);
+      return parseWeatherSnapshot(row?.value);
+    } catch {
+      return null;
+    }
+  }
+
+  async saveWeatherCache(snapshot: WeatherSnapshot): Promise<void> {
+    if (!parseWeatherSnapshot(snapshot)) throw new Error('天气缓存数据无效');
+    await this.db.put('meta', { key: WEATHER_CACHE_META_KEY, value: snapshot });
+  }
+
+  async clearWeatherCache(): Promise<void> {
+    await this.db.delete('meta', WEATHER_CACHE_META_KEY);
   }
 
   // —— 网络内容 ——

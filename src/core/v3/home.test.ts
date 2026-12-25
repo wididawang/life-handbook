@@ -5,12 +5,19 @@ import {
   validateBackupFile,
 } from './backup';
 import {
+  compareEventDateTime,
   compareEvents,
+  eventCoversDate,
+  eventDurationDays,
+  eventEndDate,
   eventTimeLabel,
   eventsOnDate,
+  formatEventDayLabel,
   formatTimeRange,
+  isMultiDayEvent,
   isValidTime,
   monthMatrix,
+  nextTimedEventOnDate,
   shiftDateKey,
   shiftMonth,
   upcomingEvents,
@@ -18,6 +25,7 @@ import {
 } from './calendar';
 import { LIFESTYLE_DB_VERSION, MemoryLifestyleDB, STORE_KEY_PATHS } from './db';
 import {
+  formatEventWhen,
   formatShoppingMeta,
   homeDashboardService,
   listItemsOf,
@@ -26,7 +34,7 @@ import {
 } from './home';
 import { LifestyleService } from './lifestyle';
 import type { BackupFile, CalendarEvent } from './types';
-import { keyOf, localDateKeyOf } from '../time';
+import { addDaysToKey, daysBetween, keyOf, localDateKeyOf } from '../time';
 
 const TODAY = '2026-12-24';
 const NOW = new Date(2026, 11, 24, 9, 30);
@@ -713,5 +721,406 @@ describe('数据模型与备份兼容（3.0.6 / IndexedDB v2）', () => {
     expect(badTodoResult.ok).toBe(false);
     expect(badTodoResult.message).toContain('待办字段不正确');
     expect(fresh.getState().todos.map((t) => t.title)).toEqual(['现有待办']);
+  });
+});
+
+describe('首页下一项日程', () => {
+  const baseEvent = (id: string, title: string, startTime: string | null, endTime: string | null, allDay = false): CalendarEvent => ({
+    id,
+    title,
+    date: TODAY,
+    allDay,
+    startTime,
+    endTime,
+    location: '',
+    note: '',
+    createdAt: '2026-12-24T00:00:00.000Z',
+    updatedAt: '2026-12-24T00:00:00.000Z',
+  });
+
+  it('跳过全天日程，优先返回正在进行的日程，其次才是尚未开始的下一项', () => {
+    const now = new Date(2026, 11, 24, 9, 30);
+    const allDay = baseEvent('all', '全天安排', null, null, true);
+    const ongoing = baseEvent('ongoing', '正在开的会', '09:00', '10:00');
+    const later = baseEvent('later', '下午复诊', '14:00', '15:00');
+    expect(nextTimedEventOnDate([allDay, later, ongoing], now)?.event.title).toBe('正在开的会');
+    expect(nextTimedEventOnDate([allDay, later, ongoing], now)?.status).toBe('ongoing');
+
+    const past = baseEvent('past', '早会', '08:00', '09:00');
+    expect(nextTimedEventOnDate([allDay, past, later], now)?.event.title).toBe('下午复诊');
+    expect(nextTimedEventOnDate([allDay, past, later], now)?.status).toBe('upcoming');
+    expect(nextTimedEventOnDate([allDay, past], now)).toBeNull();
+  });
+
+  it('没有结束时间的日程只在开始前算下一项，不把已过去很久的当成正在进行', () => {
+    const now = new Date(2026, 11, 24, 9, 30);
+    const pastOpen = baseEvent('open-past', '早上的安排', '08:00', null);
+    const later = baseEvent('later', '晚上的安排', '20:00', null);
+    expect(nextTimedEventOnDate([pastOpen], now)).toBeNull();
+    expect(nextTimedEventOnDate([pastOpen, later], now)?.event.title).toBe('晚上的安排');
+  });
+});
+
+describe('跨天日程：单条记录与日期覆盖', () => {
+  it('跨三天只保存一条记录，覆盖首尾每一天且 id 不变', async () => {
+    const { db, service } = await makeService();
+    const event = await service.addEvent({
+      title: '三天出差',
+      date: TODAY,
+      endDate: '2026-12-26',
+      allDay: true,
+      startTime: null,
+      endTime: null,
+    });
+    expect(event.endDate).toBe('2026-12-26');
+    expect(isMultiDayEvent(event)).toBe(true);
+    expect(eventDurationDays(event)).toBe(3);
+    expect(service.getState().events).toHaveLength(1);
+    expect(await db.getAll('events')).toHaveLength(1);
+    expect(eventEndDate(event)).toBe('2026-12-26');
+    expect(eventCoversDate(event, TODAY)).toBe(true);
+    expect(eventCoversDate(event, '2026-12-25')).toBe(true);
+    expect(eventCoversDate(event, '2026-12-26')).toBe(true);
+    expect(eventCoversDate(event, '2026-12-23')).toBe(false);
+    expect(eventCoversDate(event, '2026-12-27')).toBe(false);
+    for (const date of [TODAY, '2026-12-25', '2026-12-26']) {
+      const list = eventsOnDate(service.getState().events, date);
+      expect(list.map((e) => e.id)).toEqual([event.id]);
+    }
+  });
+
+  it('旧单日日程没有 endDate 时仍按 date 单日处理', () => {
+    const oldEvent: CalendarEvent = {
+      id: 'old-single',
+      title: '旧日程',
+      date: '2026-12-24',
+      allDay: false,
+      startTime: '09:00',
+      endTime: '10:00',
+      location: '',
+      note: '',
+      createdAt: '2026-12-20T00:00:00.000Z',
+      updatedAt: '2026-12-20T00:00:00.000Z',
+    };
+    expect(eventEndDate(oldEvent)).toBe('2026-12-24');
+    expect(isMultiDayEvent(oldEvent)).toBe(false);
+    expect(eventCoversDate(oldEvent, '2026-12-24')).toBe(true);
+    expect(eventCoversDate(oldEvent, '2026-12-25')).toBe(false);
+    expect(eventsOnDate([oldEvent], '2026-12-24').map((e) => e.id)).toEqual(['old-single']);
+  });
+
+  it('跨月跨年覆盖正确，天数按本地日历计算', () => {
+    const event: CalendarEvent = {
+      id: 'cross-year',
+      title: '跨年旅行',
+      date: '2026-12-31',
+      endDate: '2027-01-02',
+      allDay: true,
+      startTime: null,
+      endTime: null,
+      location: '',
+      note: '',
+      createdAt: '2026-12-20T00:00:00.000Z',
+      updatedAt: '2026-12-20T00:00:00.000Z',
+    };
+    expect(eventDurationDays(event)).toBe(3);
+    expect(eventCoversDate(event, '2026-12-31')).toBe(true);
+    expect(eventCoversDate(event, '2027-01-01')).toBe(true);
+    expect(eventCoversDate(event, '2027-01-02')).toBe(true);
+    expect(eventCoversDate(event, '2027-01-03')).toBe(false);
+    expect(formatEventDayLabel(event, '2026-12-31')).toBe('全天 · 第 1/3 天');
+    expect(formatEventDayLabel(event, '2027-01-01')).toBe('持续中 · 第 2/3 天');
+    expect(formatEventDayLabel(event, '2027-01-02')).toBe('全天 · 第 3/3 天');
+    expect(formatEventWhen(event, '2026-12-31', '全天')).toContain('2026年12月31日');
+    expect(formatEventWhen(event, '2026-12-31', '全天')).toContain('2027年1月2日');
+    expect(formatEventWhen(event, '2026-12-31', '全天')).toContain('全天');
+  });
+
+  it('编辑多日事件一次更新所有日期；改回单日会清除 endDate；删除一次整条消失', async () => {
+    const { db, service } = await makeService();
+    const event = await service.addEvent({
+      title: '旧跨天',
+      date: '2026-12-24',
+      endDate: '2026-12-28',
+      allDay: true,
+      startTime: null,
+      endTime: null,
+    });
+    await service.updateEvent(event.id, {
+      title: '新跨天',
+      date: '2026-12-25',
+      endDate: '2026-12-27',
+      allDay: true,
+      startTime: null,
+      endTime: null,
+    });
+    expect(service.getState().events).toHaveLength(1);
+    expect(await db.getAll('events')).toHaveLength(1);
+    const updated = service.getState().events[0];
+    expect(updated.id).toBe(event.id);
+    expect(updated.title).toBe('新跨天');
+    expect(updated.endDate).toBe('2026-12-27');
+    expect(eventCoversDate(updated, '2026-12-24')).toBe(false);
+    for (const date of ['2026-12-25', '2026-12-26', '2026-12-27']) {
+      expect(eventsOnDate(service.getState().events, date).map((e) => e.id)).toEqual([event.id]);
+    }
+
+    await service.updateEvent(event.id, {
+      title: '改回单日',
+      date: '2026-12-26',
+      allDay: true,
+      startTime: null,
+      endTime: null,
+    });
+    const single = service.getState().events[0];
+    expect('endDate' in single).toBe(false);
+    expect(eventsOnDate(service.getState().events, '2026-12-26')).toHaveLength(1);
+    expect(eventsOnDate(service.getState().events, '2026-12-27')).toHaveLength(0);
+    expect(eventsOnDate(service.getState().events, '2026-12-25')).toHaveLength(0);
+
+    await service.deleteEvent(event.id);
+    expect(service.getState().events).toHaveLength(0);
+    expect(await db.getAll('events')).toHaveLength(0);
+  });
+
+  it('跨天校验：跨天定时必填结束时间，允许 23:00 到次日 01:00，日期范围合法', async () => {
+    const { service } = await makeService();
+    await expect(
+      service.addEvent({
+        title: '缺结束时间',
+        date: TODAY,
+        endDate: '2026-12-26',
+        allDay: false,
+        startTime: '09:00',
+        endTime: null,
+      }),
+    ).rejects.toThrow('跨天日程请填写结束时间');
+    await expect(
+      service.addEvent({
+        title: '结束日期早于开始',
+        date: TODAY,
+        endDate: '2026-12-23',
+        allDay: true,
+        startTime: null,
+        endTime: null,
+      }),
+    ).rejects.toThrow('结束日期不能早于开始日期');
+    await expect(
+      service.addEvent({
+        title: '结束日期非法',
+        date: TODAY,
+        endDate: '2026-02-30',
+        allDay: true,
+        startTime: null,
+        endTime: null,
+      }),
+    ).rejects.toThrow('结束日期格式不正确');
+
+    const late = await service.addEvent({
+      title: '跨午夜',
+      date: TODAY,
+      endDate: '2026-12-25',
+      allDay: false,
+      startTime: '23:00',
+      endTime: '01:00',
+    });
+    expect(late.startTime).toBe('23:00');
+    expect(late.endTime).toBe('01:00');
+    expect(eventCoversDate(late, '2026-12-25')).toBe(true);
+    expect(formatEventDayLabel(late, TODAY)).toBe('23:00 起 · 共 2 天');
+    expect(formatEventDayLabel(late, '2026-12-25')).toBe('至 01:00 止 · 第 2/2 天');
+
+    // 单日仍允许不填结束时间，且同一日结束时间早于开始仍拒绝。
+    await expect(
+      service.addEvent({ title: '单日可选结束', date: TODAY, allDay: false, startTime: '09:00', endTime: null }),
+    ).resolves.toBeTruthy();
+    await expect(
+      service.addEvent({ title: '单日倒挂', date: TODAY, allDay: false, startTime: '10:00', endTime: '09:00' }),
+    ).rejects.toThrow('结束时间要晚于开始时间');
+  });
+});
+
+describe('首页跨天识别：今日、下一项与未来 7 天', () => {
+  const ev = (id: string, title: string, date: string, extra: Partial<CalendarEvent> = {}): CalendarEvent => ({
+    id,
+    title,
+    date,
+    allDay: true,
+    startTime: null,
+    endTime: null,
+    location: '',
+    note: '',
+    createdAt: '2026-12-20T00:00:00.000Z',
+    updatedAt: '2026-12-20T00:00:00.000Z',
+    ...extra,
+  });
+
+  it('未来 7 天：开始窗口内 + 今天已进行且晚于今天结束的跨天事件，每条按 id 只出现一次', async () => {
+    const { db } = await makeService();
+    const mk = async (id: string, title: string, date: string, extra: Partial<CalendarEvent> = {}) => {
+      const e: CalendarEvent = {
+        id,
+        title,
+        date,
+        ...(extra.endDate ? { endDate: extra.endDate } : {}),
+        allDay: extra.allDay ?? true,
+        startTime: extra.startTime ?? null,
+        endTime: extra.endTime ?? null,
+        location: '',
+        note: '',
+        createdAt: '2026-12-20T00:00:00.000Z',
+        updatedAt: '2026-12-20T00:00:00.000Z',
+      };
+      await db.put('events', e);
+    };
+    await mk('today-single', '今天单日', TODAY);
+    await mk('today-multi', '今天起跨天', TODAY, { endDate: '2026-12-26' });
+    await mk('ongoing-before', '昨天起跨天', '2026-12-23', { endDate: '2026-12-25' });
+    await mk('tomorrow', '明天开始', '2026-12-25');
+    await mk('day7', '第 7 天', '2026-12-31');
+    await mk('day8', '第 8 天', '2027-01-01');
+    await mk('ended-today', '昨天到今天结束', '2026-12-23', { endDate: TODAY });
+    await mk('spans-far', '长跨天', '2026-12-20', { endDate: '2027-01-05' });
+
+    const reloaded = new LifestyleService(db);
+    await reloaded.init();
+    const upcoming = upcomingEvents(reloaded.getState().events, TODAY, 7);
+    const ids = upcoming.map((e) => e.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(new Set(ids)).toEqual(
+      new Set(['today-multi', 'ongoing-before', 'tomorrow', 'day7', 'spans-far']),
+    );
+    expect(ids).not.toContain('today-single');
+    expect(ids).not.toContain('ended-today');
+    expect(ids).not.toContain('day8');
+
+    // 到 12/26 再看：今天起跨天已到最后一天，不再算未来列表；长跨天仍在。
+    const nextDay = upcomingEvents(reloaded.getState().events, '2026-12-26', 7);
+    expect(nextDay.map((e) => e.id)).toContain('spans-far');
+    expect(nextDay.map((e) => e.id)).not.toContain('today-multi');
+    expect(nextDay.map((e) => e.id)).toContain('day7');
+    // 窗口随今天滚动：到 12/26 时 1/1 落在未来 7 天内，因此 day8 进入列表。
+    expect(nextDay.map((e) => e.id)).toContain('day8');
+
+    const dash = homeDashboardService.snapshot({ state: reloaded.getState(), pool: reloaded.contentPool(), now: NOW });
+    expect(dash.events.today.map((e) => e.id).sort()).toEqual(
+      ['ended-today', 'ongoing-before', 'spans-far', 'today-multi', 'today-single'].sort(),
+    );
+    expect(dash.counts.eventsToday).toBe(dash.events.today.length);
+    expect(dash.events.upcoming.map((e) => e.id).sort()).toEqual(ids.sort());
+  });
+
+  it('下一项安排区分 ongoing / upcoming，跨天事件用完整日期时间判断', () => {
+    const yesterdayNight = ev('night', '夜间值守', '2026-12-23', {
+      endDate: '2026-12-24',
+      allDay: false,
+      startTime: '23:00',
+      endTime: '01:00',
+    });
+    const allDayLong = ev('allday-long', '全天出差', '2026-12-23', { endDate: '2026-12-25' });
+    const todayLater = ev('later', '下午复诊', '2026-12-24', {
+      allDay: false,
+      startTime: '14:00',
+      endTime: '15:00',
+    });
+    const endedNight = ev('ended', '昨晚已结束', '2026-12-23', {
+      endDate: '2026-12-24',
+      allDay: false,
+      startTime: '20:00',
+      endTime: '00:00',
+    });
+
+    // 00:30：昨天 23:00 → 今天 01:00 正在进行；全天跨天不算定时下一项。
+    expect(nextTimedEventOnDate([allDayLong, yesterdayNight, todayLater], new Date(2026, 11, 24, 0, 30))).toMatchObject({
+      status: 'ongoing',
+      event: { id: 'night' },
+    });
+    // 01:30：跨夜事件已结束，下一项回到今天 14:00。
+    expect(nextTimedEventOnDate([allDayLong, endedNight, todayLater], new Date(2026, 11, 24, 1, 30))).toMatchObject({
+      status: 'upcoming',
+      event: { id: 'later' },
+    });
+    expect(nextTimedEventOnDate([endedNight], new Date(2026, 11, 24, 9, 30))).toBeNull();
+    // 全天跨天事件在今日日程中显示“持续中 · 第 2/3 天”。
+    expect(eventsOnDate([allDayLong], '2026-12-24')).toHaveLength(1);
+    expect(formatEventDayLabel(allDayLong, '2026-12-24')).toBe('持续中 · 第 2/3 天');
+  });
+
+  it('日期运算使用本地日历语义，不依赖毫秒时间戳', () => {
+    expect(daysBetween('2026-12-31', '2027-01-01')).toBe(1);
+    expect(daysBetween('2024-02-28', '2024-03-01')).toBe(2);
+    expect(daysBetween('2026-03-07', '2026-03-09')).toBe(2);
+    expect(addDaysToKey('2024-02-28', 2)).toBe('2024-03-01');
+    expect(addDaysToKey('2026-12-31', 1)).toBe('2027-01-01');
+    expect(shiftDateKey('2026-12-31', 1)).toBe('2027-01-01');
+    expect(compareEventDateTime('2026-12-24', '23:00', '2026-12-25', '01:00')).toBe(-1);
+    expect(compareEventDateTime('2026-12-25', '01:00', '2026-12-24', '23:00')).toBe(1);
+    expect(compareEventDateTime('2026-12-24', '23:00', '2026-12-24', '23:00')).toBe(0);
+  });
+});
+
+describe('跨天日程备份兼容', () => {
+  it('跨天事件备份往返保留 endDate，旧单日备份缺 endDate 仍可导入，非法跨天被拒绝', async () => {
+    const { service } = await makeService();
+    const cross = await service.addEvent({
+      title: '跨天出差',
+      date: '2026-12-24',
+      endDate: '2026-12-26',
+      allDay: false,
+      startTime: '09:00',
+      endTime: '18:00',
+    });
+    const exported = await service.exportBackup();
+    expect(exported.ok).toBe(true);
+    const parsed = JSON.parse(exported.json!) as BackupFile;
+    expect(parsed.data.events?.[0].endDate).toBe('2026-12-26');
+
+    const fresh = new LifestyleService(new MemoryLifestyleDB());
+    await fresh.init();
+    const imported = await fresh.importBackup(exported.json!);
+    expect(imported.ok, imported.message).toBe(true);
+    const restored = fresh.getState().events[0];
+    expect(restored.id).toBe(cross.id);
+    expect(restored.endDate).toBe('2026-12-26');
+    expect(eventsOnDate(fresh.getState().events, '2026-12-25')).toHaveLength(1);
+
+    // 旧备份：同一条改成单日并删除 endDate 字段，仍应导入且只覆盖单日。
+    const legacy = JSON.parse(exported.json!) as BackupFile;
+    if (legacy.data.events?.[0]) {
+      legacy.data.events[0].date = TODAY;
+      legacy.data.events[0].startTime = '09:00';
+      legacy.data.events[0].endTime = '18:00';
+      delete legacy.data.events[0].endDate;
+    }
+    const legacyCheck = validateBackupFile(JSON.parse(JSON.stringify(legacy)));
+    expect(legacyCheck.ok).toBe(true);
+    const legacyService = new LifestyleService(new MemoryLifestyleDB());
+    await legacyService.init();
+    const legacyImported = await legacyService.importBackup(JSON.stringify(legacy));
+    expect(legacyImported.ok, legacyImported.message).toBe(true);
+    expect(legacyService.getState().events[0].endDate).toBeUndefined();
+    expect(eventsOnDate(legacyService.getState().events, TODAY)).toHaveLength(1);
+    expect(eventsOnDate(legacyService.getState().events, '2026-12-25')).toHaveLength(0);
+
+    // 非法：endDate 早于开始日期。
+    const badRange = JSON.parse(exported.json!) as BackupFile;
+    badRange.data.events![0].endDate = '2026-12-23';
+    expect(validateBackupFile(JSON.parse(JSON.stringify(badRange))).ok).toBe(false);
+    const badRangeResult = await fresh.importBackup(JSON.stringify(badRange));
+    expect(badRangeResult.ok).toBe(false);
+    expect(badRangeResult.message).toContain('结束日期不能早于开始日期');
+
+    // 非法：跨天定时缺少结束时间。
+    const badTime = JSON.parse(exported.json!) as BackupFile;
+    badTime.data.events![0].endTime = null;
+    const badTimeResult = await fresh.importBackup(JSON.stringify(badTime));
+    expect(badTimeResult.ok).toBe(false);
+    expect(badTimeResult.message).toContain('跨天日程必须有结束时间');
+
+    // 非法：endDate 格式错误。
+    const badFormat = JSON.parse(exported.json!) as BackupFile;
+    (badFormat.data.events![0] as unknown as { endDate: string }).endDate = '2026-13-01';
+    expect(validateBackupFile(JSON.parse(JSON.stringify(badFormat))).ok).toBe(false);
+    expect(fresh.getState().events[0].endDate).toBe('2026-12-26');
   });
 });

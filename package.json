@@ -1,7 +1,7 @@
 {
   "name": "life-handbook",
   "private": true,
-  "version": "3.0.9",
+  "version": "3.1.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -27,7 +27,8 @@
     "@capacitor/share": "^8.0.3",
     "@capacitor/splash-screen": "^8.0.2",
     "@capacitor/status-bar": "^8.0.4",
-    "preact": "^11.2.0"
+    "preact": "^11.2.0",
+    "solarlunar": "^3.1.0"
   },
   "devDependencies": {
     "@capacitor/cli": "^8.6.3",

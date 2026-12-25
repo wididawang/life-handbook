@@ -3,7 +3,14 @@ import { useLifeApp, type TodoListFilter } from './app-context';
 import { Modal, PhotoThumb, PhotoViewer } from './common';
 import { MoodChip } from './lifeBits';
 import { isValidDateKey, todayKey } from '../../core/time';
-import { compareTodos, eventTimeLabel, relativeDateLabel } from '../../core/v3/calendar';
+import {
+  compareEventDateTime,
+  compareTodos,
+  eventTimeLabel,
+  formatEventDayLabel,
+  isMultiDayEvent,
+  relativeDateLabel,
+} from '../../core/v3/calendar';
 import { formatEventWhen, formatShoppingMeta, listItemsOf, shoppingListsOf } from '../../core/v3/home';
 import type {
   CalendarEvent,
@@ -466,6 +473,7 @@ export function EventEditor({
   const fallbackDate = presetDate && isValidDateKey(presetDate) ? presetDate : todayKey();
   const [title, setTitle] = useState(event?.title ?? '');
   const [date, setDate] = useState(event?.date ?? fallbackDate);
+  const [endDate, setEndDate] = useState(event?.endDate ?? event?.date ?? fallbackDate);
   const [allDay, setAllDay] = useState(event?.allDay ?? false);
   const [startTime, setStartTime] = useState(event?.startTime ?? '09:00');
   const [endTime, setEndTime] = useState(event?.endTime ?? '');
@@ -485,19 +493,34 @@ export function EventEditor({
       setError('日程必须有明确日期');
       return;
     }
-    if (!allDay && !startTime) {
-      setError('非全天日程请填写开始时间');
+    if (!isValidDateKey(endDate)) {
+      setError('结束日期格式不正确');
       return;
     }
-    if (!allDay && endTime && endTime <= startTime) {
-      setError('结束时间要晚于开始时间');
+    if (endDate < date) {
+      setError('结束日期不能早于开始日期');
       return;
+    }
+    if (!allDay) {
+      if (!startTime) {
+        setError('非全天日程请填写开始时间');
+        return;
+      }
+      if (endDate > date && !endTime) {
+        setError('跨天日程请填写结束时间');
+        return;
+      }
+      if (endTime && compareEventDateTime(endDate, endTime, date, startTime) <= 0) {
+        setError('结束时间要晚于开始时间');
+        return;
+      }
     }
     setBusy(true);
     try {
       const payload = {
         title,
         date,
+        endDate,
         allDay,
         startTime: allDay ? null : startTime,
         endTime: allDay || !endTime ? null : endTime,
@@ -579,26 +602,40 @@ export function EventEditor({
         </label>
         <div className="v3-form-row">
           <label className="field">
-            <span>日期</span>
+            <span>开始日期</span>
             <input
               type="date"
               value={date}
               max="2100-12-31"
-              onChange={(e) => setDate(e.target.value || todayKey())}
+              onChange={(e) => {
+                const next = e.target.value || todayKey();
+                setDate(next);
+                if (!endDate || endDate < next) setEndDate(next);
+              }}
             />
           </label>
-          <label className="field v3-check-field">
-            <span>全天事件</span>
-            <span className="v3-check-inline">
-              <input
-                type="checkbox"
-                checked={allDay}
-                onChange={(e) => setAllDay(e.target.checked)}
-              />
-              <span>{allDay ? '全天，不需要起止时间' : '按具体时间安排'}</span>
-            </span>
+          <label className="field">
+            <span>结束日期</span>
+            <input
+              type="date"
+              value={endDate}
+              min={date}
+              max="2100-12-31"
+              onChange={(e) => setEndDate(e.target.value || date)}
+            />
           </label>
         </div>
+        <label className="field v3-check-field">
+          <span>全天事件</span>
+          <span className="v3-check-inline">
+            <input
+              type="checkbox"
+              checked={allDay}
+              onChange={(e) => setAllDay(e.target.checked)}
+            />
+            <span>{allDay ? '全天，不需要起止时间' : '按具体时间安排'}</span>
+          </span>
+        </label>
         {!allDay && (
           <div className="v3-form-row">
             <label className="field">
@@ -606,7 +643,7 @@ export function EventEditor({
               <input type="time" value={startTime} onChange={(e) => setStartTime(e.target.value)} />
             </label>
             <label className="field">
-              <span>结束时间（可选）</span>
+              <span>结束时间（单日可选，跨天必填）</span>
               <input type="time" value={endTime} onChange={(e) => setEndTime(e.target.value)} />
             </label>
           </div>
@@ -625,7 +662,7 @@ export function EventEditor({
             onChange={(e) => setNote(e.target.value)}
           />
         </label>
-        <p className="v3-form-hint">日程会按日期显示在首页和日历中，在应用内查看。</p>
+        <p className="v3-form-hint">跨天日程可使用结束日期（含当天）；跨天定时需填写结束时间，单日日程按原规则显示在首页和日历中。</p>
         {error && (
           <p className="v3-form-error" role="alert">
             {error}
@@ -641,18 +678,23 @@ export function EventRow({
   event,
   today,
   showDate = false,
+  displayDate,
   onEdit,
 }: {
   event: CalendarEvent;
   today: string;
   showDate?: boolean;
+  /** 当前列表所在日期，用于跨天事件展示“开始/持续中/结束”上下文。 */
+  displayDate?: string;
   onEdit?: (event: CalendarEvent) => void;
 }) {
   const { service, toast, openEvent } = useLifeApp();
   const [confirm, setConfirm] = useState(false);
   const timeText = showDate
     ? formatEventWhen(event, today, eventTimeLabel(event))
-    : eventTimeLabel(event);
+    : displayDate && isMultiDayEvent(event)
+      ? formatEventDayLabel(event, displayDate)
+      : eventTimeLabel(event);
 
   const remove = () => {
     void service

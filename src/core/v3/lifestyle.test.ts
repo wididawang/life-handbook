@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { MemoryLifestyleDB, type LifestyleDB } from './db';
 import { LifestyleService } from './lifestyle';
 import { BUILTIN_CONTENT } from '../../content/items';
+import { findWeatherCity } from '../weather/cities';
+import type { WeatherPlace, WeatherSnapshot } from '../weather/types';
 import type { BackupFile, LifeMoment, LifestyleContent } from './types';
 
 function imgFile(content = 'fake-image-bytes'): File {
@@ -443,5 +445,268 @@ describe('3.0 业务服务与数据持久化', () => {
     // 原服务数据未受 fresh 操作影响。
     expect(service.getState().moments).toHaveLength(1);
     expect(await db.getAll('moments')).toHaveLength(1);
+  });
+
+  it('3.1 偏好兼容：新安装默认星云深色，旧用户主题保留，holidayRegions 旧数据补默认且可多选', async () => {
+    const fresh = await makeService();
+    expect(fresh.service.getState().preferences.themePreset).toBe('nebula');
+    expect(fresh.service.getState().preferences.theme).toBe('auto');
+    expect(fresh.service.getState().preferences.holidayRegions).toEqual(['CN']);
+    expect(fresh.service.getState().preferences.notifyDaily).toBe(true);
+
+    // 模拟 3.0.9 旧用户数据：已有 daylight 偏好但没有 holidayRegions 字段。
+    const oldDb = new MemoryLifestyleDB();
+    await oldDb.put('preferences', {
+      id: 'app',
+      theme: 'auto',
+      themePreset: 'daylight',
+      notifyDaily: false,
+      displayDensity: 'comfy',
+      networkEnabled: true,
+      feedUrl: './content/feed.json',
+      updatedAt: '2026-12-24T00:00:00.000Z',
+    });
+    const oldService = new LifestyleService(oldDb);
+    await oldService.init();
+    expect(oldService.getState().preferences.themePreset).toBe('daylight');
+    expect(oldService.getState().preferences.theme).toBe('auto');
+    expect(oldService.getState().preferences.notifyDaily).toBe(false);
+    expect(oldService.getState().preferences.holidayRegions).toEqual(['CN']);
+
+    // 关闭中国后只保留日本；再次打开中国后两个地区同时开启。
+    await oldService.updatePreferences({ holidayRegions: ['JP'] });
+    expect(oldService.getState().preferences.holidayRegions).toEqual(['JP']);
+    await oldService.updatePreferences({ holidayRegions: ['JP', 'CN'] });
+    expect(oldService.getState().preferences.holidayRegions).toEqual(['CN', 'JP']);
+    await expect(oldService.updatePreferences({ holidayRegions: [] })).rejects.toThrow('至少保留一个节日日历地区');
+    expect(oldService.getState().preferences.holidayRegions).toEqual(['CN', 'JP']);
+
+    // 备份携带 holidayRegions 与 business 预设，可正常恢复。
+    await oldService.updatePreferences({ themePreset: 'business', theme: 'light' });
+    const exported = await oldService.exportBackup();
+    expect(exported.ok).toBe(true);
+    const restored = new LifestyleService(new MemoryLifestyleDB());
+    await restored.init();
+    const imported = await restored.importBackup(exported.json!);
+    expect(imported.ok, imported.message).toBe(true);
+    expect(restored.getState().preferences.themePreset).toBe('business');
+    expect(restored.getState().preferences.holidayRegions).toEqual(['CN', 'JP']);
+
+    // 旧备份缺少 holidayRegions 字段仍可导入，导入后补默认值；非法值拒绝。
+    const legacyBackup = JSON.parse(exported.json!) as BackupFile;
+    delete legacyBackup.data.preferences.holidayRegions;
+    const restoredLegacy = new LifestyleService(new MemoryLifestyleDB());
+    await restoredLegacy.init();
+    const legacyImport = await restoredLegacy.importBackup(JSON.stringify(legacyBackup));
+    expect(legacyImport.ok, legacyImport.message).toBe(true);
+    expect(restoredLegacy.getState().preferences.holidayRegions).toEqual(['CN']);
+
+    const badHoliday = JSON.parse(exported.json!) as BackupFile;
+    badHoliday.data.preferences.holidayRegions = ['US' as never];
+    const rejected = await restoredLegacy.importBackup(JSON.stringify(badHoliday));
+    expect(rejected.ok).toBe(false);
+    expect(rejected.message).toContain('节日日历地区');
+  });
+});
+
+describe('3.1 阶段 B：天气偏好、缓存与备份', () => {
+  function city(cityId: string): WeatherPlace {
+    const found = findWeatherCity(cityId);
+    if (!found) throw new Error(`测试城市不存在：${cityId}`);
+    return found;
+  }
+
+  function weatherSnapshot(place: WeatherPlace, fetchedAt = '2026-12-25T05:00:00.000Z'): WeatherSnapshot {
+    return {
+      schemaVersion: 1,
+      provider: 'open-meteo',
+      placeId: place.cityId,
+      timezone: place.timezone,
+      fetchedAt,
+      current: {
+        time: '2026-12-25T14:00',
+        temperatureC: 5.6,
+        apparentTemperatureC: 3.6,
+        weatherCode: 61,
+        precipitationProbability: 100,
+        relativeHumidity: 96,
+        windSpeedKmh: 5.1,
+      },
+      hourly: [
+        {
+          time: '2026-12-25T14:00',
+          temperatureC: 5.6,
+          weatherCode: 61,
+          precipitationProbability: 100,
+        },
+      ],
+      daily: [
+        {
+          date: '2026-12-25',
+          weatherCode: 61,
+          temperatureMaxC: 8.1,
+          temperatureMinC: 1.0,
+          precipitationProbabilityMax: 100,
+        },
+      ],
+    };
+  }
+
+  it('新安装默认无天气城市；旧用户缺少 weatherLocation 时正常工作并可后续选择', async () => {
+    const fresh = await makeService();
+    expect(fresh.service.getState().preferences.weatherLocation).toBeNull();
+
+    const oldDb = new MemoryLifestyleDB();
+    await oldDb.put('preferences', {
+      id: 'app',
+      theme: 'auto',
+      themePreset: 'nebula',
+      notifyDaily: true,
+      displayDensity: 'comfy',
+      networkEnabled: true,
+      feedUrl: './content/feed.json',
+      updatedAt: '2026-12-24T00:00:00.000Z',
+    });
+    const oldService = new LifestyleService(oldDb);
+    await oldService.init();
+    expect(oldService.getState().preferences.weatherLocation).toBeUndefined();
+    expect(oldService.getState().preferences.holidayRegions).toEqual(['CN']);
+
+    await oldService.updatePreferences({ weatherLocation: city('jp-tokyo') });
+    expect(oldService.getState().preferences.weatherLocation).toEqual(city('jp-tokyo'));
+  });
+
+  it('天气城市保存必须命中内置目录并精确匹配，非法字段拒绝且不污染偏好', async () => {
+    const { service, db } = await makeService();
+    const tokyo = city('jp-tokyo');
+    await service.updatePreferences({ weatherLocation: { ...tokyo, admin1: '伪造行政区' } });
+    expect(service.getState().preferences.weatherLocation).toEqual(tokyo);
+
+    const invalidPlaces: WeatherPlace[] = [
+      { ...tokyo, cityId: 'unknown-city' },
+      { ...tokyo, name: '上海' },
+      { ...tokyo, countryCode: 'CN' },
+      { ...tokyo, latitude: tokyo.latitude + 0.001 },
+      { ...tokyo, longitude: tokyo.longitude - 0.001 },
+      { ...tokyo, timezone: 'Asia/Shanghai' },
+    ];
+    for (const bad of invalidPlaces) {
+      await expect(service.updatePreferences({ weatherLocation: bad })).rejects.toThrow('天气城市设置不正确');
+      expect(service.getState().preferences.weatherLocation).toEqual(tokyo);
+    }
+    const stored = await db.getAll<{ id: string; weatherLocation?: WeatherPlace | null }>('preferences');
+    expect(stored[0].weatherLocation).toEqual(tokyo);
+
+    await service.updatePreferences({ weatherLocation: null });
+    expect(service.getState().preferences.weatherLocation).toBeNull();
+  });
+
+  it('天气城市与节日地区相互独立', async () => {
+    const { service } = await makeService();
+    await service.updatePreferences({ weatherLocation: city('jp-tokyo') });
+    await service.updatePreferences({ holidayRegions: ['JP'] });
+    expect(service.getState().preferences.weatherLocation).toEqual(city('jp-tokyo'));
+    expect(service.getState().preferences.holidayRegions).toEqual(['JP']);
+
+    await service.updatePreferences({ weatherLocation: city('cn-beijing') });
+    expect(service.getState().preferences.holidayRegions).toEqual(['JP']);
+
+    await service.updatePreferences({ holidayRegions: ['CN', 'JP'] });
+    expect(service.getState().preferences.weatherLocation).toEqual(city('cn-beijing'));
+  });
+
+  it('天气缓存使用 meta 保存与读取，损坏缓存降级为 null，实时缓存不进入备份', async () => {
+    const { service, db } = await makeService();
+    const snapshot = weatherSnapshot(city('jp-tokyo'));
+    await service.saveWeatherCache(snapshot);
+    const row = await db.get<{ key: string; value: unknown }>('meta', 'weatherCache');
+    expect(row?.key).toBe('weatherCache');
+    expect(row?.value).toEqual(snapshot);
+    expect(await service.readWeatherCache()).toEqual(snapshot);
+
+    const exported = await service.exportBackup();
+    expect(exported.ok).toBe(true);
+    const parsed = JSON.parse(exported.json!) as BackupFile;
+    expect(JSON.stringify(parsed)).not.toContain('weatherCache');
+    expect('meta' in parsed.data).toBe(false);
+
+    await expect(
+      service.saveWeatherCache({ broken: true } as unknown as WeatherSnapshot),
+    ).rejects.toThrow('天气缓存数据无效');
+
+    await db.put('meta', { key: 'weatherCache', value: { broken: true } });
+    expect(await service.readWeatherCache()).toBeNull();
+
+    await db.put('meta', { key: 'weatherCache', value: { ...snapshot, schemaVersion: 2 } });
+    expect(await service.readWeatherCache()).toBeNull();
+
+    await service.clearWeatherCache();
+    expect(await service.readWeatherCache()).toBeNull();
+  });
+
+  it('新备份保存天气城市、旧备份缺字段兼容、非法天气城市备份被拒绝', async () => {
+    const { service } = await makeService();
+    const tokyo = city('jp-tokyo');
+    await service.updatePreferences({ weatherLocation: tokyo });
+    await service.updatePreferences({ holidayRegions: ['CN', 'JP'] });
+    const exported = await service.exportBackup();
+    expect(exported.ok).toBe(true);
+    const parsed = JSON.parse(exported.json!) as BackupFile;
+    expect(parsed.schemaVersion).toBe(3);
+    expect(parsed.data.preferences.weatherLocation).toEqual(tokyo);
+    expect(parsed.data.preferences.holidayRegions).toEqual(['CN', 'JP']);
+
+    const restored = new LifestyleService(new MemoryLifestyleDB());
+    await restored.init();
+    const imported = await restored.importBackup(exported.json!);
+    expect(imported.ok, imported.message).toBe(true);
+    expect(restored.getState().preferences.weatherLocation).toEqual(tokyo);
+
+    const legacy = JSON.parse(exported.json!) as BackupFile;
+    delete legacy.data.preferences.weatherLocation;
+    const legacyService = new LifestyleService(new MemoryLifestyleDB());
+    await legacyService.init();
+    const legacyImport = await legacyService.importBackup(JSON.stringify(legacy));
+    expect(legacyImport.ok, legacyImport.message).toBe(true);
+    expect(legacyService.getState().preferences.weatherLocation).toBeUndefined();
+
+    const invalidMutators: ((backup: BackupFile) => void)[] = [
+      (backup) => {
+        backup.data.preferences.weatherLocation = { ...tokyo, cityId: 'unknown-city' };
+      },
+      (backup) => {
+        backup.data.preferences.weatherLocation = { ...tokyo, name: '上海' };
+      },
+      (backup) => {
+        backup.data.preferences.weatherLocation = { ...tokyo, countryCode: 'CN' };
+      },
+      (backup) => {
+        backup.data.preferences.weatherLocation = { ...tokyo, latitude: tokyo.latitude + 0.001 };
+      },
+      (backup) => {
+        backup.data.preferences.weatherLocation = { ...tokyo, longitude: tokyo.longitude - 0.001 };
+      },
+      (backup) => {
+        backup.data.preferences.weatherLocation = { ...tokyo, timezone: 'Asia/Shanghai' };
+      },
+    ];
+    for (const mutate of invalidMutators) {
+      const bad = JSON.parse(exported.json!) as BackupFile;
+      mutate(bad);
+      const target = new LifestyleService(new MemoryLifestyleDB());
+      await target.init();
+      const result = await target.importBackup(JSON.stringify(bad));
+      expect(result.ok).toBe(false);
+      expect(result.message).toContain('天气城市设置不正确');
+    }
+
+    const existing = new LifestyleService(new MemoryLifestyleDB());
+    await existing.init();
+    await existing.updatePreferences({ weatherLocation: city('cn-beijing') });
+    const bad = JSON.parse(exported.json!) as BackupFile;
+    bad.data.preferences.weatherLocation = { ...tokyo, cityId: 'unknown-city' };
+    const failed = await existing.importBackup(JSON.stringify(bad));
+    expect(failed.ok).toBe(false);
+    expect(existing.getState().preferences.weatherLocation).toEqual(city('cn-beijing'));
   });
 });

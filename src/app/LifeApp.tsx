@@ -5,6 +5,9 @@ import { BootSplash } from './BootSplash';
 import { BootSettings } from './BootSettings';
 import { applyUpdate, subscribeUpdate } from '../core/update';
 import { WEEKDAY_LABELS } from '../core/time';
+import { WeatherController, type WeatherCacheStore } from '../core/weather/controller';
+import { OpenMeteoProvider } from '../core/weather/openMeteo';
+import { WEATHER_CACHE_TTL_MS, type WeatherState } from '../core/weather/types';
 import type { LifestyleService, LifeState } from '../core/v3/lifestyle';
 import type { CalendarEvent, FavoriteSnapshot, LifeMoment, LifestyleContent, Todo, Wishlist } from '../core/v3/types';
 import { Toast, type ToastAction, type ToastItem } from '../ui/Toast';
@@ -89,10 +92,33 @@ export default function LifeApp({ service }: { service: LifestyleService }) {
   const toastTimers = useRef<number[]>([]);
   const pageRef = useRef<HTMLDivElement>(null);
   const autoNetworkTried = useRef(false);
+  const weatherControllerRef = useRef<WeatherController | null>(null);
+  if (!weatherControllerRef.current) {
+    const weatherCache: WeatherCacheStore = {
+      load: () => service.readWeatherCache(),
+      save: (snapshot) => service.saveWeatherCache(snapshot),
+    };
+    weatherControllerRef.current = new WeatherController(
+      new OpenMeteoProvider(),
+      () => Date.now(),
+      WEATHER_CACHE_TTL_MS,
+      weatherCache,
+    );
+  }
+  const weatherController = weatherControllerRef.current;
+  const [weather, setWeather] = useState<WeatherState>(() => weatherController.getState());
 
   useEffect(() => {
     return service.subscribe(() => setLife(service.getState()));
   }, [service]);
+
+  useEffect(() => weatherController.subscribe(setWeather), [weatherController]);
+
+  useEffect(() => {
+    void weatherController.selectPlace(life.preferences.weatherLocation ?? null).catch(() => undefined);
+  }, [weatherController, life.preferences.weatherLocation]);
+
+  useEffect(() => () => weatherController.cancel(), [weatherController]);
 
   useEffect(() => {
     document.getElementById('boot')?.remove();
@@ -242,6 +268,10 @@ export default function LifeApp({ service }: { service: LifestyleService }) {
     toast(result.message);
   }, [service, toast]);
 
+  const refreshWeather = useCallback(async () => {
+    await weatherController.refresh();
+  }, [weatherController]);
+
   const closeOverlay = useCallback(() => setOverlay(null), []);
 
   const ctx = useMemo<LifeAppContextValue>(
@@ -265,6 +295,9 @@ export default function LifeApp({ service }: { service: LifestyleService }) {
       openShopping,
       openMomentDetail,
       refreshNetwork,
+      weather,
+      refreshWeather,
+      online,
       lifeSection,
       setLifeSection,
       inspireMode,
@@ -290,6 +323,9 @@ export default function LifeApp({ service }: { service: LifestyleService }) {
       openShopping,
       openMomentDetail,
       refreshNetwork,
+      weather,
+      refreshWeather,
+      online,
       lifeSection,
       inspireMode,
     ],
@@ -308,19 +344,21 @@ export default function LifeApp({ service }: { service: LifestyleService }) {
         data-density={life.preferences.displayDensity}
       >
         {splashOpen && <BootSplash key={splashKey} onDone={() => setSplashOpen(false)} />}
-        <header className="topbar">
-          <div className="brand">
-            <div className="brand-text">
-              <span className="brand-en">LIFE HANDBOOK · 3.0</span>
-              <Wordmark />
+        {tab !== 'today' && (
+          <header className="topbar">
+            <div className="brand">
+              <div className="brand-text">
+                <span className="brand-en">LIFE HANDBOOK</span>
+                <Wordmark />
+              </div>
+              <StickerPal />
             </div>
-            <StickerPal />
-          </div>
-          <div className="topbar-meta">
-            <span>{dayLabel}</span>
-            <span className="topbar-dot" aria-hidden="true" />
-          </div>
-        </header>
+            <div className="topbar-meta">
+              <span>{dayLabel}</span>
+              <span className="topbar-dot" aria-hidden="true" />
+            </div>
+          </header>
+        )}
 
         {updateReady && (
           <div className="banner banner-info banner-update" role="status" aria-live="polite">

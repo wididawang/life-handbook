@@ -47,9 +47,35 @@ export const localDateKeyOf = (iso: string): string => {
   return Number.isNaN(d.getTime()) ? '' : keyOf(d);
 };
 
-/** 两个日期键相差的天数（b - a）。 */
-export const daysBetween = (a: string, b: string): number =>
-  Math.round((parseKey(b).getTime() - parseKey(a).getTime()) / 86_400_000);
+/** 按本地日历加减天数（不依赖毫秒时间戳，跨月/跨年/夏令时安全）。 */
+export const addDaysToKey = (dateKey: string, delta: number): string => {
+  const [y, m, d] = dateKey.split('-').map(Number);
+  const next = new Date(y, m - 1, d + delta);
+  return keyOf(next);
+};
+
+/** 日历序号：纯整数公历算法，不含时区/UTC/毫秒换算，仅用于日期键相差天数。 */
+const civilDayNumber = (dateKey: string): number => {
+  const [y, m, d] = dateKey.split('-').map(Number);
+  const a = Math.floor((14 - m) / 12);
+  const y2 = y + 4800 - a;
+  const m2 = m + 12 * a - 3;
+  return (
+    d +
+    Math.floor((153 * m2 + 2) / 5) +
+    365 * y2 +
+    Math.floor(y2 / 4) -
+    Math.floor(y2 / 100) +
+    Math.floor(y2 / 400) -
+    32045
+  );
+};
+
+/** 两个日期键相差的天数（b - a）；按日历日序号计算，不拿毫秒时间戳直接相减。 */
+export const daysBetween = (a: string, b: string): number => {
+  if (!isValidDateKey(a) || !isValidDateKey(b)) return Number.NaN;
+  return civilDayNumber(b) - civilDayNumber(a);
+};
 
 /** 相对今天的自然描述，用于来源更新时间等。 */
 export const formatDateTime = (iso?: string): string => {
