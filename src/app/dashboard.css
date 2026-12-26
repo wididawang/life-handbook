@@ -1243,3 +1243,170 @@ html[data-theme='dark'] .dash-shortcut {
     padding: 9px 7px;
   }
 }
+/* —— 3.2 每日一问 / 记忆回放 / 连续性 / 更多（二级） —— */
+.dash-answer-form {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.dash-answer-form input {
+  flex: 1 1 220px;
+  min-width: 0;
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 2px solid var(--stroke-ink, var(--border));
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+}
+.dash-answer-text {
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.5;
+  color: var(--text);
+}
+.dash-answer-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+.dash-answer-past {
+  margin: 10px 0 0;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+.dash-memory-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 12px 14px;
+  border: 2px solid var(--stroke-ink, var(--border-strong));
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: 0 2px 0 rgba(47, 51, 80, 0.14);
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+}
+.dash-memory-card:hover {
+  background: var(--surface-2);
+}
+.dash-memory-photo {
+  flex: 0 0 auto;
+  width: 64px;
+  height: 64px;
+  object-fit: cover;
+  border-radius: 10px;
+}
+.dash-memory-main {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+.dash-memory-text {
+  font-size: 15.5px;
+  line-height: 1.5;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.dash-memory-main small {
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+.dash-stat.is-static {
+  cursor: default;
+}
+.dash-stat.is-static:hover {
+  background: var(--surface);
+}
+.dash-stat.is-static:active {
+  transform: none;
+  box-shadow: 0 2px 0 rgba(47, 51, 80, 0.14);
+}
+.dash-more {
+  border: 2px dashed var(--stroke-ink, var(--border-strong));
+  border-radius: 14px;
+  padding: 4px 14px 14px;
+}
+.dash-more > summary {
+  padding: 12px 4px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.dash-more[open] > summary {
+  color: var(--text);
+}
+.dash-more .dash-section,
+.dash-more .dash-shortcuts {
+  margin-top: 12px;
+}
+.dash-modal-subtitle {
+  margin: 14px 0 8px;
+  font-size: 14px;
+  color: var(--text);
+}
+.dash-answer-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.dash-answer-list small {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+.dash-answer-list p {
+  margin: 3px 0 0;
+  color: var(--text);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.dash-year-list {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.dash-year-list > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+.dash-year-list dt {
+  color: var(--text-muted);
+}
+.dash-year-list dd {
+  margin: 0;
+  color: var(--text);
+  font-weight: 600;
+  text-align: right;
+}
+/* 3.2 文件同步导入对比表（我的页弹层） */
+.v3-sync-compare {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13.5px;
+}
+.v3-sync-compare th,
+.v3-sync-compare td {
+  padding: 7px 8px;
+  border-bottom: 1px solid var(--border);
+  text-align: right;
+  color: var(--text);
+}
+.v3-sync-compare th:first-child,
+.v3-sync-compare td:first-child {
+  text-align: left;
+  color: var(--text-muted);
+}

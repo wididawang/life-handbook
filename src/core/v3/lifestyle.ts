@@ -1,20 +1,22 @@
 // Life Handbook 3.0 业务服务：用户数据、内容缓存、收藏、心愿、清单、足迹和备份恢复。
 import { BUILTIN_CONTENT } from '../../content/items';
+import { dailyQuestionForDate } from '../../content/dailyQuestions';
 import type { LifeAdvice } from '../../content/dailyWisdom';
 import { newId } from '../ids';
 import { isValidDateKey, todayKey } from '../time';
-import {
-  readTheme,
-  readThemePreset,
-  setThemeMode,
-  setThemePreset,
-} from '../theme';
+import { readTheme, readThemePreset, setThemeMode, setThemePreset } from '../theme';
 import { normalizeHolidayRegions, sanitizeHolidayRegions } from './almanac';
 import { normalizeWeatherPlace } from '../weather/cities';
 import { WEATHER_CACHE_META_KEY, parseWeatherSnapshot } from '../weather/cache';
 import type { WeatherSnapshot } from '../weather/types';
 import { APP_VERSION } from '../version';
-import { BACKUP_KIND, BACKUP_SCHEMA_VERSION, MAX_BACKUP_BYTES, backupByteLength, validateBackupFile } from './backup';
+import {
+  BACKUP_KIND,
+  BACKUP_SCHEMA_VERSION,
+  MAX_BACKUP_BYTES,
+  backupByteLength,
+  validateBackupFile,
+} from './backup';
 import type { LifestyleDB, StoreName, StoredImage } from './db';
 import { mergeContentPool } from './discovery';
 import {
@@ -33,11 +35,7 @@ import {
   normalizeCacheRecords,
   type ContentProvider,
 } from './network';
-import {
-  LEGACY_RESET_META_KEY,
-  loadStoredLegacyBackup,
-  type StoredLegacyBackup,
-} from './legacy';
+import { LEGACY_RESET_META_KEY, loadStoredLegacyBackup, type StoredLegacyBackup } from './legacy';
 import type {
   AppPreferences,
   BackupData,
@@ -47,6 +45,7 @@ import type {
   ChallengeProgress,
   ContentCacheRecord,
   ContentCollection,
+  DailyAnswer,
   DailyIntent,
   DailyMood,
   DailySkip,
@@ -84,6 +83,7 @@ const USER_STORES: StoreName[] = [
   'dailySkips',
   'todos',
   'events',
+  'dailyAnswers',
   'images',
 ];
 
@@ -142,6 +142,7 @@ export interface LifeState {
   dailySkips: DailySkip[];
   todos: Todo[];
   events: CalendarEvent[];
+  dailyAnswers: DailyAnswer[];
   networkItems: LifestyleContent[];
   networkStatus: NetworkStatus;
   legacyReport: LegacyResetReport | null;
@@ -227,6 +228,24 @@ export interface BackupImportResult {
   message: string;
 }
 
+/** 导入前预览（3.2 文件同步）：只校验不写库，供 UI 对比条数、人工确认后再真正导入。 */
+export interface BackupPreview {
+  ok: boolean;
+  error?: string;
+  exportedAt?: string;
+  appVersion?: string;
+  counts?: {
+    moments: number;
+    favorites: number;
+    wishes: number;
+    lists: number;
+    todos: number;
+    events: number;
+    dailyAnswers: number;
+    images: number;
+  };
+}
+
 export interface NetworkRefreshResult {
   ok: boolean;
   count: number;
@@ -263,6 +282,7 @@ function initialState(nowIso: string): LifeState {
     dailySkips: [],
     todos: [],
     events: [],
+    dailyAnswers: [],
     networkItems: [],
     networkStatus: {
       loading: false,
@@ -341,6 +361,7 @@ export class LifestyleService {
       dailySkips,
       todos,
       events,
+      dailyAnswers,
     ] = await Promise.all([
         this.db.getAll<UserProfile>('profile'),
         this.db.getAll<LifeMoment>('moments'),
@@ -356,6 +377,7 @@ export class LifestyleService {
         this.db.getAll<DailySkip>('dailySkips'),
         this.db.getAll<Todo>('todos'),
         this.db.getAll<CalendarEvent>('events'),
+      this.db.getAll<DailyAnswer>('dailyAnswers'),
       ]);
     return {
       profileRows,
@@ -372,6 +394,7 @@ export class LifestyleService {
       dailySkips,
       todos,
       events,
+      dailyAnswers,
     };
   }
 
@@ -387,7 +410,10 @@ export class LifestyleService {
     if (!preferences) {
       preferences = defaultPreferences(now);
       await this.db.put('preferences', preferences);
-    } else if (!Array.isArray(preferences.holidayRegions) || preferences.holidayRegions.length === 0) {
+    } else if (
+      !Array.isArray(preferences.holidayRegions) ||
+      preferences.holidayRegions.length === 0
+    ) {
       // 旧用户没有 holidayRegions 字段：首次补默认值时按设备语言处理；已有字段不覆盖。
       preferences = {
         ...preferences,
@@ -433,15 +459,21 @@ export class LifestyleService {
 
     const metaRows = await this.db.getAll<{ key: string; value: unknown }>('meta');
     const metaMap = new Map(metaRows.map((row) => [row.key, row.value]));
-    const legacyReport = (metaMap.get(LEGACY_RESET_META_KEY) as LegacyResetReport | undefined) ?? null;
+    const legacyReport =
+      (metaMap.get(LEGACY_RESET_META_KEY) as LegacyResetReport | undefined) ?? null;
     const legacyBackupAvailable = Boolean(metaMap.get('legacyBackup'));
-    const lastError = typeof metaMap.get('networkLastError') === 'string' ? (metaMap.get('networkLastError') as string) : '';
+    const lastError =
+      typeof metaMap.get('networkLastError') === 'string'
+        ? (metaMap.get('networkLastError') as string)
+        : '';
 
     this.state = {
       ...this.state,
       loaded: true,
       profile,
-      moments: [...data.moments].sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt)),
+      moments: [...data.moments].sort(
+        (a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt),
+      ),
       favorites: [...data.favorites].sort((a, b) => b.savedAt.localeCompare(a.savedAt)),
       wishes: [...data.wishes].sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
       lists: [...data.lists].sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
@@ -454,6 +486,7 @@ export class LifestyleService {
       dailySkips: data.dailySkips,
       todos: [...data.todos].sort(compareTodos),
       events: [...data.events].sort(compareEvents),
+      dailyAnswers: [...data.dailyAnswers].sort((a, b) => b.date.localeCompare(a.date)),
       networkItems,
       networkStatus: {
         loading: false,
@@ -477,7 +510,9 @@ export class LifestyleService {
     const preferences = data.preferencesRows[0] ?? defaultPreferences(this.nowIso());
     this.replaceState({
       profile,
-      moments: [...data.moments].sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt)),
+      moments: [...data.moments].sort(
+        (a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt),
+      ),
       favorites: [...data.favorites].sort((a, b) => b.savedAt.localeCompare(a.savedAt)),
       wishes: [...data.wishes].sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
       lists: [...data.lists].sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
@@ -490,6 +525,7 @@ export class LifestyleService {
       dailySkips: data.dailySkips,
       todos: [...data.todos].sort(compareTodos),
       events: [...data.events].sort(compareEvents),
+      dailyAnswers: [...data.dailyAnswers].sort((a, b) => b.date.localeCompare(a.date)),
     });
   }
 
@@ -498,11 +534,16 @@ export class LifestyleService {
   }
 
   // —— 个人资料 ——
-  async updateProfile(patch: Partial<Pick<UserProfile, 'nickname' | 'bio' | 'interests'>>): Promise<void> {
+  async updateProfile(
+    patch: Partial<Pick<UserProfile, 'nickname' | 'bio' | 'interests'>>,
+  ): Promise<void> {
     const next: UserProfile = {
       ...this.state.profile,
       ...patch,
-      nickname: patch.nickname !== undefined ? patch.nickname.trim().slice(0, 24) : this.state.profile.nickname,
+      nickname:
+        patch.nickname !== undefined
+          ? patch.nickname.trim().slice(0, 24)
+          : this.state.profile.nickname,
       bio: patch.bio !== undefined ? patch.bio.trim().slice(0, 120) : this.state.profile.bio,
       updatedAt: this.nowIso(),
     };
@@ -551,7 +592,8 @@ export class LifestyleService {
   async addMoment(draft: MomentDraft): Promise<LifeMoment> {
     const text = draft.text.trim();
     if (!text && draft.files.length === 0) throw new Error('写一句话或添加一张图片再保存');
-    if (draft.files.length > MAX_IMAGE_FILES) throw new Error(`生活片段最多添加 ${MAX_IMAGE_FILES} 张图片`);
+    if (draft.files.length > MAX_IMAGE_FILES)
+      throw new Error(`生活片段最多添加 ${MAX_IMAGE_FILES} 张图片`);
     this.validateImages(draft.files);
     const date = isValidDateKey(draft.date) ? draft.date : todayKey();
     const imageIds: string[] = [];
@@ -669,6 +711,35 @@ export class LifestyleService {
     });
   }
 
+  // —— 每日一问（3.2）：一天一条，id=日期键；空答案等于删除当天记录 ——
+  async answerDailyQuestion(answer: string, date: DateKey = todayKey()): Promise<void> {
+    if (!isValidDateKey(date)) throw new Error('日期格式不正确');
+    const clean = answer.trim().slice(0, 300);
+    if (!clean) {
+      await this.db.delete('dailyAnswers', date);
+      this.replaceState({ dailyAnswers: this.state.dailyAnswers.filter((a) => a.date !== date) });
+      return;
+    }
+    const question = dailyQuestionForDate(date);
+    const existing = this.state.dailyAnswers.find((a) => a.date === date);
+    const now = this.nowIso();
+    const record: DailyAnswer = {
+      id: date,
+      date,
+      questionId: existing?.questionId ?? question.id,
+      questionText: existing?.questionText ?? question.text,
+      answer: clean,
+      createdAt: existing?.createdAt ?? now,
+      updatedAt: now,
+    };
+    await this.db.put('dailyAnswers', record);
+    this.replaceState({
+      dailyAnswers: [record, ...this.state.dailyAnswers.filter((a) => a.date !== date)].sort(
+        (a, b) => b.date.localeCompare(a.date),
+      ),
+    });
+  }
+
   // —— 收藏 ——
   isFavorited(sourceType: FavoriteSourceType, sourceId: string): boolean {
     return this.state.favorites.some((f) => f.id === `${sourceType}:${sourceId}`);
@@ -770,7 +841,8 @@ export class LifestyleService {
   async addWish(draft: WishDraft): Promise<Wishlist> {
     const title = draft.title.trim();
     if (!title) throw new Error('给心愿写一个名字');
-    if (draft.targetDate && !isValidDateKey(draft.targetDate)) throw new Error('目标日期格式不正确');
+    if (draft.targetDate && !isValidDateKey(draft.targetDate))
+      throw new Error('目标日期格式不正确');
     let imageId: string | null = null;
     if (draft.imageFile) {
       const error = validateImageFile(draft.imageFile);
@@ -789,7 +861,9 @@ export class LifestyleService {
       completedAt: null,
       linkedFavoriteId: draft.linkedFavoriteId ?? null,
       customCategory:
-        draft.category === 'other' ? (draft.customCategory ?? '').trim().slice(0, 20) || null : null,
+        draft.category === 'other'
+          ? (draft.customCategory ?? '').trim().slice(0, 20) || null
+          : null,
       createdAt: now,
       updatedAt: now,
     };
@@ -824,7 +898,9 @@ export class LifestyleService {
       note: patch.note.trim().slice(0, 300),
       targetDate: patch.targetDate || null,
       customCategory:
-        patch.category === 'other' ? (patch.customCategory ?? '').trim().slice(0, 20) || null : null,
+        patch.category === 'other'
+          ? (patch.customCategory ?? '').trim().slice(0, 20) || null
+          : null,
       updatedAt: this.nowIso(),
     };
     try {
@@ -932,7 +1008,10 @@ export class LifestyleService {
     }
     for (const item of updated) await this.db.put('todos', item);
     this.replaceState({
-      todos: [...this.state.todos.filter((t) => t.date !== current.date), ...sorted.map((t, i) => ({ ...t, order: i }))].sort(compareTodos),
+      todos: [
+        ...this.state.todos.filter((t) => t.date !== current.date),
+        ...sorted.map((t, i) => ({ ...t, order: i })),
+      ].sort(compareTodos),
     });
   }
 
@@ -1047,7 +1126,11 @@ export class LifestyleService {
     return items.length ? Math.max(...items.map((i) => i.order)) + 1 : 0;
   }
 
-  async addList(name: string, category: ListCategory, initialItems: string[] = []): Promise<LifestyleList> {
+  async addList(
+    name: string,
+    category: ListCategory,
+    initialItems: string[] = [],
+  ): Promise<LifestyleList> {
     const clean = name.trim();
     if (!clean) throw new Error('给清单起个名字');
     const now = this.nowIso();
@@ -1087,7 +1170,12 @@ export class LifestyleService {
     if (!current) throw new Error('这个清单已经不存在了');
     const name = patch.name.trim();
     if (!name) throw new Error('给清单起个名字');
-    const next: LifestyleList = { ...current, name: name.slice(0, 50), category: patch.category, updatedAt: this.nowIso() };
+    const next: LifestyleList = {
+      ...current,
+      name: name.slice(0, 50),
+      category: patch.category,
+      updatedAt: this.nowIso(),
+    };
     await this.db.put('lists', next);
     this.replaceState({ lists: this.state.lists.map((l) => (l.id === id ? next : l)) });
   }
@@ -1110,10 +1198,13 @@ export class LifestyleService {
     this.replaceState({ lists: this.state.lists.map((l) => (l.id === listId ? next : l)) });
   }
 
-  private cleanDetails(details: ListItemDetails): Pick<LifestyleListItem, 'quantity' | 'unit' | 'price' | 'note'> {
+  private cleanDetails(
+    details: ListItemDetails,
+  ): Pick<LifestyleListItem, 'quantity' | 'unit' | 'price' | 'note'> {
     const out: Pick<LifestyleListItem, 'quantity' | 'unit' | 'price' | 'note'> = {};
     if (details.quantity !== undefined && details.quantity !== null) {
-      if (!Number.isFinite(details.quantity) || details.quantity <= 0) throw new Error('数量要大于 0');
+      if (!Number.isFinite(details.quantity) || details.quantity <= 0)
+        throw new Error('数量要大于 0');
       out.quantity = Math.round(details.quantity * 100) / 100;
     }
     if (details.price !== undefined && details.price !== null) {
@@ -1189,7 +1280,9 @@ export class LifestyleService {
     const current = this.state.listItems.find((i) => i.id === id);
     if (!current) return;
     await this.db.delete('listItems', id);
-    const remaining = this.state.listItems.filter((i) => i.listId === current.listId && i.id !== id);
+    const remaining = this.state.listItems.filter(
+      (i) => i.listId === current.listId && i.id !== id,
+    );
     const sorted = [...remaining].sort((a, b) => a.order - b.order);
     const updated: LifestyleListItem[] = sorted.map((item, index) => ({ ...item, order: index }));
     for (const item of updated) {
@@ -1204,7 +1297,9 @@ export class LifestyleService {
   }
 
   async moveListItem(listId: string, id: string, direction: -1 | 1): Promise<void> {
-    const items = this.state.listItems.filter((i) => i.listId === listId).sort((a, b) => a.order - b.order);
+    const items = this.state.listItems
+      .filter((i) => i.listId === listId)
+      .sort((a, b) => a.order - b.order);
     const index = items.findIndex((i) => i.id === id);
     const target = index + direction;
     if (index < 0 || target < 0 || target >= items.length) return;
@@ -1285,7 +1380,10 @@ export class LifestyleService {
   // —— 天气缓存（meta，不进入用户备份） ——
   async readWeatherCache(): Promise<WeatherSnapshot | null> {
     try {
-      const row = await this.db.get<{ key: string; value: unknown }>('meta', WEATHER_CACHE_META_KEY);
+      const row = await this.db.get<{ key: string; value: unknown }>(
+        'meta',
+        WEATHER_CACHE_META_KEY,
+      );
       return parseWeatherSnapshot(row?.value);
     } catch {
       return null;
@@ -1354,7 +1452,9 @@ export class LifestyleService {
           ...this.state.networkStatus,
           loading: false,
           lastError: friendly,
-          lastResult: stillActive.length ? `使用 ${stillActive.length} 条缓存内容` : '继续使用内置精选内容',
+          lastResult: stillActive.length
+            ? `使用 ${stillActive.length} 条缓存内容`
+            : '继续使用内置精选内容',
         },
       });
       return { ok: false, count: stillActive.length, message: friendly };
@@ -1392,7 +1492,11 @@ export class LifestyleService {
       for (const id of this.referencedImageIds()) {
         const record = await this.images.getRecord(id);
         if (!record) throw new Error(`图片 ${id} 缺失，无法生成完整备份`);
-        images.push({ id: record.id, mime: record.mime, dataBase64: await blobToBase64(record.blob) });
+        images.push({
+          id: record.id,
+          mime: record.mime,
+          dataBase64: await blobToBase64(record.blob),
+        });
       }
       const data: BackupData = {
         profile: this.state.profile,
@@ -1409,6 +1513,7 @@ export class LifestyleService {
         dailySkips: this.state.dailySkips,
         todos: this.state.todos,
         events: this.state.events,
+        dailyAnswers: this.state.dailyAnswers,
         images,
       };
       const file: BackupFile = {
@@ -1464,6 +1569,7 @@ export class LifestyleService {
     for (const row of d.dailySkips) await this.db.put('dailySkips', row);
     for (const row of d.todos ?? []) await this.db.put('todos', row);
     for (const row of d.events ?? []) await this.db.put('events', row);
+    for (const row of d.dailyAnswers ?? []) await this.db.put('dailyAnswers', row);
     for (const img of d.images) {
       const record: StoredImage = {
         id: img.id,
@@ -1472,6 +1578,37 @@ export class LifestyleService {
       };
       await this.db.put('images', record);
     }
+  }
+
+  /** 只校验并汇总备份内容，不写库；UI 确认后才调用 importBackup（沿用其校验与失败回滚）。 */
+  previewBackup(json: string): BackupPreview {
+    if (backupByteLength(json) > MAX_BACKUP_BYTES) {
+      return { ok: false, error: '备份文件超过 64 MB，无法导入。' };
+    }
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(json);
+    } catch {
+      return { ok: false, error: '备份文件不是有效 JSON。' };
+    }
+    const validation = validateBackupFile(parsed);
+    if (!validation.ok) return { ok: false, error: validation.error };
+    const backup = validation.backup;
+    return {
+      ok: true,
+      exportedAt: backup.exportedAt,
+      appVersion: backup.appVersion,
+      counts: {
+        moments: backup.data.moments.length,
+        favorites: backup.data.favorites.length,
+        wishes: backup.data.wishes.length,
+        lists: backup.data.lists.length,
+        todos: backup.data.todos?.length ?? 0,
+        events: backup.data.events?.length ?? 0,
+        dailyAnswers: backup.data.dailyAnswers?.length ?? 0,
+        images: backup.data.images.length,
+      },
+    };
   }
 
   async importBackup(json: string): Promise<BackupImportResult> {
@@ -1499,7 +1636,7 @@ export class LifestyleService {
         }
         return {
           ok: true,
-          message: `已恢复：${backup.data.moments.length} 条生活片段、${backup.data.favorites.length} 条收藏、${backup.data.wishes.length} 个心愿、${backup.data.lists.length} 个清单、${backup.data.todos?.length ?? 0} 条待办、${backup.data.events?.length ?? 0} 条日程、${backup.data.images.length} 张图片。`,
+          message: `已恢复：${backup.data.moments.length} 条生活片段、${backup.data.favorites.length} 条收藏、${backup.data.wishes.length} 个心愿、${backup.data.lists.length} 个清单、${backup.data.todos?.length ?? 0} 条待办、${backup.data.events?.length ?? 0} 条日程、${backup.data.dailyAnswers?.length ?? 0} 条每日一问、${backup.data.images.length} 张图片。`,
         };
       } catch (error) {
         try {
@@ -1507,7 +1644,10 @@ export class LifestyleService {
           this.images.releaseAll();
           await this.reloadUserData();
         } catch {
-          return { ok: false, message: '导入失败，且自动回滚未完成；请保留当前页面并导出备份后重试。' };
+          return {
+            ok: false,
+            message: '导入失败，且自动回滚未完成；请保留当前页面并导出备份后重试。',
+          };
         }
         return {
           ok: false,
@@ -1515,7 +1655,10 @@ export class LifestyleService {
         };
       }
     } catch (error) {
-      return { ok: false, message: `导入失败：${error instanceof Error ? error.message : String(error)}` };
+      return {
+        ok: false,
+        message: `导入失败：${error instanceof Error ? error.message : String(error)}`,
+      };
     }
   }
 

@@ -12,6 +12,7 @@ import type {
   CalendarEvent,
   ChallengeProgress,
   ContentCollection,
+  DailyAnswer,
   DailyIntent,
   DailyMood,
   DailySkip,
@@ -27,12 +28,7 @@ import type {
   WishCategory,
   Wishlist,
 } from './types';
-import {
-  CATEGORY_IDS,
-  LIST_CATEGORIES,
-  MOOD_IDS,
-  WISH_CATEGORIES,
-} from './types';
+import { CATEGORY_IDS, LIST_CATEGORIES, MOOD_IDS, WISH_CATEGORIES } from './types';
 
 export const BACKUP_KIND = 'life-handbook-backup';
 export const BACKUP_SCHEMA_VERSION = 3;
@@ -42,11 +38,13 @@ type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
 const isStr = (v: unknown): v is string => typeof v === 'string';
 const isNonEmpty = (v: unknown): v is string => typeof v === 'string' && v.trim().length > 0;
-const isIso = (v: unknown): v is string => typeof v === 'string' && !Number.isNaN(new Date(v).getTime());
+const isIso = (v: unknown): v is string =>
+  typeof v === 'string' && !Number.isNaN(new Date(v).getTime());
 const isTheme = (v: unknown): boolean => v === 'auto' || v === 'light' || v === 'dark';
 const isPreset = (v: unknown): boolean =>
   v === 'business' || v === 'aurora' || v === 'nebula' || v === 'daylight';
-const isMood = (v: unknown): v is MoodId => typeof v === 'string' && (MOOD_IDS as string[]).includes(v);
+const isMood = (v: unknown): v is MoodId =>
+  typeof v === 'string' && (MOOD_IDS as string[]).includes(v);
 const isWishCat = (v: unknown): v is WishCategory =>
   typeof v === 'string' && WISH_CATEGORIES.some((c) => c.id === v);
 const isListCat = (v: unknown): v is ListCategory =>
@@ -55,8 +53,7 @@ const isFavoriteType = (v: unknown): v is FavoriteSourceType =>
   v === 'content' || v === 'theme' || v === 'advice';
 const isTime = (v: unknown): v is string =>
   typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
-const isPriority = (v: unknown): v is TodoPriority =>
-  v === 'low' || v === 'normal' || v === 'high';
+const isPriority = (v: unknown): v is TodoPriority => v === 'low' || v === 'normal' || v === 'high';
 const isOptionalNumber = (v: unknown): boolean =>
   v === undefined || v === null || (typeof v === 'number' && Number.isFinite(v));
 const isOptionalString = (v: unknown): boolean => v === undefined || typeof v === 'string';
@@ -227,7 +224,12 @@ export function validateBackupFile(raw: unknown): ReturnType<typeof ok> | Return
   if (!listIds) return fail('生活清单记录缺少 ID 或 ID 重复');
   for (const row of d.lists) {
     const l = row as Obj;
-    if (!isNonEmpty(l.name) || !isListCat(l.category) || !isIso(l.createdAt) || !isIso(l.updatedAt)) {
+    if (
+      !isNonEmpty(l.name) ||
+      !isListCat(l.category) ||
+      !isIso(l.createdAt) ||
+      !isIso(l.updatedAt)
+    ) {
       return fail('生活清单字段不正确');
     }
   }
@@ -247,7 +249,11 @@ export function validateBackupFile(raw: unknown): ReturnType<typeof ok> | Return
       !isOptionalNumber(it.quantity) ||
       !isOptionalString(it.unit) ||
       !isOptionalString(it.note) ||
-      !(it.price === undefined || it.price === null || (typeof it.price === 'number' && Number.isFinite(it.price) && it.price >= 0)) ||
+      !(
+        it.price === undefined ||
+        it.price === null ||
+        (typeof it.price === 'number' && Number.isFinite(it.price) && it.price >= 0)
+      ) ||
       !isIso(it.createdAt) ||
       !isIso(it.updatedAt)
     ) {
@@ -262,7 +268,12 @@ export function validateBackupFile(raw: unknown): ReturnType<typeof ok> | Return
   if (!favIds) return fail('收藏记录缺少 ID 或 ID 重复');
   for (const row of d.favorites) {
     const f = row as Obj;
-    if (!isFavoriteType(f.sourceType) || !isNonEmpty(f.sourceId) || !isIso(f.savedAt) || !isObj(f.snapshot)) {
+    if (
+      !isFavoriteType(f.sourceType) ||
+      !isNonEmpty(f.sourceId) ||
+      !isIso(f.savedAt) ||
+      !isObj(f.snapshot)
+    ) {
       return fail('收藏字段不正确');
     }
     const s = f.snapshot;
@@ -273,7 +284,10 @@ export function validateBackupFile(raw: unknown): ReturnType<typeof ok> | Return
       !Array.isArray(s.tags) ||
       !s.tags.every(isStr) ||
       !isStr(s.sourceName) ||
-      !(s.category === undefined || (typeof s.category === 'string' && (CATEGORY_IDS as string[]).includes(s.category))) ||
+      !(
+        s.category === undefined ||
+        (typeof s.category === 'string' && (CATEGORY_IDS as string[]).includes(s.category))
+      ) ||
       !(s.sourceUrl === undefined || isStr(s.sourceUrl)) ||
       !(s.updatedAt === undefined || isStr(s.updatedAt)) ||
       !(s.cover === undefined || isStr(s.cover))
@@ -286,7 +300,8 @@ export function validateBackupFile(raw: unknown): ReturnType<typeof ok> | Return
   // history
   if (!Array.isArray(d.history)) return fail('备份缺少浏览记录');
   for (const row of d.history) {
-    if (!isObj(row) || !isNonEmpty(row.contentId) || !isIso(row.viewedAt)) return fail('浏览记录字段不正确');
+    if (!isObj(row) || !isNonEmpty(row.contentId) || !isIso(row.viewedAt))
+      return fail('浏览记录字段不正确');
   }
   const history = d.history as unknown as BrowseHistory[];
 
@@ -401,11 +416,36 @@ export function validateBackupFile(raw: unknown): ReturnType<typeof ok> | Return
     if (!e.allDay && endDate > e.date && !isTime(e.endTime)) {
       return fail('跨天日程必须有结束时间');
     }
-    if (isTime(e.startTime) && isTime(e.endTime) && compareEventDateTime(endDate, e.endTime, e.date, e.startTime) <= 0) {
+    if (
+      isTime(e.startTime) &&
+      isTime(e.endTime) &&
+      compareEventDateTime(endDate, e.endTime, e.date, e.startTime) <= 0
+    ) {
       return fail('日程结束时间要晚于开始时间');
     }
   }
   const events = rawEvents as unknown as CalendarEvent[];
+
+  // dailyAnswers（3.2 新增每日一问；旧备份没有时按空处理）
+  const rawAnswers = d.dailyAnswers === undefined ? [] : d.dailyAnswers;
+  if (!Array.isArray(rawAnswers)) return fail('备份中的每日一问列表格式不正确');
+  const answerIds = uniqueIds(rawAnswers);
+  if (rawAnswers.length && !answerIds) return fail('每日一问记录缺少 ID 或 ID 重复');
+  for (const row of rawAnswers) {
+    const a = row as Obj;
+    if (
+      !isValidDateKey(a.date) ||
+      a.id !== a.date ||
+      !isNonEmpty(a.questionId) ||
+      !isStr(a.questionText) ||
+      !isNonEmpty(a.answer) ||
+      !isIso(a.createdAt) ||
+      !isIso(a.updatedAt)
+    ) {
+      return fail('每日一问字段不正确');
+    }
+  }
+  const dailyAnswers = rawAnswers as unknown as DailyAnswer[];
 
   const backup: BackupFile = {
     kind: BACKUP_KIND,
@@ -427,6 +467,7 @@ export function validateBackupFile(raw: unknown): ReturnType<typeof ok> | Return
       dailySkips,
       todos,
       events,
+      dailyAnswers,
       images,
     },
   };

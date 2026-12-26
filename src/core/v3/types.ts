@@ -10,23 +10,10 @@ export type CategoryId = 'style' | 'food' | 'city' | 'home' | 'growth' | 'emotio
 export type MoodId = 'happy' | 'calm' | 'full' | 'tired' | 'low' | 'anxious';
 
 export type WishCategory =
-  | 'place'
-  | 'food'
-  | 'shopping'
-  | 'movie'
-  | 'book'
-  | 'hobby'
-  | 'experience'
-  | 'other';
+  'place' | 'food' | 'shopping' | 'movie' | 'book' | 'hobby' | 'experience' | 'other';
 
 export type ListCategory =
-  | 'weekend'
-  | 'travel'
-  | 'shopping'
-  | 'moving'
-  | 'room'
-  | 'birthday'
-  | 'custom';
+  'weekend' | 'travel' | 'shopping' | 'moving' | 'room' | 'birthday' | 'custom';
 
 export type ThemeMode = 'auto' | 'light' | 'dark';
 export type ThemePreset = 'business' | 'aurora' | 'nebula' | 'daylight';
@@ -237,6 +224,20 @@ export interface DailyIntent {
   createdAt: Instant;
 }
 
+/**
+ * 每日一问答案（3.2）：一天一条，id 即日期键（天然防重复）。
+ * questionText 为答题时的问题快照，题库日后调整顺序也不影响历史回看。
+ */
+export interface DailyAnswer {
+  id: DateKey;
+  date: DateKey;
+  questionId: string;
+  questionText: string;
+  answer: string;
+  createdAt: Instant;
+  updatedAt: Instant;
+}
+
 export interface DailyMood {
   date: DateKey;
   mood: MoodId;
@@ -283,6 +284,8 @@ export interface BackupData {
   /** 3.0.6 新增；旧备份缺失时导入按空数组处理。 */
   todos?: Todo[];
   events?: CalendarEvent[];
+  /** 3.2 新增每日一问答案；旧备份缺失时导入按空数组处理。 */
+  dailyAnswers?: DailyAnswer[];
   images: BackupImage[];
 }
 

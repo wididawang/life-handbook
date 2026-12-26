@@ -137,7 +137,13 @@ export class WeatherController {
       if (sequence !== this.sequence || this.state.place?.cityId !== place.cityId) return;
       if (cached) {
         if (!this.isStale(cached)) {
-          this.setState({ status: 'ready', place, snapshot: cached, error: null, refreshing: false });
+          this.setState({
+            status: 'ready',
+            place,
+            snapshot: cached,
+            error: null,
+            refreshing: false,
+          });
           return;
         }
         this.setState({ status: 'ready', place, snapshot: cached, error: null, refreshing: true });
@@ -145,6 +151,18 @@ export class WeatherController {
         return;
       }
     }
+    await this.fetchPlace(place);
+  }
+
+  /**
+   * 页面重新进入（visibilitychange/focus）与网络恢复（online）时调用（3.2）：
+   * 未选城市、无快照但已在加载、或快照仍在 30 分钟缓存内时都不发请求。
+   */
+  async refreshIfStale(): Promise<void> {
+    const place = this.state.place;
+    if (!place) return;
+    if (this.state.status === 'loading') return;
+    if (this.state.snapshot && !this.isStale(this.state.snapshot)) return;
     await this.fetchPlace(place);
   }
 
@@ -161,7 +179,9 @@ export class WeatherController {
     const sequence = ++this.sequence;
     const controller = new AbortController();
     const existing =
-      this.state.snapshot && this.state.snapshot.placeId === place.cityId ? this.state.snapshot : null;
+      this.state.snapshot && this.state.snapshot.placeId === place.cityId
+        ? this.state.snapshot
+        : null;
     if (existing) {
       if (
         this.state.status !== 'ready' ||
@@ -206,9 +226,17 @@ export class WeatherController {
         if (this.active?.controller === controller) this.active = null;
         const info: WeatherErrorInfo = toWeatherErrorInfo(error);
         const fallback =
-          this.state.snapshot && this.state.snapshot.placeId === place.cityId ? this.state.snapshot : null;
+          this.state.snapshot && this.state.snapshot.placeId === place.cityId
+            ? this.state.snapshot
+            : null;
         if (fallback) {
-          this.setState({ status: 'ready', place, snapshot: fallback, error: info, refreshing: false });
+          this.setState({
+            status: 'ready',
+            place,
+            snapshot: fallback,
+            error: info,
+            refreshing: false,
+          });
         } else {
           this.setState({ status: 'error', place, snapshot: null, error: info, refreshing: false });
         }

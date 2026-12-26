@@ -9,6 +9,10 @@ import { setThemeMode, setThemePreset, THEME_MODES, THEME_PRESETS } from '../../
 import { formatDateTime, todayKey } from '../../core/time';
 import type { CategoryId, HolidayRegion, ThemeMode, ThemePreset } from '../../core/v3/types';
 import { HOLIDAY_REGION_OPTIONS } from '../../core/v3/almanac';
+import { weatherCitiesByCountry } from '../../core/weather/cities';
+import type { WeatherPlace } from '../../core/weather/types';
+import type { BackupPreview } from '../../core/v3/lifestyle';
+import { Modal } from './common';
 
 function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
@@ -17,14 +21,7 @@ function formatBytes(bytes: number): string {
 }
 
 export function MePage() {
-  const {
-    service,
-    state,
-    toast,
-    goLife,
-    goInspire,
-    openBootSettings,
-  } = useLifeApp();
+  const { service, state, toast, goLife, goInspire, openBootSettings } = useLifeApp();
   const [nickname, setNickname] = useState(state.profile.nickname);
   const [bio, setBio] = useState(state.profile.bio);
   const [savingProfile, setSavingProfile] = useState(false);
@@ -32,6 +29,11 @@ export function MePage() {
   const restoreInputRef = useRef<HTMLInputElement>(null);
   const [exporting, setExporting] = useState(false);
   const [importing, setImporting] = useState(false);
+  // 文件同步（3.2）：先预览对比、人工确认后才导入，不静默覆盖。
+  const [pendingImport, setPendingImport] = useState<{
+    json: string;
+    preview: BackupPreview;
+  } | null>(null);
 
   useEffect(() => {
     setNickname(state.profile.nickname);
@@ -108,6 +110,16 @@ export function MePage() {
     }
   };
 
+  const selectedWeatherCity = state.preferences.weatherLocation ?? null;
+  const changeWeatherCity = async (city: WeatherPlace | null) => {
+    try {
+      await service.updatePreferences({ weatherLocation: city });
+      toast(city ? `天气城市已设为${city.name}` : '已清除天气城市');
+    } catch (error) {
+      toast(error instanceof Error ? error.message : '天气城市保存失败');
+    }
+  };
+
   const exportData = async () => {
     setExporting(true);
     try {
@@ -116,7 +128,7 @@ export function MePage() {
         toast(result.error ?? '导出失败');
         return;
       }
-      downloadText(`生活手帐3.0备份-${todayKey()}.json`, result.json, 'application/json');
+      downloadText(`生活手帐备份-${todayKey()}.json`, result.json, 'application/json');
       toast(`备份已导出：${formatBytes(result.bytes ?? 0)}，含 ${result.imageCount ?? 0} 张图片`);
     } catch (error) {
       toast(error instanceof Error ? error.message : '导出失败');
@@ -131,17 +143,43 @@ export function MePage() {
       toast('文件超过 64 MB，无法作为备份导入');
       return;
     }
-    setImporting(true);
     try {
       const text = await file.text();
-      const result = await service.importBackup(text);
+      const preview = service.previewBackup(text);
+      if (!preview.ok) {
+        toast(preview.error ?? '备份文件不正确');
+        return;
+      }
+      setPendingImport({ json: text, preview });
+    } catch (error) {
+      toast(error instanceof Error ? error.message : '导入失败');
+    } finally {
+      if (restoreInputRef.current) restoreInputRef.current.value = '';
+    }
+  };
+
+  const confirmImport = async () => {
+    if (!pendingImport) return;
+    setImporting(true);
+    try {
+      const result = await service.importBackup(pendingImport.json);
       toast(result.message);
+      if (result.ok) setPendingImport(null);
     } catch (error) {
       toast(error instanceof Error ? error.message : '导入失败');
     } finally {
       setImporting(false);
-      if (restoreInputRef.current) restoreInputRef.current.value = '';
     }
+  };
+
+  const currentCounts = {
+    moments: state.moments.length,
+    favorites: state.favorites.length,
+    wishes: state.wishes.length,
+    lists: state.lists.length,
+    todos: state.todos.length,
+    events: state.events.length,
+    dailyAnswers: state.dailyAnswers.length,
   };
 
   const downloadLegacyBackup = async () => {
@@ -151,7 +189,11 @@ export function MePage() {
         toast('没有找到旧版数据备份');
         return;
       }
-      downloadText(`生活手帐-旧版数据备份-${stored.savedAt.slice(0, 10)}.json`, stored.envelope, 'application/json');
+      downloadText(
+        `生活手帐-旧版数据备份-${stored.savedAt.slice(0, 10)}.json`,
+        stored.envelope,
+        'application/json',
+      );
       toast('旧版数据备份已导出');
     } catch (error) {
       toast(error instanceof Error ? error.message : '旧版备份导出失败');
@@ -237,7 +279,12 @@ export function MePage() {
               />
             </label>
             <div>
-              <button type="button" className="btn btn-primary btn-sm" disabled={savingProfile} onClick={() => void saveProfile()}>
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                disabled={savingProfile}
+                onClick={() => void saveProfile()}
+              >
                 {savingProfile ? '保存中…' : '保存资料'}
               </button>
             </div>
@@ -267,7 +314,9 @@ export function MePage() {
 
       <div className="v3-me-grid">
         <button type="button" className="card v3-entry-card" onClick={() => goLife('favorites')}>
-          <span className="v3-entry-ico" aria-hidden="true">★</span>
+          <span className="v3-entry-ico" aria-hidden="true">
+            ★
+          </span>
           <div>
             <strong>我的收藏</strong>
             <small>{state.favorites.length} 条灵感、建议和主题</small>
@@ -275,10 +324,14 @@ export function MePage() {
           <span aria-hidden="true">→</span>
         </button>
         <button type="button" className="card v3-entry-card" onClick={() => goInspire('recent')}>
-          <span className="v3-entry-ico" aria-hidden="true">◷</span>
+          <span className="v3-entry-ico" aria-hidden="true">
+            ◷
+          </span>
           <div>
             <strong>浏览记录</strong>
-            <small>{state.history.length ? `最近浏览 ${state.history.length} 条` : '还没有浏览记录'}</small>
+            <small>
+              {state.history.length ? `最近浏览 ${state.history.length} 条` : '还没有浏览记录'}
+            </small>
           </div>
           <span aria-hidden="true">→</span>
         </button>
@@ -314,7 +367,9 @@ export function MePage() {
             onChange={(event) => {
               void service
                 .updatePreferences({ notifyDaily: event.target.checked })
-                .then(() => toast(event.target.checked ? '已打开每日内容提示' : '已关闭每日内容提示'))
+                .then(() =>
+                  toast(event.target.checked ? '已打开每日内容提示' : '已关闭每日内容提示'),
+                )
                 .catch((error) => toast(error instanceof Error ? error.message : '保存失败'));
             }}
           />
@@ -400,6 +455,64 @@ export function MePage() {
         </p>
       </section>
 
+      <section className="card v3-settings-card" data-settings-section="weather-city">
+        <SectionTitle
+          title="天气城市"
+          hint="手动选择，不请求定位；首页显示该城市真实天气（Open-Meteo），与节日日历地区相互独立"
+        />
+        <p className="v3-soft-tip">
+          {selectedWeatherCity
+            ? `当前城市：${selectedWeatherCity.name}（${selectedWeatherCity.admin1}）`
+            : '尚未选择城市，首页不会显示天气，也不会发起天气请求。'}
+        </p>
+        <div className="v3-setting-block">
+          <span className="v3-setting-label">中国</span>
+          <div className="v3-chip-wrap">
+            {weatherCitiesByCountry('CN').map((city) => (
+              <button
+                key={city.cityId}
+                type="button"
+                className={`chip${selectedWeatherCity?.cityId === city.cityId ? ' on' : ''}`}
+                aria-pressed={selectedWeatherCity?.cityId === city.cityId}
+                onClick={() => void changeWeatherCity(city)}
+              >
+                {city.name}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="v3-setting-block">
+          <span className="v3-setting-label">日本</span>
+          <div className="v3-chip-wrap">
+            {weatherCitiesByCountry('JP').map((city) => (
+              <button
+                key={city.cityId}
+                type="button"
+                className={`chip${selectedWeatherCity?.cityId === city.cityId ? ' on' : ''}`}
+                aria-pressed={selectedWeatherCity?.cityId === city.cityId}
+                onClick={() => void changeWeatherCity(city)}
+              >
+                {city.name}
+              </button>
+            ))}
+          </div>
+        </div>
+        {selectedWeatherCity && (
+          <div className="v3-setting-actions">
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => void changeWeatherCity(null)}
+            >
+              清除天气城市
+            </button>
+            <span className="v3-soft-tip">
+              清除后首页不再显示天气；重新进入页面或网络恢复时会自动刷新（30 分钟内不重复请求）。
+            </span>
+          </div>
+        )}
+      </section>
+
       <section className="card v3-settings-card">
         <SectionTitle title="网络灵感源" hint="内置精选始终可用，联网时再补充新内容" />
         <label className="v3-switch-row">
@@ -431,7 +544,9 @@ export function MePage() {
             <dt>最近状态</dt>
             <dd>
               {state.networkStatus.lastError || state.networkStatus.lastResult}
-              {state.networkStatus.lastFetchedAt ? ` · ${formatDateTime(state.networkStatus.lastFetchedAt)}` : ''}
+              {state.networkStatus.lastFetchedAt
+                ? ` · ${formatDateTime(state.networkStatus.lastFetchedAt)}`
+                : ''}
             </dd>
           </div>
         </dl>
@@ -449,15 +564,22 @@ export function MePage() {
           >
             {state.networkStatus.loading ? '刷新中…' : '刷新网络内容'}
           </button>
-          <span className="v3-soft-tip">内容源使用同源静态 JSON，不需要也不会在前端保存任何密钥。</span>
+          <span className="v3-soft-tip">
+            内容源使用同源静态 JSON，不需要也不会在前端保存任何密钥。
+          </span>
         </div>
       </section>
 
       <section className="card v3-settings-card">
-        <SectionTitle title="数据与备份" hint="个人生活数据默认只保存在这台设备" />
+        <SectionTitle title="数据同步与备份" hint="本地优先：用备份文件在设备间同步，不上传云端" />
         <div className="v3-setting-actions">
-          <button type="button" className="btn btn-primary btn-sm" disabled={exporting} onClick={() => void exportData()}>
-            {exporting ? '正在生成备份…' : '导出个人数据备份'}
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            disabled={exporting}
+            onClick={() => void exportData()}
+          >
+            {exporting ? '正在生成备份…' : '导出同步文件（备份）'}
           </button>
           <button
             type="button"
@@ -465,7 +587,7 @@ export function MePage() {
             disabled={importing}
             onClick={() => restoreInputRef.current?.click()}
           >
-            {importing ? '正在恢复…' : '从备份恢复数据'}
+            {importing ? '正在导入…' : '导入同步文件（备份）'}
           </button>
           <input
             ref={restoreInputRef}
@@ -479,7 +601,10 @@ export function MePage() {
           />
         </div>
         <p className="v3-soft-tip">
-          备份包含个人资料、生活片段与图片、收藏、心愿、生活清单、足迹记录和设置；导出前会检查 64 MB 体积上限，导入前会校验结构并在失败时回滚。
+          同步方式：在一台设备导出文件，传到另一台设备导入。文件包含个人资料、生活片段与图片、收藏、心愿、生活清单、待办、日程、每日一问和设置；导出前检查
+          64 MB
+          上限，导入前先显示备份时间与条数对比、由你确认，绝不静默覆盖；导入校验失败会自动回滚。云同步（WebDAV
+          等）方案见 docs/sync-plan.md，本版未启用。
         </p>
 
         <div className="v3-legacy-box">
@@ -487,16 +612,25 @@ export function MePage() {
           {legacy ? (
             <p className="v3-soft-tip">{legacy.message}</p>
           ) : (
-            <EmptyState title="没有旧版数据记录" hint="如果这台设备从未安装过旧版，3.0 会直接从空白个人空间开始。" />
+            <EmptyState
+              title="没有旧版数据记录"
+              hint="如果这台设备从未安装过旧版，3.0 会直接从空白个人空间开始。"
+            />
           )}
           {legacy?.backedUpKeys ? (
             <p className="v3-soft-tip">
-              归档时间 {formatDateTime(legacy.at)} · 本地键 {legacy.backedUpKeys} 个 · 旧照片 {legacy.backedUpPhotos} 张
-              {legacy.backedUpNativeFiles ? ` · 本机镜像 ${legacy.backedUpNativeFiles} 个` : ''} · 校验码 {legacy.backupChecksum}
+              归档时间 {formatDateTime(legacy.at)} · 本地键 {legacy.backedUpKeys} 个 · 旧照片{' '}
+              {legacy.backedUpPhotos} 张
+              {legacy.backedUpNativeFiles ? ` · 本机镜像 ${legacy.backedUpNativeFiles} 个` : ''} ·
+              校验码 {legacy.backupChecksum}
             </p>
           ) : null}
           {state.legacyBackupAvailable && (
-            <button type="button" className="btn btn-sm" onClick={() => void downloadLegacyBackup()}>
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => void downloadLegacyBackup()}
+            >
               下载旧版数据备份
             </button>
           )}
@@ -506,9 +640,11 @@ export function MePage() {
       <section className="card v3-settings-card">
         <SectionTitle title="隐私说明" />
         <ul className="v3-privacy-list">
-          <li>个人资料、照片、生活片段、收藏、心愿和清单默认只保存在本机 IndexedDB，不上传到第三方。</li>
+          <li>
+            个人资料、照片、生活片段、收藏、心愿和清单默认只保存在本机 IndexedDB，不上传到第三方。
+          </li>
           <li>网络内容只请求内容源 JSON，不上传你的私人照片或生活记录。</li>
-          <li>不提供社区、公开主页、聊天或云同步功能。</li>
+          <li>不提供社区、公开主页、聊天功能；数据同步只通过你手动导出的备份文件，不经过云端。</li>
           <li>{SERIOUS_NOTE}</li>
         </ul>
       </section>
@@ -538,6 +674,79 @@ export function MePage() {
         </dl>
         <p className="v3-soft-tip">启动动画、离线缓存、主题和手帐视觉沿用原有能力。</p>
       </section>
+
+      {pendingImport?.preview.counts && (
+        <Modal
+          title="确认导入同步文件"
+          onClose={() => {
+            if (!importing) setPendingImport(null);
+          }}
+          footer={
+            <>
+              <button
+                type="button"
+                className="btn btn-sm"
+                disabled={importing}
+                onClick={() => setPendingImport(null)}
+              >
+                取消，保留当前数据
+              </button>
+              <button
+                type="button"
+                className="btn btn-sm btn-primary"
+                disabled={importing}
+                onClick={() => void confirmImport()}
+              >
+                {importing ? '正在导入…' : '确认覆盖导入'}
+              </button>
+            </>
+          }
+        >
+          <p className="v3-soft-tip">
+            备份导出时间：
+            {pendingImport.preview.exportedAt
+              ? formatDateTime(pendingImport.preview.exportedAt)
+              : '未知'}
+            {pendingImport.preview.appVersion
+              ? ` · 导出版本 ${pendingImport.preview.appVersion}`
+              : ''}
+            。导入会用备份内容整体替换当前设备数据，请先核对条数；建议导入前先导出一份当前数据。
+          </p>
+          <table className="v3-sync-compare">
+            <thead>
+              <tr>
+                <th>数据</th>
+                <th>当前设备</th>
+                <th>备份文件</th>
+              </tr>
+            </thead>
+            <tbody>
+              {(
+                [
+                  ['生活片段', currentCounts.moments, pendingImport.preview.counts.moments],
+                  ['收藏', currentCounts.favorites, pendingImport.preview.counts.favorites],
+                  ['心愿', currentCounts.wishes, pendingImport.preview.counts.wishes],
+                  ['生活清单', currentCounts.lists, pendingImport.preview.counts.lists],
+                  ['待办', currentCounts.todos, pendingImport.preview.counts.todos],
+                  ['日程', currentCounts.events, pendingImport.preview.counts.events],
+                  [
+                    '每日一问',
+                    currentCounts.dailyAnswers,
+                    pendingImport.preview.counts.dailyAnswers,
+                  ],
+                  ['图片', '—', pendingImport.preview.counts.images],
+                ] as [string, number | string, number][]
+              ).map(([label, current, incoming]) => (
+                <tr key={label}>
+                  <td>{label}</td>
+                  <td>{current}</td>
+                  <td>{incoming}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Modal>
+      )}
     </div>
   );
 }

@@ -13,16 +13,29 @@ interface WeatherCardProps {
   weather: WeatherState;
   online: boolean;
   onRefresh: () => void;
+  /** 未选城市时引导去「我的」选择（3.2 天气设置入口）。 */
+  onPickCity?: () => void;
 }
 
 /** 首页顶部当前天气卡片：无城市 / 加载 / 失败 / 缓存与实时数据状态。 */
-export function WeatherCard({ selectedPlace, weather, online, onRefresh }: WeatherCardProps) {
+export function WeatherCard({
+  selectedPlace,
+  weather,
+  online,
+  onRefresh,
+  onPickCity,
+}: WeatherCardProps) {
   if (!selectedPlace) {
     return (
       <div className="dash-weather is-empty" aria-label="天气未选择城市">
         <span className="dash-weather-kicker">天气</span>
         <strong>未选择城市</strong>
-        <small>天气城市将在后续版本支持选择</small>
+        <small>手动选择城市后显示真实天气，不请求定位</small>
+        {onPickCity && (
+          <button type="button" className="weather-retry" onClick={onPickCity}>
+            去选择城市
+          </button>
+        )}
       </div>
     );
   }
@@ -31,7 +44,11 @@ export function WeatherCard({ selectedPlace, weather, online, onRefresh }: Weath
   const place = selectedPlace;
   if (mode === 'loading') {
     return (
-      <div className="dash-weather is-loading" aria-label={`${place.name} 天气加载中`} role="status">
+      <div
+        className="dash-weather is-loading"
+        aria-label={`${place.name} 天气加载中`}
+        role="status"
+      >
         <span className="dash-weather-kicker">天气 · {place.name}</span>
         <strong>正在获取天气…</strong>
         <small>稍候显示当前天气与气温</small>
@@ -40,7 +57,11 @@ export function WeatherCard({ selectedPlace, weather, online, onRefresh }: Weath
   }
   if (mode === 'error' || !weather.snapshot) {
     return (
-      <div className="dash-weather is-error" aria-label={`${place.name} 天气获取失败`} role="status">
+      <div
+        className="dash-weather is-error"
+        aria-label={`${place.name} 天气获取失败`}
+        role="status"
+      >
         <span className="dash-weather-kicker">天气 · {place.name}</span>
         <strong>天气暂时获取失败</strong>
         <small>{online ? '无法连接天气服务，请稍后重试' : '当前离线，联网后再试'}</small>
@@ -90,12 +111,7 @@ export function WeatherCard({ selectedPlace, weather, online, onRefresh }: Weath
         <span>降水 {formatPrecipProbability(precipitation)}</span>
       </div>
       <small className="weather-updated">{note}</small>
-      <a
-        className="weather-source"
-        href="https://open-meteo.com/"
-        target="_blank"
-        rel="noreferrer"
-      >
+      <a className="weather-source" href="https://open-meteo.com/" target="_blank" rel="noreferrer">
         Weather data by Open-Meteo.com
       </a>
     </div>

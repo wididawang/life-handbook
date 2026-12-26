@@ -78,7 +78,16 @@ async function openApp(page, url) {
 const modalCount = (page) => page.locator('.v3-modal').count();
 const topModal = (page) => page.locator('.v3-modal').last();
 const statNums = async (page) =>
-  (await page.locator('.dash-stat strong').allTextContents()).map((text) => text.trim());
+  (await page.locator('[data-home-section="today"] .dash-stat strong').allTextContents()).map((text) =>
+    text.trim(),
+  );
+// 3.2：日期节日/未来几天/快捷入口收进「更多」details，点快捷入口前先展开。
+async function openMore(page) {
+  const more = page.locator('[data-home-section="more"]');
+  if ((await more.count()) && !(await more.evaluate((el) => el.open))) {
+    await more.locator('summary').click();
+  }
+}
 const fieldIn = (scope, label) =>
   scope.locator('label.field', { hasText: label }).locator('input, select, textarea').first();
 async function waitModals(page, count) {
@@ -174,10 +183,28 @@ async function main() {
       els.map((el) => el.getAttribute('data-home-section')),
     );
     check(
-      '首页模块顺序：今日信息 → 今日安排 → 今天是什么日子 → 未来几天 → 快捷入口',
-      JSON.stringify(sectionOrder) === JSON.stringify(['head', 'today', 'day', 'upcoming', 'tools']),
+      '首页模块顺序（3.2）：日期天气 → 每日一问 → 记忆回放 → 今日安排 → 连续性 → 更多',
+      JSON.stringify(sectionOrder) ===
+        JSON.stringify(['head', 'question', 'memory', 'today', 'continuity', 'more']),
       sectionOrder.join(' → '),
     );
+    check(
+      '每日一问有题目与输入框，记忆回放无数据显空状态，连续性数字为真实 0',
+      (await page.locator('[data-home-section="question"] h2').innerText()).length > 4 &&
+        (await page.locator('[data-home-section="question"] input').count()) === 1 &&
+        (await page.locator('[data-home-section="memory"]').innerText()).includes('还没有可以回放的记忆') &&
+        (await page.locator('[data-home-section="continuity"] .dash-stat strong').allTextContents())
+          .map((t) => t.trim())
+          .join('/') === '0/0/0',
+    );
+    // 回答每日一问后显示已答状态
+    await page.locator('[data-home-section="question"] input').fill('冒烟回答：今天很好');
+    await page.locator('[data-home-section="question"] button', { hasText: '记下' }).click();
+    await page.waitForFunction(() =>
+      document.querySelector('[data-home-section="question"]')?.textContent?.includes('今天已回答'),
+    );
+    check('每日一问可回答并显示已答', true);
+    await openMore(page);
     const themeState = await page.evaluate(() => ({
       skin: document.documentElement.dataset.skin,
       theme: document.documentElement.dataset.theme,
@@ -215,7 +242,7 @@ async function main() {
         !/[°℃]|晴|多云|小雨|大雨|降雪|风/.test(weatherInitial) &&
         weatherFutureInitial.includes('选择城市后查看'),
     );
-    check('首页有今日概览三项', (await page.locator('.dash-overview .dash-stat').count()) === 3);
+    check('首页有今日概览三项', (await page.locator('[data-home-section="today"] .dash-overview .dash-stat').count()) === 3);
     check('新用户今日概览数字全为真实 0', JSON.stringify(await statNums(page)) === JSON.stringify(['0', '0', '0']), (await statNums(page)).join('/'));
     const toolLabels = (await page.locator('.dash-shortcut strong').allTextContents()).map((t) => t.trim());
     check(
@@ -225,8 +252,8 @@ async function main() {
     );
     check(
       '今天是什么日子展示农历与日期事实（不把国际纪念日冒充法定假日）',
-      (await page.locator('[data-home-section="day"] .dash-lunar').innerText()).includes('农历') &&
-        (await page.locator('[data-home-section="day"]').count()) === 1 &&
+      (await page.locator('.dash-more .dash-lunar').innerText()).includes('农历') &&
+        (await page.locator('[data-home-section="more"]').count()) === 1 &&
         (await page.locator('.v3-home-advice, .v3-home-insp-list').count()) === 0,
     );
     await page.locator('.tabs .tab', { hasText: '我的' }).click();
@@ -248,6 +275,19 @@ async function main() {
     check('节日地区只保留日本时中国关闭', (await holidaySetting.locator('.chip.on').innerText()).includes('日本'));
     await holidaySetting.locator('.chip', { hasText: '中国' }).click();
     await page.waitForFunction(() => document.querySelectorAll('[data-settings-section="holiday-region"] .chip.on').length === 2);
+    // 3.2 天气城市设置：31 城可选、可清除
+    const weatherSetting = page.locator('[data-settings-section="weather-city"]');
+    check('我的设置包含天气城市（31 城）', (await weatherSetting.locator('.chip').count()) === 31);
+    await weatherSetting.locator('.chip', { hasText: '北京' }).click();
+    await page.waitForFunction(() =>
+      document.querySelector('[data-settings-section="weather-city"]')?.textContent?.includes('当前城市：北京'),
+    );
+    check('天气城市可选择并保存', true);
+    await weatherSetting.locator('button', { hasText: '清除天气城市' }).click();
+    await page.waitForFunction(() =>
+      document.querySelector('[data-settings-section="weather-city"]')?.textContent?.includes('尚未选择城市'),
+    );
+    check('天气城市可清除', true);
     await page.locator('.tabs .tab', { hasText: '今天' }).click();
     await page.waitForSelector('.dash-home');
 
@@ -612,6 +652,7 @@ async function main() {
     const SHOP_BREAD = `面包${ts}`;
     const SHOP_APPLE = `苹果${ts}`;
     const SHOP2 = `第二清单 ${ts}`;
+    await openMore(page);
     await page.locator('.dash-shortcut', { hasText: '购物' }).click();
     await waitModals(page, 1);
     modal = topModal(page);
@@ -657,6 +698,7 @@ async function main() {
     await waitModals(page, 0);
 
     // 新建第二个购物清单：最近使用的清单切换到新清单
+    await openMore(page);
     await page.locator('.dash-shortcut', { hasText: '购物' }).click();
     await waitModals(page, 1);
     modal = topModal(page);
@@ -672,6 +714,7 @@ async function main() {
     await waitModals(page, 0);
 
     // 快捷入口再次打开时直接落到最近使用的清单
+    await openMore(page);
     await page.locator('.dash-shortcut', { hasText: '购物' }).click();
     await waitModals(page, 1);
     modal = topModal(page);
@@ -708,6 +751,7 @@ async function main() {
     await page.waitForSelector('.dash-home');
 
     const MOMENT_TEXT = `冒烟生活记录一句话 ${ts}`;
+    await openMore(page);
     await page.locator('.dash-shortcut', { hasText: '记录生活' }).click();
     await waitModals(page, 1);
     modal = topModal(page);
@@ -728,6 +772,7 @@ async function main() {
     // 只上传图片也能记录
     await page.locator('.tabs .tab', { hasText: '今天' }).click();
     await page.waitForSelector('.dash-home');
+    await openMore(page);
     await page.locator('.dash-shortcut', { hasText: '记录生活' }).click();
     await waitModals(page, 1);
     modal = topModal(page);
@@ -1026,7 +1071,7 @@ async function main() {
       db.close();
       return out;
     });
-    check('IndexedDB 从 v1 升级到 v2 并补齐 todos / events', upgradeInfo.version === 2 && upgradeInfo.names.includes('todos') && upgradeInfo.names.includes('events'), `v${upgradeInfo.version} · ${upgradeInfo.names.length} stores`);
+    check('IndexedDB 从 v1 升级到 v3 并补齐 todos / events / dailyAnswers', upgradeInfo.version === 3 && upgradeInfo.names.includes('todos') && upgradeInfo.names.includes('events') && upgradeInfo.names.includes('dailyAnswers'), `v${upgradeInfo.version} · ${upgradeInfo.names.length} stores`);
     check('升级后旧 3.0 用户数据原样保留', upgradeInfo.moments === 1 && upgradeInfo.wishes === 1 && upgradeInfo.lists === 1 && upgradeInfo.listItems === 1 && upgradeInfo.intents === 1, JSON.stringify(upgradeInfo));
     check(
       '升级后已有用户主题保留（daylight 不被新默认覆盖）并按设备语言补 holidayRegions',

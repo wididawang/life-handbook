@@ -504,6 +504,25 @@ describe('WeatherController 生命周期与竞态', () => {
     expect(controller.getState().snapshot?.fetchedAt).toBe('2026-12-25T05:32:00.000Z');
   });
 
+  it('refreshIfStale（3.2 重新进入/online）：缓存内不请求，过期才刷新，无城市不请求', async () => {
+    let now = Date.parse('2026-12-25T05:00:00.000Z');
+    const provider = makeProvider(async (place) =>
+      makeSnapshot(place.cityId, new Date(now).toISOString()),
+    );
+    const controller = new WeatherController(provider, () => now);
+    await controller.refreshIfStale();
+    expect(provider.calls).toHaveLength(0);
+    await controller.selectPlace(TOKYO);
+    expect(provider.calls).toHaveLength(1);
+    now += 10 * 60 * 1000;
+    await controller.refreshIfStale();
+    expect(provider.calls).toHaveLength(1);
+    now += 21 * 60 * 1000; // 距上次抓取 31 分钟
+    await controller.refreshIfStale();
+    expect(provider.calls).toHaveLength(2);
+    expect(controller.getState().status).toBe('ready');
+  });
+
   it('快速切换城市时取消旧请求并丢弃迟到结果，不闪现旧城市数据', async () => {
     const first = deferred<WeatherSnapshot>();
     const second = deferred<WeatherSnapshot>();

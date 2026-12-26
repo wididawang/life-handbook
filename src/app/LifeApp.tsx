@@ -9,19 +9,49 @@ import { WeatherController, type WeatherCacheStore } from '../core/weather/contr
 import { OpenMeteoProvider } from '../core/weather/openMeteo';
 import { WEATHER_CACHE_TTL_MS, type WeatherState } from '../core/weather/types';
 import type { LifestyleService, LifeState } from '../core/v3/lifestyle';
-import type { CalendarEvent, FavoriteSnapshot, LifeMoment, LifestyleContent, Todo, Wishlist } from '../core/v3/types';
+import type {
+  CalendarEvent,
+  FavoriteSnapshot,
+  LifeMoment,
+  LifestyleContent,
+  Todo,
+  Wishlist,
+} from '../core/v3/types';
 import { Toast, type ToastAction, type ToastItem } from '../ui/Toast';
 import { LifeIcon, InspireIcon, MeIcon, TodayIcon } from '../ui/life-icons';
 import { Wordmark } from '../ui/scrapbook-brand';
 import { StickerPal } from '../ui/sticker-pal';
-import { LifeAppContext, type ContentOpenPayload, type InspireMode, type LifeAppContextValue, type LifeSection, type ListPickerSeed, type MainTab, type ShoppingOpenOptions, type TodoListFilter, type WishPreset } from '../features/v3/app-context';
+import {
+  LifeAppContext,
+  type ContentOpenPayload,
+  type InspireMode,
+  type LifeAppContextValue,
+  type LifeSection,
+  type ListPickerSeed,
+  type MainTab,
+  type ShoppingOpenOptions,
+  type TodoListFilter,
+  type WishPreset,
+} from '../features/v3/app-context';
 import { TodayPage } from '../features/v3/TodayPage';
 import { InspirePage } from '../features/v3/InspirePage';
 import { LifePage } from '../features/v3/LifePage';
 import { MePage } from '../features/v3/MePage';
-import { ContentDetail, ListPickerModal, MomentEditor, QuickAddSheet, WishEditor } from '../features/v3/editors';
+import {
+  ContentDetail,
+  ListPickerModal,
+  MomentEditor,
+  QuickAddSheet,
+  WishEditor,
+} from '../features/v3/editors';
 import { CalendarModal } from '../features/v3/CalendarModal';
-import { EventEditor, MomentDetailModal, ShoppingModal, TodoEditor, TodoListModal } from '../features/v3/HomeEditors';
+import {
+  EventEditor,
+  MomentDetailModal,
+  ShoppingModal,
+  TodoEditor,
+  TodoListModal,
+} from '../features/v3/HomeEditors';
 
 const TABS: { id: MainTab; label: string; icon: () => ReactNode }[] = [
   { id: 'today', label: '今天', icon: TodayIcon },
@@ -33,7 +63,12 @@ const TABS: { id: MainTab; label: string; icon: () => ReactNode }[] = [
 type Overlay =
   | { kind: 'moment'; moment?: LifeMoment }
   | { kind: 'wish'; wish?: Wishlist; preset?: WishPreset }
-  | { kind: 'content'; content: LifestyleContent | null; snapshot?: FavoriteSnapshot; favoriteId?: string }
+  | {
+      kind: 'content';
+      content: LifestyleContent | null;
+      snapshot?: FavoriteSnapshot;
+      favoriteId?: string;
+    }
   | { kind: 'listPicker'; seed: ListPickerSeed }
   | { kind: 'quick' }
   | { kind: 'bootSettings' }
@@ -115,10 +150,31 @@ export default function LifeApp({ service }: { service: LifestyleService }) {
   useEffect(() => weatherController.subscribe(setWeather), [weatherController]);
 
   useEffect(() => {
-    void weatherController.selectPlace(life.preferences.weatherLocation ?? null).catch(() => undefined);
+    void weatherController
+      .selectPlace(life.preferences.weatherLocation ?? null)
+      .catch(() => undefined);
   }, [weatherController, life.preferences.weatherLocation]);
 
   useEffect(() => () => weatherController.cancel(), [weatherController]);
+
+  // 3.2：页面重新进入 / 窗口聚焦 / 网络恢复时自动刷新天气（30 分钟缓存内不重复请求）。
+  useEffect(() => {
+    const maybeRefresh = (): void => {
+      if (document.visibilityState === 'hidden') return;
+      void weatherController.refreshIfStale().catch(() => undefined);
+    };
+    const onVisible = (): void => {
+      if (document.visibilityState === 'visible') maybeRefresh();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('focus', maybeRefresh);
+    window.addEventListener('online', maybeRefresh);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('focus', maybeRefresh);
+      window.removeEventListener('online', maybeRefresh);
+    };
+  }, [weatherController]);
 
   useEffect(() => {
     document.getElementById('boot')?.remove();
@@ -132,7 +188,8 @@ export default function LifeApp({ service }: { service: LifestyleService }) {
 
   // 打开应用后如果网络内容缓存为空或已超过 12 小时，后台刷新一次；失败不影响内置内容。
   useEffect(() => {
-    if (autoNetworkTried.current || !life.loaded || !life.preferences.networkEnabled || !online) return;
+    if (autoNetworkTried.current || !life.loaded || !life.preferences.networkEnabled || !online)
+      return;
     const last = life.networkStatus.lastFetchedAt;
     const stale = !last || Date.now() - new Date(last).getTime() > 12 * 60 * 60 * 1000;
     if (!stale) return;
@@ -204,9 +261,12 @@ export default function LifeApp({ service }: { service: LifestyleService }) {
     toastId.current += 1;
     const id = toastId.current;
     setToasts((prev) => [...prev.slice(-1), { id, text, action: action ?? null }]);
-    const timer = window.setTimeout(() => {
+    const timer = window.setTimeout(
+      () => {
       setToasts((prev) => prev.filter((item) => item.id !== id));
-    }, action ? 6500 : 4200);
+      },
+      action ? 6500 : 4200,
+    );
     toastTimers.current.push(timer);
   }, []);
 
@@ -232,14 +292,23 @@ export default function LifeApp({ service }: { service: LifestyleService }) {
     [setTab],
   );
 
-  const openMoment = useCallback((moment?: LifeMoment) => setOverlay({ kind: 'moment', moment }), []);
+  const openMoment = useCallback(
+    (moment?: LifeMoment) => setOverlay({ kind: 'moment', moment }),
+    [],
+  );
   const openWish = useCallback(
     (wish?: Wishlist, preset?: WishPreset) => setOverlay({ kind: 'wish', wish, preset }),
     [],
   );
-  const openContent = useCallback((payload: ContentOpenPayload) => setOverlay({ kind: 'content', ...payload }), []);
+  const openContent = useCallback(
+    (payload: ContentOpenPayload) => setOverlay({ kind: 'content', ...payload }),
+    [],
+  );
   const openQuick = useCallback(() => setOverlay({ kind: 'quick' }), []);
-  const openListPicker = useCallback((seed: ListPickerSeed) => setOverlay({ kind: 'listPicker', seed }), []);
+  const openListPicker = useCallback(
+    (seed: ListPickerSeed) => setOverlay({ kind: 'listPicker', seed }),
+    [],
+  );
   const openBootSettings = useCallback(() => setOverlay({ kind: 'bootSettings' }), []);
   const openTodo = useCallback(
     (todo?: Todo, presetDate?: string) => setOverlay({ kind: 'todo', todo, date: presetDate }),
@@ -250,7 +319,8 @@ export default function LifeApp({ service }: { service: LifestyleService }) {
     [],
   );
   const openEvent = useCallback(
-    (event?: CalendarEvent, presetDate?: string) => setOverlay({ kind: 'event', event, date: presetDate }),
+    (event?: CalendarEvent, presetDate?: string) =>
+      setOverlay({ kind: 'event', event, date: presetDate }),
     [],
   );
   const openCalendar = useCallback((date?: string) => setOverlay({ kind: 'calendar', date }), []);
@@ -338,11 +408,7 @@ export default function LifeApp({ service }: { service: LifestyleService }) {
 
   return (
     <LifeAppContext.Provider value={ctx}>
-      <main
-        className="app v3-app"
-        data-tab={tab}
-        data-density={life.preferences.displayDensity}
-      >
+      <main className="app v3-app" data-tab={tab} data-density={life.preferences.displayDensity}>
         {splashOpen && <BootSplash key={splashKey} onDone={() => setSplashOpen(false)} />}
         {tab !== 'today' && (
           <header className="topbar">
@@ -428,7 +494,9 @@ export default function LifeApp({ service }: { service: LifestyleService }) {
         <Toast items={toasts} />
         <InstallPrompt />
 
-        {overlay?.kind === 'moment' && <MomentEditor moment={overlay.moment} onClose={closeOverlay} />}
+        {overlay?.kind === 'moment' && (
+          <MomentEditor moment={overlay.moment} onClose={closeOverlay} />
+        )}
         {overlay?.kind === 'wish' && (
           <WishEditor wish={overlay.wish} preset={overlay.preset} onClose={closeOverlay} />
         )}
@@ -440,7 +508,9 @@ export default function LifeApp({ service }: { service: LifestyleService }) {
             onClose={closeOverlay}
           />
         )}
-        {overlay?.kind === 'listPicker' && <ListPickerModal seed={overlay.seed} onClose={closeOverlay} />}
+        {overlay?.kind === 'listPicker' && (
+          <ListPickerModal seed={overlay.seed} onClose={closeOverlay} />
+        )}
         {overlay?.kind === 'quick' && <QuickAddSheet onClose={closeOverlay} />}
         {overlay?.kind === 'bootSettings' && <BootSettings onClose={closeOverlay} />}
         {overlay?.kind === 'todo' && (

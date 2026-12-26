@@ -62,7 +62,11 @@ describe('3.0 业务服务与数据持久化', () => {
 
   it('资料与头像：保存、替换、移除并清理旧头像文件', async () => {
     const { service } = await makeService();
-    await service.updateProfile({ nickname: '  小满  ', bio: ' 认真生活 ', interests: ['food', 'city'] });
+    await service.updateProfile({
+      nickname: '  小满  ',
+      bio: ' 认真生活 ',
+      interests: ['food', 'city'],
+    });
     expect(service.getState().profile.nickname).toBe('小满');
     expect(service.getState().profile.interests).toEqual(['food', 'city']);
 
@@ -85,9 +89,9 @@ describe('3.0 业务服务与数据持久化', () => {
 
   it('生活片段：只发图片也能保存，编辑、删除与图片清理正确', async () => {
     const { service } = await makeService();
-    await expect(service.addMoment({ text: '  ', files: [], mood: null, tags: [], date: '2026-12-24' })).rejects.toThrow(
-      /写一句话或添加一张图片/,
-    );
+    await expect(
+      service.addMoment({ text: '  ', files: [], mood: null, tags: [], date: '2026-12-24' }),
+    ).rejects.toThrow(/写一句话或添加一张图片/);
 
     const onlyPhoto = await service.addMoment({
       text: '',
@@ -242,7 +246,10 @@ describe('3.0 业务服务与数据持久化', () => {
     await service.addListItem(empty.id, '第一项');
     await service.addListItem(empty.id, '第二项');
     await service.addListItem(empty.id, '第三项');
-    const items = service.getState().listItems.filter((i) => i.listId === empty.id).sort((a, b) => a.order - b.order);
+    const items = service
+      .getState()
+      .listItems.filter((i) => i.listId === empty.id)
+      .sort((a, b) => a.order - b.order);
     expect(items.map((i) => i.text)).toEqual(['第一项', '第二项', '第三项']);
 
     await service.updateListItem(items[1].id, '第二项（改）');
@@ -252,11 +259,17 @@ describe('3.0 业务服务与数据持久化', () => {
     expect(service.getState().listItems.find((i) => i.id === items[0].id)?.done).toBe(false);
 
     await service.moveListItem(empty.id, items[2].id, -1);
-    const moved = service.getState().listItems.filter((i) => i.listId === empty.id).sort((a, b) => a.order - b.order);
+    const moved = service
+      .getState()
+      .listItems.filter((i) => i.listId === empty.id)
+      .sort((a, b) => a.order - b.order);
     expect(moved.map((i) => i.id)).toEqual([items[0].id, items[2].id, items[1].id]);
 
     await service.deleteListItem(items[0].id);
-    const afterDelete = service.getState().listItems.filter((i) => i.listId === empty.id).sort((a, b) => a.order - b.order);
+    const afterDelete = service
+      .getState()
+      .listItems.filter((i) => i.listId === empty.id)
+      .sort((a, b) => a.order - b.order);
     expect(afterDelete.map((i) => i.order)).toEqual([0, 1]);
 
     const trip = await service.addList('旅行准备', 'travel', ['订票', '证件']);
@@ -304,7 +317,12 @@ describe('3.0 业务服务与数据持久化', () => {
     await service.addDailySkip('2026-12-24', 'content', 'food-01');
     expect(service.getSkipIds('2026-12-24', 'content')).toEqual(['style-01', 'food-01']);
 
-    await service.updatePreferences({ notifyDaily: false, displayDensity: 'compact', theme: 'light', themePreset: 'daylight' });
+    await service.updatePreferences({
+      notifyDaily: false,
+      displayDensity: 'compact',
+      theme: 'light',
+      themePreset: 'daylight',
+    });
     expect(service.getState().preferences.notifyDaily).toBe(false);
     expect(service.getState().preferences.displayDensity).toBe('compact');
     // 重新加载后设置仍在。
@@ -421,7 +439,11 @@ describe('3.0 业务服务与数据持久化', () => {
     class FailOnceDB extends MemoryLifestyleDB {
       failed = false;
       override async put<T>(store: Parameters<LifestyleDB['put']>[0], value: T): Promise<void> {
-        if (!this.failed && store === 'wishes' && (value as { title?: string }).title === '会失败的导入') {
+        if (
+          !this.failed &&
+          store === 'wishes' &&
+          (value as { title?: string }).title === '会失败的导入'
+        ) {
           this.failed = true;
           throw new Error('磁盘写入失败');
         }
@@ -478,7 +500,9 @@ describe('3.0 业务服务与数据持久化', () => {
     expect(oldService.getState().preferences.holidayRegions).toEqual(['JP']);
     await oldService.updatePreferences({ holidayRegions: ['JP', 'CN'] });
     expect(oldService.getState().preferences.holidayRegions).toEqual(['CN', 'JP']);
-    await expect(oldService.updatePreferences({ holidayRegions: [] })).rejects.toThrow('至少保留一个节日日历地区');
+    await expect(oldService.updatePreferences({ holidayRegions: [] })).rejects.toThrow(
+      '至少保留一个节日日历地区',
+    );
     expect(oldService.getState().preferences.holidayRegions).toEqual(['CN', 'JP']);
 
     // 备份携带 holidayRegions 与 business 预设，可正常恢复。
@@ -516,7 +540,10 @@ describe('3.1 阶段 B：天气偏好、缓存与备份', () => {
     return found;
   }
 
-  function weatherSnapshot(place: WeatherPlace, fetchedAt = '2026-12-25T05:00:00.000Z'): WeatherSnapshot {
+  function weatherSnapshot(
+    place: WeatherPlace,
+    fetchedAt = '2026-12-25T05:00:00.000Z',
+  ): WeatherSnapshot {
     return {
       schemaVersion: 1,
       provider: 'open-meteo',
@@ -591,10 +618,14 @@ describe('3.1 阶段 B：天气偏好、缓存与备份', () => {
       { ...tokyo, timezone: 'Asia/Shanghai' },
     ];
     for (const bad of invalidPlaces) {
-      await expect(service.updatePreferences({ weatherLocation: bad })).rejects.toThrow('天气城市设置不正确');
+      await expect(service.updatePreferences({ weatherLocation: bad })).rejects.toThrow(
+        '天气城市设置不正确',
+      );
       expect(service.getState().preferences.weatherLocation).toEqual(tokyo);
     }
-    const stored = await db.getAll<{ id: string; weatherLocation?: WeatherPlace | null }>('preferences');
+    const stored = await db.getAll<{ id: string; weatherLocation?: WeatherPlace | null }>(
+      'preferences',
+    );
     expect(stored[0].weatherLocation).toEqual(tokyo);
 
     await service.updatePreferences({ weatherLocation: null });
@@ -708,5 +739,79 @@ describe('3.1 阶段 B：天气偏好、缓存与备份', () => {
     const failed = await existing.importBackup(JSON.stringify(bad));
     expect(failed.ok).toBe(false);
     expect(existing.getState().preferences.weatherLocation).toEqual(city('cn-beijing'));
+  });
+});describe('3.2 每日一问与文件同步预览', () => {
+  it('每日一问：一天一条、可修改、空答案删除、持久化', async () => {
+    const db = new MemoryLifestyleDB();
+    const { service } = await makeService(db);
+    await service.answerDailyQuestion('  今天很好  ', '2026-12-26');
+    let answers = service.getState().dailyAnswers;
+    expect(answers).toHaveLength(1);
+    expect(answers[0].answer).toBe('今天很好');
+    expect(answers[0].id).toBe('2026-12-26');
+    expect(answers[0].questionText.length).toBeGreaterThan(4);
+
+    await service.answerDailyQuestion('改一下', '2026-12-26');
+    answers = service.getState().dailyAnswers;
+    expect(answers).toHaveLength(1);
+    expect(answers[0].answer).toBe('改一下');
+
+    const reloaded = new LifestyleService(db);
+    await reloaded.init();
+    expect(reloaded.getState().dailyAnswers).toHaveLength(1);
+
+    await reloaded.answerDailyQuestion('   ', '2026-12-26');
+    expect(reloaded.getState().dailyAnswers).toHaveLength(0);
+  });
+
+  it('备份含每日一问；旧备份缺 dailyAnswers 可导入；非法答案被拒绝', async () => {
+    const { service } = await makeService();
+    await service.answerDailyQuestion('答案一', '2026-12-26');
+    const exported = await service.exportBackup();
+    expect(exported.ok).toBe(true);
+    const parsed = JSON.parse(exported.json!) as BackupFile;
+    expect(parsed.schemaVersion).toBe(3);
+    expect(parsed.data.dailyAnswers).toHaveLength(1);
+
+    const restored = new LifestyleService(new MemoryLifestyleDB());
+    await restored.init();
+    expect((await restored.importBackup(exported.json!)).ok).toBe(true);
+    expect(restored.getState().dailyAnswers[0].answer).toBe('答案一');
+
+    const legacy = JSON.parse(exported.json!) as BackupFile;
+    delete legacy.data.dailyAnswers;
+    const legacyService = new LifestyleService(new MemoryLifestyleDB());
+    await legacyService.init();
+    expect((await legacyService.importBackup(JSON.stringify(legacy))).ok).toBe(true);
+    expect(legacyService.getState().dailyAnswers).toEqual([]);
+
+    const bad = JSON.parse(exported.json!) as BackupFile;
+    bad.data.dailyAnswers = [{ ...bad.data.dailyAnswers![0], id: '2026-12-25' }];
+    const target = new LifestyleService(new MemoryLifestyleDB());
+    await target.init();
+    const result = await target.importBackup(JSON.stringify(bad));
+    expect(result.ok).toBe(false);
+    expect(result.message).toContain('每日一问');
+  });
+
+  it('previewBackup 只校验汇总不写库，非法文件给出错误', async () => {
+    const { service } = await makeService();
+    await service.answerDailyQuestion('答案', '2026-12-26');
+    await service.addMoment({ text: '片段', files: [], mood: null, tags: [], date: '2026-12-26' });
+    const exported = await service.exportBackup();
+
+    const other = new LifestyleService(new MemoryLifestyleDB());
+    await other.init();
+    const preview = other.previewBackup(exported.json!);
+    expect(preview.ok).toBe(true);
+    expect(preview.counts?.moments).toBe(1);
+    expect(preview.counts?.dailyAnswers).toBe(1);
+    expect(preview.exportedAt).toBeTruthy();
+    // 预览不写库
+    expect(other.getState().moments).toHaveLength(0);
+    expect(other.getState().dailyAnswers).toHaveLength(0);
+
+    expect(other.previewBackup('not json').ok).toBe(false);
+    expect(other.previewBackup('{"kind":"x"}').ok).toBe(false);
   });
 });

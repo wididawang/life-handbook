@@ -600,11 +600,12 @@ describe('首页聚合服务 HomeDashboardService', () => {
   });
 });
 
-describe('数据模型与备份兼容（3.0.6 / IndexedDB v2）', () => {
-  it('IndexedDB 版本升到 v2，新增 todos / events 两个独立 store', () => {
-    expect(LIFESTYLE_DB_VERSION).toBe(2);
+describe('数据模型与备份兼容（3.0.6 / 3.2 / IndexedDB v3）', () => {
+  it('IndexedDB 版本升到 v3，todos / events / dailyAnswers 为独立 store', () => {
+    expect(LIFESTYLE_DB_VERSION).toBe(3);
     expect(STORE_KEY_PATHS.todos).toBe('id');
     expect(STORE_KEY_PATHS.events).toBe('id');
+    expect(STORE_KEY_PATHS.dailyAnswers).toBe('id');
     // 原有 store 一个不少。
     for (const store of ['profile', 'moments', 'favorites', 'wishes', 'lists', 'listItems', 'images', 'meta'] as const) {
       expect(STORE_KEY_PATHS[store]).toBeTruthy();

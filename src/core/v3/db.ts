@@ -2,8 +2,11 @@
 // 测试用 MemoryLifestyleDB 驱动同一套接口，业务层不直接碰浏览器 API。
 
 export const LIFESTYLE_DB_NAME = 'life-handbook-3';
-/** v2（3.0.6）：新增 todos / events 两个独立 store；升级只补建缺失 store，不碰已有数据。 */
-export const LIFESTYLE_DB_VERSION = 2;
+/**
+ * v2（3.0.6）：新增 todos / events；v3（3.2）：新增 dailyAnswers（每日一问）。
+ * 升级只补建缺失 store，不碰已有数据；旧版本打开新库会被 IndexedDB 拒绝（versionchange 关闭），不会丢数据。
+ */
+export const LIFESTYLE_DB_VERSION = 3;
 
 export type StoreName =
   | 'profile'
@@ -22,6 +25,7 @@ export type StoreName =
   | 'dailySkips'
   | 'todos'
   | 'events'
+  | 'dailyAnswers'
   | 'meta';
 
 export const STORE_KEY_PATHS: Record<StoreName, string> = {
@@ -41,6 +45,7 @@ export const STORE_KEY_PATHS: Record<StoreName, string> = {
   dailySkips: 'id',
   todos: 'id',
   events: 'id',
+  dailyAnswers: 'id',
   meta: 'key',
 };
 
@@ -101,7 +106,8 @@ export class MemoryLifestyleDB implements LifestyleDB {
 
   async put<T>(store: StoreName, value: T): Promise<void> {
     const key = (value as Record<string, unknown>)[STORE_KEY_PATHS[store]];
-    if (typeof key !== 'string' || !key) throw new Error(`${store} 记录缺少主键 ${STORE_KEY_PATHS[store]}`);
+    if (typeof key !== 'string' || !key)
+      throw new Error(`${store} 记录缺少主键 ${STORE_KEY_PATHS[store]}`);
     this.of(store).set(key, cloneValue(value));
   }
 
@@ -172,7 +178,9 @@ export class IndexedLifestyleDB implements LifestyleDB {
   async get<T>(store: StoreName, key: string): Promise<T | undefined> {
     const db = await this.open();
     const tx = db.transaction(store, 'readonly');
-    const result = await requestToPromise(tx.objectStore(store).get(key) as IDBRequest<T | undefined>);
+    const result = await requestToPromise(
+      tx.objectStore(store).get(key) as IDBRequest<T | undefined>,
+    );
     return result;
   }
 
