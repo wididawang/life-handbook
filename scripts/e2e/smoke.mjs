@@ -347,7 +347,7 @@ async function main() {
     await modal.locator('input[type=date]').fill('2026-12-20');
     await modal.locator('.v3-modal-foot button', { hasText: '保存' }).click();
     await waitModals(page, 0);
-    check('逾期待办清晰但克制地展示', (await page.locator('.dash-overdue').innerText()).includes(OVERDUE) && (await page.locator('.dash-overview').innerText()).includes('1 项逾期'));
+    check('逾期待办清晰但克制地展示', (await page.locator('.dash-overdue').innerText()).includes(OVERDUE) && (await page.locator('[data-home-section="today"] .dash-overview').innerText()).includes('1 项逾期'));
     check('逾期待办不计入今日待办数量', (await statNums(page))[0] === '2');
 
     await page.locator('.dash-todos .v3-todo-row', { hasText: TODO2 }).locator('.v3-check').click();
@@ -503,6 +503,7 @@ async function main() {
       '今日日程识别跨天事件并显示开始日上下文',
       (await page.locator('.dash-events .v3-event-row', { hasText: CROSS }).innerText()).includes('全天 · 第 1/3 天'),
     );
+    await openMore(page);
     const upcomingCross = await page.locator('.dash-upcoming .v3-event-row', { hasText: CROSS }).allInnerTexts();
     check(
       '未来 7 天包含进行中的跨天事件且只出现一条并显示完整日期范围',
@@ -525,9 +526,21 @@ async function main() {
     );
 
     await crossCal.locator('.v3-cal-views button', { hasText: '周视图' }).click();
-    const weekCrossDots = await Promise.all(
-      [d0, d1, d2].map(async (d) => (await crossCal.locator(`.v3-cal-week-cell[data-date="${d}"] .v3-cal-dot-event`).count()) >= 1),
-    );
+    const weekDot = async (d) =>
+      (await crossCal.locator(`.v3-cal-week-cell[data-date="${d}"] .v3-cal-dot-event`).count()) >= 1;
+    const weekCrossDots = await Promise.all([d0, d1, d2].map(weekDot));
+    // 跨天三天可能跨自然周（如周六开始到下周一结束）：不在当前周的日期翻周再查，查完翻回。
+    for (const [index, label, back] of [
+      [0, '上一周', '下一周'],
+      [2, '下一周', '上一周'],
+    ]) {
+      const d = [d0, d1, d2][index];
+      if (!weekCrossDots[index] && (await crossCal.locator(`.v3-cal-week-cell[data-date="${d}"]`).count()) === 0) {
+        await crossCal.locator(`button[aria-label="${label}"]`).click();
+        weekCrossDots[index] = await weekDot(d);
+        await crossCal.locator(`button[aria-label="${back}"]`).click();
+      }
+    }
     check('周视图跨天事件在涉及日期都显示标记', weekCrossDots.every(Boolean), `${d0}/${d1}/${d2}`);
     await crossCal.locator(`.v3-cal-week-cell[data-date="${d1}"]`).click();
     check(
@@ -938,7 +951,7 @@ async function main() {
       await installPage.reload({ waitUntil: 'load', timeout: 15000 });
       await installPage.waitForSelector('.v3-app', { timeout: 15000 });
       offlineTabs = await installPage.locator('.tab').count();
-      offlineOpened = (await installPage.locator('.dash-head h1').count()) === 1 && (await installPage.locator('.dash-stat').count()) === 3;
+      offlineOpened = (await installPage.locator('.dash-head h1').count()) === 1 && (await installPage.locator('[data-home-section="today"] .dash-stat').count()) === 3;
       const weatherOffline = await installPage.locator('.dash-weather').innerText();
       if (!weatherOffline.includes('未选择城市')) offlineOpened = false;
       const scriptSrc = await installPage.evaluate(() => {
