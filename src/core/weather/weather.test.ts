@@ -3,10 +3,13 @@ import {
   WEATHER_CITIES,
   WEATHER_CITY_CATALOG_META,
   findWeatherCity,
+  isGeoWeatherPlace,
   isValidIanaTimezone,
   isValidWeatherPlace,
+  normalizeWeatherPlace,
   weatherCitiesByCountry,
 } from './cities';
+import { buildGeoWeatherPlace, parseReverseGeocode } from './geolocation';
 import { parseWeatherCacheForPlace, parseWeatherSnapshot } from './cache';
 import {
   formatPrecipProbability,
@@ -190,6 +193,44 @@ describe('天气城市目录与校验', () => {
         timezone: 'Asia/Shanghai',
       }),
     ).toBe(false);
+  });
+
+  it('手机定位地点：坐标取三位小数、逆地理编码出城市名、可规范化保存', () => {
+    const geo = parseReverseGeocode({
+      city: '上海',
+      locality: '浦东新区',
+      principalSubdivision: '上海市',
+      countryCode: 'CN',
+    });
+    expect(geo).toEqual({ name: '上海', admin1: '上海市', countryCode: 'CN' });
+    const place = buildGeoWeatherPlace(31.222219, 121.458061, geo, 'Asia/Shanghai');
+    expect(place.cityId).toBe('geo:31.222,121.458');
+    expect(place.latitude).toBe(31.222);
+    expect(isGeoWeatherPlace(place)).toBe(true);
+    expect(isValidWeatherPlace(place)).toBe(true);
+    expect(normalizeWeatherPlace(place)).toEqual(place);
+    // 逆地理编码失败时兜底「当前位置」
+    expect(parseReverseGeocode(null)).toBeNull();
+    expect(parseReverseGeocode({})).toBeNull();
+    const fallback = buildGeoWeatherPlace(31.2222, 121.4581, null, 'Asia/Shanghai');
+    expect(fallback.name).toBe('当前位置');
+    expect(fallback.countryCode).toBe('XX');
+    expect(isValidWeatherPlace(fallback)).toBe(true);
+  });
+
+  it('定位地点拒绝坐标与 cityId 不一致、越界坐标与非法时区', () => {
+    const place = buildGeoWeatherPlace(
+      31.2222,
+      121.4581,
+      { name: '上海', admin1: '上海市', countryCode: 'CN' },
+      'Asia/Shanghai',
+    );
+    expect(isValidWeatherPlace({ ...place, latitude: 31.223 })).toBe(false);
+    expect(isValidWeatherPlace({ ...place, cityId: 'geo:0.000,0.000' })).toBe(false);
+    expect(isValidWeatherPlace({ ...place, latitude: 91, cityId: 'geo:91.000,121.458' })).toBe(false);
+    expect(isValidWeatherPlace({ ...place, timezone: 'Mars/Phobos' })).toBe(false);
+    expect(isValidWeatherPlace({ ...place, name: '' })).toBe(false);
+    expect(normalizeWeatherPlace({ ...place, name: '上海' })).toEqual(place);
   });
 
   it('乌鲁木齐时区约定：目录使用 Asia/Shanghai 并明确记录 Asia/Urumqi 口径', () => {

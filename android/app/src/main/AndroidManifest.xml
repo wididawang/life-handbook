@@ -60,6 +60,9 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- 天气定位：用户点「获取手机定位」时才请求，只取约百米精度坐标查天气。 -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <!-- 应用内下载新版本后拉起系统安装器需要它；不给的话只能跳到设置页让用户自己开。 -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- 下载时在通知栏显示进度；不给也能下，只是看不到百分比。 -->

@@ -5,6 +5,7 @@ import { MoreIcon, NoteIcon, PlanIcon, TodayIcon } from '../../ui/scrapbook-icon
 import { Wordmark } from '../../ui/scrapbook-brand';
 import { StickerPal } from '../../ui/sticker-pal';
 import { WeatherCard } from './WeatherCard';
+import { useLocateWeather } from './useLocateWeather';
 import { WeatherFuture } from './WeatherFuture';
 import { WeatherHourly } from './WeatherHourly';
 import { resolveWeatherUiMode } from '../../core/weather/format';
@@ -76,11 +77,11 @@ export function TodayPage() {
     openShopping,
     openMoment,
     openMomentDetail,
-    setTab,
     weather,
     refreshWeather,
     online,
   } = useLifeApp();
+  const { locating, locate } = useLocateWeather();
   const selectedWeatherPlace = state.preferences.weatherLocation ?? null;
   const weatherMode = resolveWeatherUiMode(selectedWeatherPlace, weather);
   const weatherSnapshot: WeatherSnapshot | null = weatherMode === 'ready' ? weather.snapshot : null;
@@ -233,7 +234,8 @@ export function TodayPage() {
             onRefresh={() => {
               void refreshWeather();
             }}
-            onPickCity={() => setTab('me')}
+            onLocate={locate}
+            locating={locating}
           />
         </div>
       </section>

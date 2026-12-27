@@ -149,9 +149,26 @@ async function main() {
 
   try {
     // —— A. 手机尺寸主流程：首页工作台 ——
-    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'zh-CN' });
+    const context = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      locale: 'zh-CN',
+      permissions: ['geolocation'],
+      geolocation: { latitude: 31.2222, longitude: 121.4581 },
+    });
     const page = await context.newPage();
     await page.route('**/sw.js', (route) => route.abort());
+    // 逆地理编码在冒烟里固定返回上海，不依赖外网。
+    await page.route('**/api.bigdatacloud.net/**', (route) =>
+      route.fulfill({
+        contentType: 'application/json',
+        body: JSON.stringify({
+          city: '上海',
+          locality: '浦东新区',
+          principalSubdivision: '上海市',
+          countryCode: 'CN',
+        }),
+      }),
+    );
     await page.addInitScript(() => {
       try {
         localStorage.setItem('lc_install_asked_v1', '9999999999999');
@@ -275,19 +292,24 @@ async function main() {
     check('节日地区只保留日本时中国关闭', (await holidaySetting.locator('.chip.on').innerText()).includes('日本'));
     await holidaySetting.locator('.chip', { hasText: '中国' }).click();
     await page.waitForFunction(() => document.querySelectorAll('[data-settings-section="holiday-region"] .chip.on').length === 2);
-    // 3.2 天气城市设置：31 城可选、可清除
+    // 3.3 天气只用手机定位：无手动选城列表；模拟 GPS 在上海，点定位后当前城市应为上海
     const weatherSetting = page.locator('[data-settings-section="weather-city"]');
-    check('我的设置包含天气城市（31 城）', (await weatherSetting.locator('.chip').count()) === 31);
-    await weatherSetting.locator('.chip', { hasText: '北京' }).click();
+    check('天气设置无手动选城列表', (await weatherSetting.locator('.chip').count()) === 0);
+    await weatherSetting.locator('button', { hasText: '获取手机定位' }).click();
     await page.waitForFunction(() =>
-      document.querySelector('[data-settings-section="weather-city"]')?.textContent?.includes('当前城市：北京'),
+      document
+        .querySelector('[data-settings-section="weather-city"]')
+        ?.textContent?.includes('当前城市：上海'),
     );
-    check('天气城市可选择并保存', true);
-    await weatherSetting.locator('button', { hasText: '清除天气城市' }).click();
+    check(
+      '获取手机定位可设为当前城市',
+      (await weatherSetting.innerText()).includes('手机定位'),
+    );
+    await weatherSetting.locator('button', { hasText: '清除定位城市' }).click();
     await page.waitForFunction(() =>
-      document.querySelector('[data-settings-section="weather-city"]')?.textContent?.includes('尚未选择城市'),
+      document.querySelector('[data-settings-section="weather-city"]')?.textContent?.includes('尚未定位'),
     );
-    check('天气城市可清除', true);
+    check('定位城市可清除', true);
     await page.locator('.tabs .tab', { hasText: '今天' }).click();
     await page.waitForSelector('.dash-home');
 

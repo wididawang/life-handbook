@@ -13,8 +13,9 @@ interface WeatherCardProps {
   weather: WeatherState;
   online: boolean;
   onRefresh: () => void;
-  /** 未选城市时引导去「我的」选择（3.2 天气设置入口）。 */
-  onPickCity?: () => void;
+  /** 获取手机定位设为天气地点。 */
+  onLocate?: () => void;
+  locating?: boolean;
 }
 
 /** 首页顶部当前天气卡片：无城市 / 加载 / 失败 / 缓存与实时数据状态。 */
@@ -23,17 +24,18 @@ export function WeatherCard({
   weather,
   online,
   onRefresh,
-  onPickCity,
+  onLocate,
+  locating,
 }: WeatherCardProps) {
   if (!selectedPlace) {
     return (
       <div className="dash-weather is-empty" aria-label="天气未选择城市">
         <span className="dash-weather-kicker">天气</span>
         <strong>未选择城市</strong>
-        <small>手动选择城市后显示真实天气，不请求定位</small>
-        {onPickCity && (
-          <button type="button" className="weather-retry" onClick={onPickCity}>
-            去选择城市
+        <small>获取手机定位，显示你所在城市的天气</small>
+        {onLocate && (
+          <button type="button" className="weather-retry" disabled={locating} onClick={onLocate}>
+            {locating ? '定位中…' : '获取手机定位'}
           </button>
         )}
       </div>

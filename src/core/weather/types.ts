@@ -17,12 +17,16 @@ export type WeatherIconKey =
   | 'thunderstorm'
   | 'unknown';
 
-/** 天气城市：第一版只使用内置目录中的城市，坐标与时区均来自已核验目录。 */
+/**
+ * 天气地点：内置目录城市（cityId 如 cn-shanghai），或手机定位地点
+ * （cityId 如 geo:31.222,121.458，坐标只保留三位小数约百米精度）。
+ */
 export interface WeatherPlace {
   cityId: string;
   name: string;
   admin1?: string;
-  countryCode: 'CN' | 'JP';
+  /** ISO 国家代码（CN/JP 等）；定位地点逆地理编码失败时为 'XX'。 */
+  countryCode: string;
   latitude: number;
   longitude: number;
   /** IANA 时区标识，例如 Asia/Shanghai / Asia/Tokyo。 */

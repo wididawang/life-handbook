@@ -1,4 +1,4 @@
-// 内置中日常用城市目录（第一版手动选择，不使用定位、不做自由搜索）。
+// 手机定位地点校验；内置城市目录仅作旧版手动选城数据的兼容（界面已取消手动选择）。
 // 坐标来源：Open-Meteo Geocoding API（https://geocoding-api.open-meteo.com/v1/search），
 // 逐城市人工核对并记录于 2026-12-25；中国大陆城市统一采用北京时间 Asia/Shanghai（含乌鲁木齐）。
 // 时区约定：Geocoding API 对乌鲁木齐返回 Asia/Urumqi；IANA 同时存在 UTC+6 的 Asia/Urumqi 口径。
@@ -54,13 +54,53 @@ export function findWeatherCity(cityId: string): WeatherPlace | undefined {
   return CITY_MAP.get(cityId);
 }
 
-/** 把任意输入规范化为内置目录中的城市副本；不在目录内或字段不一致时返回 null。 */
+/** 定位地点 cityId：geo:<纬度三位小数>,<经度三位小数>，与坐标字段必须一致。 */
+export function geoCityId(latitude: number, longitude: number): string {
+  return `geo:${latitude.toFixed(3)},${longitude.toFixed(3)}`;
+}
+
+export function isGeoWeatherPlace(place: WeatherPlace): boolean {
+  return typeof place?.cityId === 'string' && place.cityId.startsWith('geo:');
+}
+
+function isCleanLabel(value: unknown, maxLength: number): value is string {
+  return (
+    typeof value === 'string' &&
+    value.trim().length > 0 &&
+    value.length <= maxLength &&
+    // eslint-disable-next-line no-control-regex
+    !/[\u0000-\u001f\u007f]/.test(value)
+  );
+}
+
+/** 定位地点校验：坐标范围、cityId 与坐标一致、名称有界、国家代码与时区合法。 */
+function isValidGeoWeatherPlace(place: WeatherPlace): boolean {
+  if (!isGeoWeatherPlace(place)) return false;
+  if (!Number.isFinite(place.latitude) || place.latitude < -90 || place.latitude > 90) return false;
+  if (!Number.isFinite(place.longitude) || place.longitude < -180 || place.longitude > 180) return false;
+  if (place.cityId !== geoCityId(place.latitude, place.longitude)) return false;
+  if (!isCleanLabel(place.name, 40)) return false;
+  if (place.admin1 !== undefined && !isCleanLabel(place.admin1, 60)) return false;
+  if (!/^[A-Z]{2}$/.test(place.countryCode)) return false;
+  return isValidIanaTimezone(place.timezone);
+}
+
+/** 把任意输入规范化为目录城市副本或合法定位地点；不合法时返回 null。 */
 export function normalizeWeatherPlace(value: unknown): WeatherPlace | null {
   if (!value || typeof value !== 'object') return null;
   const place = value as WeatherPlace;
   if (!isValidWeatherPlace(place)) return null;
   const catalog = findWeatherCity(place.cityId);
-  return catalog ? { ...catalog } : null;
+  if (catalog) return { ...catalog };
+  return {
+    cityId: place.cityId,
+    name: place.name.trim(),
+    ...(place.admin1 ? { admin1: place.admin1.trim() } : {}),
+    countryCode: place.countryCode,
+    latitude: place.latitude,
+    longitude: place.longitude,
+    timezone: place.timezone,
+  };
 }
 
 export function weatherCitiesByCountry(countryCode: WeatherPlace['countryCode']): WeatherPlace[] {
@@ -78,10 +118,14 @@ export function isValidIanaTimezone(value: string): boolean {
   }
 }
 
-/** 城市身份校验：必须命中内置目录，且名称、国家、坐标、时区与目录条目完全一致；不接受任意自造地点。 */
+/**
+ * 地点身份校验：目录城市必须与目录条目完全一致；
+ * 定位地点（geo:）走坐标/名称/时区的有界校验。其它自造地点一律拒绝。
+ */
 export function isValidWeatherPlace(place: WeatherPlace): boolean {
   if (!place || typeof place !== 'object') return false;
   if (typeof place.cityId !== 'string') return false;
+  if (isGeoWeatherPlace(place)) return isValidGeoWeatherPlace(place);
   const catalog = findWeatherCity(place.cityId);
   if (!catalog) return false;
   return (

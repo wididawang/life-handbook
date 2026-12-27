@@ -9,7 +9,8 @@ import { setThemeMode, setThemePreset, THEME_MODES, THEME_PRESETS } from '../../
 import { formatDateTime, todayKey } from '../../core/time';
 import type { CategoryId, HolidayRegion, ThemeMode, ThemePreset } from '../../core/v3/types';
 import { HOLIDAY_REGION_OPTIONS } from '../../core/v3/almanac';
-import { weatherCitiesByCountry } from '../../core/weather/cities';
+import { isGeoWeatherPlace } from '../../core/weather/cities';
+import { useLocateWeather } from './useLocateWeather';
 import type { WeatherPlace } from '../../core/weather/types';
 import type { BackupPreview } from '../../core/v3/lifestyle';
 import { Modal } from './common';
@@ -22,6 +23,7 @@ function formatBytes(bytes: number): string {
 
 export function MePage() {
   const { service, state, toast, goLife, goInspire, openBootSettings } = useLifeApp();
+  const { locating, locate } = useLocateWeather();
   const [nickname, setNickname] = useState(state.profile.nickname);
   const [bio, setBio] = useState(state.profile.bio);
   const [savingProfile, setSavingProfile] = useState(false);
@@ -114,7 +116,7 @@ export function MePage() {
   const changeWeatherCity = async (city: WeatherPlace | null) => {
     try {
       await service.updatePreferences({ weatherLocation: city });
-      toast(city ? `天气城市已设为${city.name}` : '已清除天气城市');
+      toast(city ? `天气城市已设为${city.name}` : '已清除定位城市');
     } catch (error) {
       toast(error instanceof Error ? error.message : '天气城市保存失败');
     }
@@ -457,45 +459,23 @@ export function MePage() {
 
       <section className="card v3-settings-card" data-settings-section="weather-city">
         <SectionTitle
-          title="天气城市"
-          hint="手动选择，不请求定位；首页显示该城市真实天气（Open-Meteo），与节日日历地区相互独立"
+          title="天气定位"
+          hint="获取手机定位显示当地天气（Open-Meteo）；与节日日历地区相互独立"
         />
         <p className="v3-soft-tip">
           {selectedWeatherCity
-            ? `当前城市：${selectedWeatherCity.name}（${selectedWeatherCity.admin1}）`
-            : '尚未选择城市，首页不会显示天气，也不会发起天气请求。'}
+            ? `当前城市：${selectedWeatherCity.name}（${selectedWeatherCity.admin1 ?? ''}）${
+                isGeoWeatherPlace(selectedWeatherCity) ? ' · 手机定位' : ''
+              }`
+            : '尚未定位，首页不会显示天气，也不会发起天气请求。'}
         </p>
-        <div className="v3-setting-block">
-          <span className="v3-setting-label">中国</span>
-          <div className="v3-chip-wrap">
-            {weatherCitiesByCountry('CN').map((city) => (
-              <button
-                key={city.cityId}
-                type="button"
-                className={`chip${selectedWeatherCity?.cityId === city.cityId ? ' on' : ''}`}
-                aria-pressed={selectedWeatherCity?.cityId === city.cityId}
-                onClick={() => void changeWeatherCity(city)}
-              >
-                {city.name}
-              </button>
-            ))}
-          </div>
-        </div>
-        <div className="v3-setting-block">
-          <span className="v3-setting-label">日本</span>
-          <div className="v3-chip-wrap">
-            {weatherCitiesByCountry('JP').map((city) => (
-              <button
-                key={city.cityId}
-                type="button"
-                className={`chip${selectedWeatherCity?.cityId === city.cityId ? ' on' : ''}`}
-                aria-pressed={selectedWeatherCity?.cityId === city.cityId}
-                onClick={() => void changeWeatherCity(city)}
-              >
-                {city.name}
-              </button>
-            ))}
-          </div>
+        <div className="v3-setting-actions">
+          <button type="button" className="btn btn-sm" disabled={locating} onClick={locate}>
+            {locating ? '定位中…' : '获取手机定位'}
+          </button>
+          <span className="v3-soft-tip">
+            只在点按钮时定位一次，坐标只保留约百米精度、存本机，用于查天气和城市名；换城市后重新定位即可。
+          </span>
         </div>
         {selectedWeatherCity && (
           <div className="v3-setting-actions">
@@ -504,7 +484,7 @@ export function MePage() {
               className="btn btn-sm"
               onClick={() => void changeWeatherCity(null)}
             >
-              清除天气城市
+              清除定位城市
             </button>
             <span className="v3-soft-tip">
               清除后首页不再显示天气；重新进入页面或网络恢复时会自动刷新（30 分钟内不重复请求）。
